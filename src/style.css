@@ -594,3 +594,6 @@ p.clocks time { margin: 0; justify-self: start }
   .glow i { opacity: .55 }
   .pc img, .clip .board { transition: none }
 }
+.factors .head { flex-wrap: wrap; gap: 4px 12px }
+.foot .three { min-width: 0 }
+.foot .three button { padding: 0 4px; min-width: 0 }
