@@ -18,7 +18,7 @@ test('prise en passant, seulement au coup suivant', () => {
 test('promotion en quatre pièces', () => {
   expect(sans('8/P6k/8/8/8/8/8/K7 w - - 0 1').filter((m) => m.startsWith('a8=')).length).toBe(4)
 })
-test('mat', () => expect(status(replay(['f3', 'e5', 'g4', 'Qh4#']))).toEqual({ over: true, text: 'Échec et mat. Les Noirs gagnent.' }))
+test('mat', () => expect(status(replay(['f3', 'e5', 'g4', 'Qh4#']))).toEqual({ over: true, text: 'Échec et mat. Les Noirs ont gagné.' }))
 test('pat', () => expect(at('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toMatch(/^Pat/))
 test('matériel insuffisant', () => expect(at('8/8/4k3/8/8/3KB3/8/8 w - - 0 1')).toMatch(/insuffisant/))
 test('50 coups', () => {

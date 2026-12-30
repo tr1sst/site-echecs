@@ -38,7 +38,7 @@ export function outcome(g: OnlineGame, me?: 'w' | 'b') {
   if (g.reason === 'cancelled') return 'Partie annulée : elle ne compte pas.'
   const why = REASON[g.reason ?? ''] ?? ''
   if (!g.winner) return `Partie nulle : ${why}.`
-  return me ? `Tu ${g.winner === me ? 'gagnes' : 'perds'} ${why}.` : `Les ${g.winner === 'w' ? 'Blancs' : 'Noirs'} gagnent ${why}.`
+  return me ? `Tu ${g.winner === me ? 'as gagné' : 'as perdu'} ${why}.` : `Les ${g.winner === 'w' ? 'Blancs' : 'Noirs'} ont gagné ${why}.`
 }
 
 /** Leçons des joueurs. La base vérifie elle-même qui écrit, la taille et le nombre. */
@@ -73,6 +73,10 @@ const call = async <T>(name: string, args = {}) => {
   if (error) throw Error('Ça n’a pas marché. Réessaie dans un instant.')
   return data as T
 }
+type Side = { pseudo: string; country: string; avatar?: string | null; elo: number | null } | null
+export type Watched = Pick<OnlineGame, 'id' | 'base' | 'inc' | 'moves' | 'white_ms' | 'black_ms' | 'last_at' | 'status' | 'winner' | 'reason'> & { cup: boolean; white: Side; black: Side }
+/** Parties visibles par tous. `null` sans compte connecté. */
+export const watch = async (id?: string) => (server && (await account()) ? call<{ now: number; games: Watched[] }>('watch', { p_id: id && /^[0-9a-f-]{36}$/.test(id) ? id : null }).then((r) => (id ? { ...r, games: r.games.filter((g) => g.id === id) } : r)) : null)
 export const friends = async () => ((await account()) ? call<Friend[]>('friend_list') : [])
 export const friendAdd = async (pseudo: string) => {
   const r = await call<string>('friend_add', { p_pseudo: pseudo })

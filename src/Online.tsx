@@ -188,7 +188,7 @@ function Lobby({ me, onGame, social, refresh }: { me: Profile; onGame: (id: stri
         <button aria-pressed={rated} onClick={() => pick({ rated: true })}>Classée</button>
         <button aria-pressed={!rated} onClick={() => pick({ rated: false })}>Amicale</button>
       </div>
-      <p className="soft">{rated ? 'Ton Elo change après la partie.' : 'Ton Elo ne bouge pas.'}</p>
+      <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
       {note && <p role="alert">{note}</p>}
       {social ? <>
         <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
@@ -377,7 +377,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         )}
       </aside>
       {ended && !closed && (
-        <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu gagnes !' : `${people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} gagne`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined}
+        <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined}
           elo={g.rated === false ? undefined : ((mine === 'w' ? g.white_elo : g.black_elo) ?? 0) + ((mine === 'w' ? g.white_delta : g.black_delta) ?? 0)} delta={(mine === 'w' ? g.white_delta : g.black_delta) ?? undefined}
           all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
           {g.cup ? <button className="main" onClick={() => { location.hash = `tournois=${g.cup}`; onNew() }}>Retour au tournoi</button> : <>

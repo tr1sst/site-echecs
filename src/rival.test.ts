@@ -1,3 +1,9 @@
+import { drawn } from './Art'
+import { GAMES } from './catalogue'
+import { CHAPTERS, DRILLS } from './cours'
+import { LEGENDS } from './legendes'
+import { choose } from './puzzles'
+import { RULES } from './regles'
 import { Chess, type Move } from 'chess.js'
 import { expect, it } from 'vitest'
 import { COACHS, habit } from './coachs'
@@ -24,4 +30,15 @@ it('il ne promène pas son roi au début, même tout petit', () => {
 it('chaque coach a ses ouvertures, jouables', () => {
   for (const c of COACHS) for (const id of c.plays) expect(OPENINGS.some((o) => o.id === id), `${c.id} ${id}`).toBe(true)
   const m = habit([], 1500, () => 0); if (m) new Chess().move(m)
+})
+it('les parties de légende vont jusqu’au mat', () => {
+  for (const x of LEGENDS) { const g = new Chess(); for (const m of x.moves) expect(g.move(m).san, x.id).toBe(m); expect(g.isCheckmate(), x.id).toBe(true) }
+})
+it('chaque jeu, leçon, règle et finale a son dessin', () => {
+  for (const n of [...Object.keys(GAMES), ...CHAPTERS.flatMap((c) => c.ids).filter((x) => x !== 'pions'), ...RULES.map((r) => r.id), ...DRILLS.map((d) => 'finale-' + d.id), ...LEGENDS.map((x) => x.art)]) expect(drawn(n), n).toBe(true)
+})
+it('un problème déjà montré ne revient pas tant qu’il en reste', () => {
+  const list = Array.from({ length: 30 }, (_, i) => ({ id: 'p' + i, fen: '', moves: [], rating: 1000, themes: '1', start: 1 as const })), saw: string[] = []
+  for (let i = 0; i < 30; i++) saw.push(choose(list, { theme: 'all', level: 'mine' }, { score: 1000, streak: 0, best: 0, solved: [] }, undefined, Math.random, saw)!.id)
+  expect(new Set(saw).size).toBe(30)
 })

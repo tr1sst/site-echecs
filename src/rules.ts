@@ -11,7 +11,7 @@ const name = (c: 'w' | 'b') => (c === 'w' ? 'Blancs' : 'Noirs')
 
 export function status(g: Chess): { over: boolean; text: string } {
   const end = (text: string) => ({ over: true, text })
-  if (g.isCheckmate()) return end(`Échec et mat. Les ${name(g.turn() === 'w' ? 'b' : 'w')} gagnent.`)
+  if (g.isCheckmate()) return end(`Échec et mat. Les ${name(g.turn() === 'w' ? 'b' : 'w')} ont gagné.`)
   if (g.isStalemate()) return end('Pat : aucun coup possible. Partie nulle.')
   if (g.isInsufficientMaterial()) return end('Matériel insuffisant pour mater. Partie nulle.')
   if (g.isThreefoldRepetition()) return end('Même position trois fois. Partie nulle.')

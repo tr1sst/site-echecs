@@ -43,15 +43,24 @@ export function settle(r: Record_, p: Puzzle, how: 'win' | 'helped' | 'miss'): R
   return { solved, streak, best: Math.max(r.best, streak), score: Math.max(400, Math.round(r.score + 32 * ((how === 'win' ? 1 : 0) - expected))) }
 }
 
-export function choose(list: Puzzle[], f: Filter, r: Record_, not?: string, random = Math.random): Puzzle | undefined {
+/** Tout ce qui a déjà été montré, du plus ancien au plus récent : on ne le repropose pas en revenant. */
+export const seen = (key = 'vus') => load<string[]>(key, [])
+export const mark = (id: string, key = 'vus') => save(key, [...seen(key).filter((x) => x !== id), id].slice(-4000))
+/** Les jamais vus, ou à défaut ceux vus il y a le plus longtemps. */
+export function unseen<T extends { id: string }>(l: T[], saw: string[], n = 15) {
+  const at = new Map(saw.map((x, i) => [x, i])), fresh = l.filter((x) => !at.has(x.id))
+  return fresh.length ? fresh : [...l].sort((a, b) => at.get(a.id)! - at.get(b.id)!).slice(0, n)
+}
+
+export function choose(list: Puzzle[], f: Filter, r: Record_, not?: string, random = Math.random, saw: string[] = []): Puzzle | undefined {
   if (f.theme === 'revanche') {
-    const s = slips(), pool = s.length > 1 ? s.filter((x) => x.fen !== not) : s, x = pool[Math.floor(random() * pool.length)]
+    const s = slips().map((x) => ({ ...x, id: x.fen })), pool = unseen(s.length > 1 ? s.filter((x) => x.fen !== not) : s, saw, 1), x = pool[Math.floor(random() * pool.length)]
     return x && { id: x.fen, fen: x.fen, moves: [x.best], themes: '', start: 0 }
   }
   const fit = list.filter((p) => (f.theme === 'all' || p.themes.includes(f.theme)) && p.id !== not &&
     (f.level === 'mine' || (f.level === 'easy' ? p.rating! < 1200 : f.level === 'hard' ? p.rating! >= 1700 : p.rating! >= 1200 && p.rating! < 1700)))
   const done = new Set(r.solved), fresh = fit.filter((p) => !done.has(p.id))
-  let pool = fresh.length ? fresh : fit
+  let pool = unseen(fresh.length ? fresh : fit, saw)
   if (f.level === 'mine') pool = [...pool].sort((a, b) => Math.abs(a.rating! - r.score) - Math.abs(b.rating! - r.score)).slice(0, 15)
   return pool[Math.floor(random() * pool.length)]
 }

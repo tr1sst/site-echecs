@@ -75,7 +75,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
     const x = explain(last, notes[last.before], lines, verdict)
     return { text: x.why, reply: x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse :') : undefined }
   }, [verdict]) // eslint-disable-line
-  const should = verdict && last && notes[last.before]?.[0].move !== last.lan ? new Chess(last.before).move(notes[last.before][0].move).san : undefined
+  const should = verdict && verdict.cat !== 'best' && last && notes[last.before]?.[0].move && notes[last.before][0].move !== last.lan ? new Chess(last.before).move(notes[last.before][0].move).san : undefined
   const known = useMemo(() => (explore && book ? g.moves({ verbose: true }).flatMap((m) => { const n = book.get(print(m.after)); return n ? [{ m, n }] : [] }) : []), [explore, book, g])
   const name = book && [...moves.slice(0, ply)].reverse().map((m) => book.get(print(m.after))).find(Boolean)
 

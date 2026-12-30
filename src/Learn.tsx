@@ -6,7 +6,8 @@ import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Le
 import { CHAPTERS, DRILLS, PLANS, THEME, type Drill } from './cours'
 import { Engine } from './engine'
 import { Tile } from './Tile'
-import { fetchAll, results, THEMES } from './puzzles'
+import { Art } from './Art'
+import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
 import { Says } from './Coach'
 import { hasServer } from './lock'
 import { Mini } from './Mini'
@@ -38,28 +39,25 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
 /** La position qui résume une ouverture. */
 const cover = (o: Opening) => { const g = new Chess(); o.lines[0].moves.slice(0, 7).forEach((m) => g.move(m)); return g.fen() }
 
-/** La première position d'une leçon qui montre quelque chose. */
-export const scene = (l: Lesson) => (l.steps.find((x) => x.fen.split(' ')[0] !== START.split(' ')[0]) ?? l.steps[0]).fen
-
 function Home() {
   const later = due().length, m = memory(), over = done(), own = mine(), back = again()
   return (
     <main className="page wide">
       <h1>Apprendre</h1>
       {later > 0 && <a className="button main big" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
-      <div className="tiles three-up"><Tile href="#regles" icon="rules" title="Les règles" sub="Chaque pièce, puis un défi" /><Tile href="#problemes" icon="puzzle" title="Problèmes" sub="Pour t’entraîner" /><Tile href="#ouvertures" icon="route" title="Explorer" sub="Le nom de chaque ouverture" /></div>
+      <div className="tiles three-up"><Tile href="#regles" art={<Art name="regles" />} title="Les règles" sub="Chaque pièce, puis un défi" /><Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Pour t’entraîner" /><Tile href="#ouvertures" art={<Art name="explorer" />} title="Explorer" sub="Le nom de chaque ouverture" /></div>
       {CHAPTERS.map((c) => (
         <section key={c.name}>
           <h2>{c.name}</h2><p className="soft">{c.text}</p>
           <ol className="shelf">{c.ids.map((id) => {
             const l = LESSONS.find((x) => x.id === id)!, k = m['lecon/' + id], ready = back.includes(id)
-            return <li key={id} className={over.includes(id) ? 'ok' : ''}><a href={ready ? `#apprendre=serie/${id}` : `#apprendre=lecon/${id}`}><Mini fen={scene(l)} flipped={scene(l).split(' ')[1] === 'b'} /><strong>{l.title}</strong>{k && <small>{ready ? 'À revoir aujourd’hui' : `Niveau ${k.box + 1} sur 6, revient ${days(k.due - today())}`}</small>}</a></li>
+            return <li key={id} className={over.includes(id) ? 'ok' : ''}><a href={ready ? `#apprendre=serie/${id}` : `#apprendre=lecon/${id}`}><Art name={id === 'pions' ? 'lecon-pions' : id} /><strong>{l.title}</strong>{k && <small>{ready ? 'À revoir aujourd’hui' : `Niveau ${k.box + 1} sur 6, revient ${days(k.due - today())}`}</small>}</a></li>
           })}</ol>
         </section>
       ))}
       <section>
         <h2>Finales à jouer</h2><p className="soft">Contre Stockfish à pleine force. Gagne pour de vrai.</p>
-        <ol className="shelf">{DRILLS.map((d) => <li key={d.id} className={over.includes('finale-' + d.id) ? 'ok' : ''}><a href={`#apprendre=finale/${d.id}`}><Mini fen={d.fen} flipped={d.fen.split(' ')[1] === 'b'} /><strong>{d.name}</strong></a></li>)}</ol>
+        <ol className="shelf">{DRILLS.map((d) => <li key={d.id} className={over.includes('finale-' + d.id) ? 'ok' : ''}><a href={`#apprendre=finale/${d.id}`}><Art name={'finale-' + d.id} /><strong>{d.name}</strong></a></li>)}</ol>
       </section>
       {(['w', 'b'] as const).map((c) => (
         <section key={c}>
@@ -208,8 +206,9 @@ function Series({ s, id }: { s: Settings; id: string }) {
   useEffect(() => {
     const goal = Math.min(2300, Math.max(700, results().score - 250) + level * 120)
     fetchAll().then((all) => {
-      const fit = all.filter((p) => theme === 'all' || p.themes.includes(theme)).sort((a, b) => Math.abs(a.rating! - goal) - Math.abs(b.rating! - goal)).slice(0, 40)
+      const fit = unseen(all.filter((p) => theme === 'all' || p.themes.includes(theme)), seen(), 40).sort((a, b) => Math.abs(a.rating! - goal) - Math.abs(b.rating! - goal)).slice(0, 40)
       const six = fit.map((p) => [Math.random(), p] as const).sort((a, b) => a[0] - b[0]).slice(0, 6).map((x) => x[1]).sort((a, b) => a.rating! - b.rating!)
+      six.forEach((p) => mark(p.id))
       setLesson({ id: 'serie-' + id, title: `${base.title} : exercices`, steps: six.map((p) => {
         const g = new Chess(p.fen); g.move(p.moves[0])
         const fen = g.fen(), names = [...p.themes].map((t) => THEMES[t].name).join(', ')

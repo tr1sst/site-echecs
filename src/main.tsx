@@ -5,7 +5,7 @@ import { Editor, Free } from './Free'
 import { Fire, Home } from './Home'
 import { Jeu, Jeux } from './Jeux'
 import { DUELS, GAMES, SOLOS, type Kind } from './catalogue'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { Options } from './Options'
 import { Play } from './Play'
 import { Puzzles } from './Puzzles'
@@ -17,10 +17,17 @@ import './style.css'
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
 const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
+const Watch = lazy(() => import('./Watch').then((m) => ({ default: m.Watch })))
 const Duel = lazy(() => import('./Duel').then((m) => ({ default: m.Duel })))
 const Solo = lazy(() => import('./Duel').then((m) => ({ default: m.Solo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
+
+const NAV: [string, string, IconName, string, string?][] = [
+  ['', 'Jouer', 'knight', '#e2553a'], ['#coach', 'Coach', 'coach', '#d18a00', 'wide'], ['#en-ligne', 'En ligne', 'globe', '#3f74f2'], ['#amis', 'Amis', 'friend', '#dd4f86', 'wide'], ['#tournois', 'Tournois', 'cup', '#d18a00', 'wide'],
+  ['#regarder', 'Regarder', 'eye', '#7c5be6', 'wide'], ['#jeux', 'Jeux', 'play', '#2b9a69'], ['#problemes', 'Problèmes', 'puzzle', '#7c5be6'], ['#apprendre', 'Apprendre', 'book', '#a9713f'], ['#regles', 'Règles', 'rules', '#1c97a4', 'wide'],
+  ['#analyse', 'Analyse', 'search', '#1c97a4'], ['#parametres', 'Paramètres', 'gear', '#7a81a3', 'wide'],
+]
 
 /** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
 const fromMail = /[#&](access_token|error)/.test(location.hash)
@@ -38,7 +45,7 @@ function App() {
   }, [])
   const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
   const free = ['#libre', '#editeur', '#charger', '#ouvertures'].includes(at), start = id && decodeURIComponent(id)
-  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux'].includes(at) ? at : ''
+  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#coach', '#regarder'].includes(at) ? at : ''
   const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || at === '#amis' || at === '#tournois' ? at : online ? '#en-ligne' : here === '#jeu' ? '#jeux' : here === '#jouer' ? '' : here
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
@@ -57,8 +64,8 @@ function App() {
   return (
     <>
       <nav>
-        {([['', 'Jouer', 'knight'], ['#en-ligne', 'En ligne', 'globe'], ['#amis', 'Amis', 'friend', 'wide'], ['#tournois', 'Tournois', 'cup', 'wide'], ['#jeux', 'Jeux', 'play'], ['#problemes', 'Problèmes', 'puzzle'], ['#apprendre', 'Apprendre', 'book'], ['#regles', 'Règles', 'rules', 'wide'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear', 'wide']] as const).map(([h, n, i, c]) => (
-          <a key={h} className={c} href={h || '#accueil'} aria-current={tab === h ? 'page' : undefined}><Icon name={i} />{n}</a>
+        {NAV.map(([h, n, i, color, c]) => (
+          <a key={h} className={c} href={h || '#accueil'} aria-current={tab === h ? 'page' : undefined}><Icon name={i} color={tab === h ? undefined : color} />{n}</a>
         ))}
         <p className="flame wide" title={`${fire.n} jour${fire.n > 1 ? 's' : ''} de suite`}><Fire />{fire.n}</p>
       </nav>
@@ -79,6 +86,8 @@ function App() {
       : here === '#regles' ? <Rules key={id} s={s} at={start} />
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
       : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} set={set} day={id === 'jour'} />
+      : here === '#coach' ? <Play key="coach" s={s} set={set} pick />
+      : here === '#regarder' ? <Watch key={id} s={s} id={id} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} />}
       </Suspense>
       {hasServer && localStorage.getItem('compte') && <Suspense><Alerts page={page} /></Suspense>}

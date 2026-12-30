@@ -326,3 +326,22 @@ begin
 end $$;
 revoke all on function public.cup_join, public.cup_step from public, anon, authenticated;
 grant execute on function public.cup_join, public.cup_step to service_role;
+
+-- Regarder : les parties classées et de tournoi, en lecture seule, sans rien d'autre que le jeu.
+create or replace function public.watch(p_id uuid default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('now', extract(epoch from now()) * 1000, 'games', coalesce(jsonb_agg(x.g order by x.live desc, x.created_at desc), '[]'))
+  from (
+    select g.status = 'active' as live, g.created_at, jsonb_build_object(
+      'id', g.id, 'base', g.base, 'inc', g.inc, 'moves', to_jsonb(g.moves), 'white_ms', g.white_ms, 'black_ms', g.black_ms,
+      'last_at', g.last_at, 'status', g.status, 'winner', g.winner, 'reason', g.reason, 'cup', g.cup is not null,
+      'white', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.white_elo) from public.profiles p where p.id = g.white),
+      'black', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.black_elo) from public.profiles p where p.id = g.black)) as g
+    from public.games g
+    where (p_id is null or g.id = p_id) and (g.rated or g.cup is not null) and g.invited is null
+      and (g.status = 'active' or (g.status = 'over' and cardinality(g.moves) >= 10))
+    order by (g.status = 'active') desc, g.created_at desc limit 24
+  ) x
+$$;
+revoke all on function public.watch from public, anon;
+grant execute on function public.watch to authenticated;

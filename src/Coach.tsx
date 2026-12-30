@@ -5,28 +5,67 @@ import { coach } from './coachs'
 export type Mood = 'calm' | 'happy' | 'wow' | 'worry' | 'think'
 export const moodOf = (c?: Cat): Mood => (!c ? 'think' : c === 'brilliant' || c === 'great' ? 'wow' : c === 'mistake' || c === 'blunder' || c === 'missed' ? 'worry' : c === 'inaccuracy' ? 'calm' : 'happy')
 
-const MOUTH: Record<Mood, string> = { calm: 'M43 47q7 3 14 0', happy: 'M40 45q10 12 20 0', wow: 'M46 47a4 5 0 1 0 8 0a4 5 0 1 0-8 0', worry: 'M42 50q8-6 16 0', think: 'M45 48h9' }
-const BROW: Record<Mood, string> = { calm: 'M34 25h9M57 25h9', happy: 'M33 24q5-4 10 0M57 24q5-4 10 0', wow: 'M33 20q5-5 10 0M57 20q5-5 10 0', worry: 'M33 26l10-4M57 22l10 4', think: 'M33 25h10M57 21q5-4 10 0' }
-/** Ce qui distingue chaque animal : derrière la tête, puis devant. */
-const LOOK: Record<string, [ReactNode, ReactNode]> = {
-  gaston: [null, null],
-  filou: [<path className="body" d="M23 34 20-3l27 15zM77 34l3-37-27 15z" />, <><path className="tone" d="M23 40q17 0 27 9 10-9 27 0-6 19-27 19T23 40z" /><circle className="ink" cx="50" cy="43" r="3" /></>],
-  hector: [<path className="body" d="M23 32 24 2l24 10zM77 32 76 2 52 12z" />, <><circle className="tone" cx="38" cy="35" r="13" /><circle className="tone" cx="62" cy="35" r="13" /><path className="ink" d="m45 43 5 11 5-11z" /></>],
-  bruno: [<><circle className="body" cx="27" cy="14" r="12" /><circle className="body" cx="73" cy="14" r="12" /><circle className="tone" cx="27" cy="14" r="6" /><circle className="tone" cx="73" cy="14" r="6" /></>, <><ellipse className="tone" cx="50" cy="48" rx="15" ry="12" /><ellipse className="ink" cx="50" cy="42" rx="4" ry="3" /></>],
-  zip: [<><ellipse className="body" cx="38" cy="0" rx="8" ry="21" transform="rotate(-9 38 0)" /><ellipse className="body" cx="62" cy="0" rx="8" ry="21" transform="rotate(12 62 0)" /><ellipse className="tone" cx="38" cy="0" rx="3.500" ry="14" transform="rotate(-9 38 0)" /><ellipse className="tone" cx="62" cy="0" rx="3.500" ry="14" transform="rotate(12 62 0)" /></>, <path className="ink" d="m47 41 3 3 3-3z" />],
-  mina: [<path className="body" d="M24 32 25 4l20 9zM76 32 75 4l-20 9z" />, <><path className="ink" d="m47 41 3 3 3-3z" /><path className="line thin" d="M36 46l-19-3M36 50l-18 4M64 46l19-3M64 50l18 4" /></>],
-  leo: [<path className="tone" d="M50-4 61 1l12-2 5 11 11 6-1 12 7 10-8 9-1 12-12 3-8 9H34l-8-9-12-3-1-12-8-9 7-10-1-12 11-6 5-11 12 2z" />, <path className="ink" d="m45 40 5 5 5-5z" />],
-  tao: [<><ellipse className="tone" cx="50" cy="88" rx="47" ry="27" /><path className="line thin" d="M20 84 36 66M80 84 64 66" /></>, null],
+const O = { stroke: '#2a2340', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const, N = { ...O, fill: 'none' } as const
+const MOUTH: Record<Mood, ReactNode> = {
+  calm: <path {...N} d="M-8 0q8 6 16 0" />, happy: <path {...O} fill="#a53a4a" d="M-10-2q10 3 20 0-2 13-10 13T-10-2z" />, wow: <ellipse {...O} fill="#a53a4a" cy="4" rx="6" ry="8" />,
+  worry: <path {...N} d="M-8 5q8-8 16 0" />, think: <path {...N} d="M-6 2q7-2 12 1" />,
+}
+const BROW: Record<Mood, string> = { calm: 'M36 41q8-4 15-1M69 40q7-3 15 1', happy: 'M36 39q8-6 15-1M69 38q7-5 15 1', wow: 'M36 34q8-7 15-2M69 32q7-5 15 2', worry: 'M36 43q7-2 15-7M69 36q8 5 15 7', think: 'M36 42h15M69 35q8-5 15 0' }
+type Look = { bg: string; coat: string; back?: ReactNode; head: ReactNode; front?: ReactNode; mouth?: [number, number]; iris?: string; bare?: boolean }
+/** Chaque coach : couleurs, oreilles, tête, vêtements. */
+const LOOK: Record<string, Look> = {
+  gaston: { bg: '#8fb8ff', coat: '#e9efff', mouth: [87, .7],
+    head: <><circle {...O} cx="60" cy="58" r="34" fill="#f8e6c4" /><circle cx="33" cy="68" r="6" fill="#f5a98f" /><circle cx="87" cy="68" r="6" fill="#f5a98f" /></>,
+    front: <><path {...O} fill="#d9443f" d="M24 36C24 10 62 6 86 14c18 6 16 22 8 24-22-8-50-8-70-2z" /><path {...O} d="m62 9 3-8" strokeWidth="5" /><path {...O} fill="#7a4a2b" d="M60 72c-8-6-14 0-20 0-4 0-6-2-8-4 0 12 18 18 28 10 10 8 28 2 28-10-2 2-4 4-8 4-6 0-12-6-20 0z" /><path fill="none" stroke="#3565d6" strokeWidth="6" d="M22 112h76M26 124h68" /><path {...O} fill="#d9443f" d="M34 92q26 12 52 0l3 11q-29 12-58 0z" /></> },
+  filou: { bg: '#5fd0c5', coat: '#e8762b', mouth: [86, .7], iris: '#2f9e5f',
+    back: <><path {...O} fill="#f0802f" d="M25 50 20 4l34 22zM95 50l5-46-34 22z" /><path fill="#3a2a3f" d="m29 32-4-19 15 11zM91 32l4-19-15 11z" /></>,
+    head: <><path {...O} fill="#f0802f" d="M22 46c10-28 66-28 76 0 6 22-18 48-38 50C40 94 16 68 22 46z" /><path fill="#fff" d="M23 56c18-2 30 6 37 20 7-14 19-22 37-20-2 22-22 38-37 38S25 78 23 56z" /><ellipse {...O} cx="60" cy="77" rx="6" ry="4.500" fill="#2a2340" /></>,
+    front: <><path {...O} fill="#2f9e5f" d="M34 94q26 12 52 0l4 11q-30 13-60 0z" /><path {...O} fill="#2f9e5f" d="m76 106 14 18-18 2-6-17z" /></> },
+  hector: { bg: '#b49cf5', coat: '#8a5a3b', iris: '#f5a623', bare: true,
+    back: <path {...O} fill="#6f452c" d="M28 44 18 6l32 14zM92 44l10-38-32 14z" />,
+    head: <><ellipse {...O} cx="60" cy="58" rx="40" ry="38" fill="#9a6640" /><path fill="#f3dcb5" d="M60 40c-10-14-36-8-34 16 2 20 24 26 34 12 10 14 32 8 34-12 2-24-24-30-34-16z" /></>,
+    front: <><g {...N} stroke="#f2c230" strokeWidth="4"><circle cx="43" cy="57" r="15" /><circle cx="77" cy="57" r="15" /></g><path {...O} fill="#f7a93b" d="M52 66q8-5 16 0l-8 17z" /><path fill="none" stroke="#f3dcb5" strokeWidth="4" d="m40 112 6 5 6-5M54 122l6 5 6-5M68 112l6 5 6-5" /><path {...O} fill="#d9443f" d="m60 100-18-9v18zM60 100l18-9v18z" /></> },
+  bruno: { bg: '#ffd257', coat: '#4378e0', mouth: [82, .8],
+    back: <><circle {...O} cx="29" cy="28" r="15" fill="#a56a3c" /><circle {...O} cx="91" cy="28" r="15" fill="#a56a3c" /><circle cx="29" cy="28" r="7" fill="#eec79a" /><circle cx="91" cy="28" r="7" fill="#eec79a" /></>,
+    head: <><circle {...O} cx="60" cy="58" r="38" fill="#a56a3c" /><ellipse {...O} cx="60" cy="78" rx="20" ry="16" fill="#f3d9b2" /><ellipse cx="60" cy="69" rx="7" ry="5" fill="#2a2340" /></>,
+    front: <><path {...O} fill="#f3d9b2" d="M44 104h32v26H44z" /><circle {...O} cx="37" cy="104" r="4" fill="#ffe37a" /><circle {...O} cx="83" cy="104" r="4" fill="#ffe37a" /></> },
+  zip: { bg: '#ff8fae', coat: '#43b581', mouth: [84, .8], iris: '#5b8cff',
+    back: <><g transform="rotate(-10 42 20)"><ellipse {...O} cx="42" cy="10" rx="11" ry="30" fill="#fbf4ec" /><ellipse cx="42" cy="12" rx="5" ry="20" fill="#ffb3c6" /></g><g transform="rotate(14 78 20)"><ellipse {...O} cx="78" cy="10" rx="11" ry="30" fill="#fbf4ec" /><ellipse cx="78" cy="12" rx="5" ry="20" fill="#ffb3c6" /></g></>,
+    head: <><circle {...O} cx="60" cy="62" r="35" fill="#fbf4ec" /><circle cx="35" cy="76" r="7" fill="#ffc2d1" /><circle cx="85" cy="76" r="7" fill="#ffc2d1" /><path {...O} fill="#ff7d9c" d="M55 72h10l-5 6z" /><path {...O} strokeWidth="2" fill="#fff" d="M54 88h12v9H54z" /></>,
+    front: <><path {...O} fill="#ffcf3f" d="M28 47q32-18 64 0v-10q-32-20-64 0z" /><path {...O} fill="#ffcf3f" d="m92 40 16-6-4 12-12 1z" /><path fill="none" stroke="#fff" strokeWidth="5" d="M38 104v22M82 104v22" /></> },
+  mina: { bg: '#8edb7d', coat: '#7f86a3', mouth: [83, .7], iris: '#8bd450',
+    back: <><path {...O} fill="#8f96b3" d="M24 50 22 6l32 22zM96 50l2-44-32 22z" /><path fill="#ffb3c6" d="m29 33-1-16 14 11zM91 33l1-16-14 11z" /></>,
+    head: <><ellipse {...O} cx="60" cy="60" rx="39" ry="35" fill="#8f96b3" /><path {...N} stroke="#5d637f" strokeWidth="5" d="M60 27v13M48 29l2 9M72 29l-2 9" /><ellipse cx="50" cy="80" rx="12" ry="9" fill="#fff" /><ellipse cx="70" cy="80" rx="12" ry="9" fill="#fff" /><path {...O} fill="#ff7d9c" d="M55 71h10l-5 6z" /></>,
+    front: <><path {...N} strokeWidth="2" d="M36 77 12 72M36 82l-22 5M84 77l24-5M84 82l22 5" /><path {...O} fill="#c94fd0" d="M35 94q25 10 50 0l1 8q-26 11-52 0z" /><circle {...O} cx="60" cy="107" r="7" fill="#ffd84d" /></> },
+  leo: { bg: '#74c6ff', coat: '#f4b544', mouth: [82, .8],
+    back: <g {...O} fill="#c2571f">{[...Array(12)].map((_, i) => <circle key={i} cx={60 + 38 * Math.sin((i * Math.PI) / 6)} cy={60 - 38 * Math.cos((i * Math.PI) / 6)} r="15" />)}<circle cx="60" cy="60" r="38" stroke="none" /></g>,
+    head: <><circle {...O} cx="60" cy="60" r="33" fill="#f8c251" /><ellipse cx="51" cy="80" rx="11" ry="8" fill="#fff1cf" /><ellipse cx="69" cy="80" rx="11" ry="8" fill="#fff1cf" /><path {...O} fill="#7a3b1f" d="M53 69h14l-7 8z" /></>,
+    front: <><path {...O} fill="#ffe04d" d="m38 24-6-24 16 11L60-6l12 17L88 0l-6 24z" /><circle cx="60" cy="14" r="4" fill="#e0482f" /></> },
+  tao: { bg: '#ffb45c', coat: '#7cc36a', mouth: [78, 1],
+    back: <><ellipse {...O} cx="60" cy="112" rx="58" ry="48" fill="#8a6a3c" /><path {...N} stroke="#5f4726" d="m16 92 18-14M104 92 86 78M12 114h16M108 114H92" /></>,
+    head: <><ellipse {...O} cx="60" cy="56" rx="34" ry="37" fill="#8bd078" /><circle cx="34" cy="70" r="6" fill="#f5a98f" /><circle cx="86" cy="70" r="6" fill="#f5a98f" /><path {...N} strokeWidth="2.500" d="M57 68v1M63 68v1" /></>,
+    front: <><g {...O} fill="#ff9ec4"><path d="M60 24C44 22 40 10 42 4c10 2 16 8 18 20zM60 24c16-2 20-14 18-20-10 2-16 8-18 20z" /><path fill="#ffc6dc" d="M60 24C50 14 54 2 60-4c6 6 10 18 0 28z" /></g><path {...O} fill="#fff" d="M38 94q22 12 44 0l3 9q-25 12-50 0z" /></> },
 }
 /** Le coach : il cligne des yeux, regarde le plateau et réagit à tes coups. */
-export const Face = ({ mood = 'calm', who = coach().id }: { mood?: Mood; who?: string }) => (
-  <svg key={who + mood} className={'face ' + mood} viewBox="0 0 100 100" aria-hidden>
-    {LOOK[who][0]}
-    <path className="body" d="M22 98c2-16 12-20 17-32h22c5 12 15 16 17 32z" /><rect className="body" x="29" y="60" width="42" height="9" rx="4.500" />
-    <circle className="body" cx="50" cy="36" r="27" />
-    {LOOK[who][1]}
-    <g className="eyes"><circle cx="39" cy="35" r="5" /><circle cx="61" cy="35" r="5" /></g>
-    {who !== 'hector' && <path className="line" d={MOUTH[mood]} transform={who === 'gaston' || who === 'tao' ? undefined : 'translate(10 13) scale(.8)'} />}<path className="line" d={BROW[mood]} />
-  </svg>
-)
+export const Face = ({ mood = 'calm', who = coach().id }: { mood?: Mood; who?: string }) => {
+  const c = LOOK[who], [y, k] = c.mouth ?? [0, 0], big = who === 'hector' ? 1.150 : 1
+  return (
+    <svg key={who + mood} className={'face ' + mood} viewBox="0 0 120 120" aria-hidden>
+      <circle cx="60" cy="60" r="60" fill={c.bg} />
+      <clipPath id={'rond-' + who}><path d="M-10-20h140v80a60 60 0 0 1-140 0z" transform="translate(8.400 8.400) scale(.86)" /><path d="M0-10h120v70a60 60 0 0 1-120 0z" /></clipPath>
+      <g clipPath={`url(#rond-${who})`}><g transform="translate(9 15) scale(.85)">
+        {c.back}
+        <path {...O} fill={c.coat} d="M14 140c0-30 14-44 46-44s46 14 46 44z" />
+        {c.head}
+        {k > 0 && <g transform={`translate(60 ${y}) scale(${k})`}>{MOUTH[mood]}</g>}
+        {c.front}
+        <g className="eyes">{[43, 77].map((x) => <g key={x}>
+          <ellipse {...O} strokeWidth="2.500" cx={x} cy="57" rx={9 * big} ry={(mood === 'wow' ? 12 : 10) * big} fill={who === 'hector' ? '#ffd84d' : '#fff'} />
+          <g className="look"><circle cx={x} cy="58" r="6" fill={c.iris && who !== 'hector' ? c.iris : '#2a2340'} /><circle cx={x} cy="58" r="3.500" fill="#2a2340" /><circle cx={x + 2} cy="55" r="2" fill="#fff" /></g>
+        </g>)}</g>
+        {who !== 'gaston' && <path {...N} d={BROW[mood]} />}
+      </g></g>
+    </svg>
+  )
+}
 export const Says = ({ mood, children }: { mood?: Mood; children: ReactNode }) => <div className="says"><Face mood={mood} /><div className="bubble">{children}</div></div>

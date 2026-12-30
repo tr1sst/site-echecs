@@ -5,7 +5,8 @@ import { Says } from './Coach'
 import { exchange, loose, pass, VALUE } from './facts'
 import { better, GAMES, LONG, QUICK, record, type Kind } from './catalogue'
 import { Tile } from './Tile'
-import { fetchAll, type Puzzle } from './puzzles'
+import { Art } from './Art'
+import { fetchAll, mark, seen, unseen, type Puzzle } from './puzzles'
 import type { Settings } from './settings'
 import { play } from './sound'
 
@@ -16,7 +17,7 @@ const sum = (g: Chess, c: string) => g.board().flat().reduce((n, p) => n + (p &&
 
 /** L’onglet Jeux. */
 export function Jeux() {
-  const line = (k: Kind) => { const n = record(k); return <Tile key={k} href={`#jeu=${k}`} icon={GAMES[k].icon} title={GAMES[k].name} sub={GAMES[k].text} note={n > 0 ? ['pions', 'cavalerie', 'melange', 'sansdame'].includes(k) ? `${n} victoire${n > 1 ? 's' : ''}` : `Record : ${n}` : undefined} /> }
+  const line = (k: Kind) => { const n = record(k); return <Tile key={k} href={`#jeu=${k}`} art={<Art name={k} />} title={GAMES[k].name} sub={GAMES[k].text} note={n > 0 ? ['pions', 'cavalerie', 'melange', 'sansdame'].includes(k) ? `${n} victoire${n > 1 ? 's' : ''}` : `Record : ${n}` : undefined} /> }
   return (
     <main className="page wide">
       <h1>Jeux</h1>
@@ -37,7 +38,8 @@ export function Jeu({ s, kind }: { s: Settings; kind: Kind }) {
     if (kind === 'cases') { const q = (any([...'abcdefgh']) + any([...'12345678'])) as Square; return { fen: new Chess().fen(), ask: q, targets: [q] } }
     if (solve) {
       const goal = 700 + n * (kind === 'survie' ? 60 : 45), pool = kind === 'mat' ? list!.filter((x) => x.themes.includes('1') && x.moves.length === 2) : list!
-      const p = any(pool.filter((x) => Math.abs(x.rating! - goal) < (kind === 'mat' ? 250 : 90))) ?? any(pool), g = new Chess(p.fen), last = g.move(p.moves[0])
+      const near = pool.filter((x) => Math.abs(x.rating! - goal) < (kind === 'mat' ? 250 : 90)), p = any(unseen(near.length ? near : pool, seen('vusjeux'))), g = new Chess(p.fen), last = g.move(p.moves[0])
+      mark(p.id, 'vusjeux')
       return { fen: g.fen(), last, ask: `Aux ${g.turn() === 'w' ? 'Blancs' : 'Noirs'} de jouer`, moves: p.moves.slice(1), rating: p.rating }
     }
     for (;;) {

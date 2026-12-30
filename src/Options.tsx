@@ -1,4 +1,3 @@
-import { COACHS } from './coachs'
 import { useState, type ReactNode } from 'react'
 import { Board } from './Board'
 import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
@@ -52,8 +51,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Fond du site" value={s.skin} options={Object.keys(SKINS).map((k) => [k, k])} onPick={(skin) => set({ skin })} />
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs (bilans et analyses)'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
-        <Pick label="Coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
-        <Pick label="Ton coach" value={s.guide} options={COACHS.map((c) => [c.id, `${c.name}, ${c.animal}`])} onPick={(guide) => set({ guide })} />
+        <Pick label="Conseils du coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />

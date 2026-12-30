@@ -36,7 +36,7 @@ const savedMoves = () => {
 /** Une partie finie que l'on revoit, sans pouvoir la modifier. */
 export type Review = { sans: string[]; me?: 'w' | 'b'; names: [string, string]; result: string; id?: string }
 
-export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set: (p: Partial<Settings>) => void; review?: Review; onClose?: () => void; extra?: ReactNode; two?: boolean }) {
+export function Play({ s, set, review, onClose, extra, two, pick }: { s: Settings; set: (p: Partial<Settings>) => void; review?: Review; onClose?: () => void; extra?: ReactNode; two?: boolean; pick?: boolean }) {
   const [sans, setSans] = useState<string[]>(() => review?.sans ?? savedMoves())
   const [game, setGame] = useState<Game | null>(() => review ? { me: review.me ?? 'w', flip: false } : load<Game | null>('adversaire', sans.length ? { me: 'w', flip: false } : null))
   const [ply, setPly] = useState(sans.length)
@@ -54,7 +54,7 @@ export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set
   const moves = useMemo(() => g.history({ verbose: true }) as Move[], [g])
   // Au temps : perdu, sauf si l'adversaire n'a plus que son roi.
   const bare = !!game?.lost && g.board().flat().filter((p) => p && p.color !== game.lost).length === 1
-  const st = review ? { over: true, text: review.result } : game?.lost ? { over: true, text: bare ? 'Temps écoulé, mais il ne reste qu’un roi : partie nulle.' : `Temps écoulé. Les ${game.lost === 'w' ? 'Noirs' : 'Blancs'} gagnent.` } : status(g)
+  const st = review ? { over: true, text: review.result } : game?.lost ? { over: true, text: bare ? 'Temps écoulé, mais il ne reste qu’un roi : partie nulle.' : `Temps écoulé. Les ${game.lost === 'w' ? 'Noirs' : 'Blancs'} ont gagné.` } : status(g)
   /** Suite essayée par le joueur, à côté de la partie. */
   const [trial, setTrial] = useState<{ fen: string; first?: { from: Square; to: Square; promotion?: string } }>()
   const who = coach().name
@@ -228,6 +228,15 @@ export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set
   const pre = mineAt ? notes[keys[mineAt - 1]] : undefined, post = mineAt ? notes[keys[mineAt]] : undefined
   const better = seen?.verdict && !isError(seen.verdict.cat) && pre?.[0].move && post && pre[0].move !== seen.move.lan
     ? () => { setShown({ x: explain(seen.move, pre, post, seen.verdict!), track: 'best', step: 0, mild: true }) } : undefined
+  if (!game || pick) return (
+    <main className="page wide">
+      <Setup guide={s.guide} set={set} coach={s.coach} two={two} resume={pick && game && !st.over && sans.length ? () => { location.hash = 'jouer' } : undefined} onStart={(x) => {
+        if (!pick) { setNotes({}); setStream(undefined); return setGame(x) }
+        if (game && !review && !st.over && sans.length > 3) keep({ id: game.id ?? 0, sans, me: vs ? game.me : undefined, level: game.level, result: 'Partie arrêtée en cours de route.' })
+        save('partie', []); save('analyses', {}); save('adversaire', x); location.hash = 'jouer'
+      }} />
+    </main>
+  )
   if (trial) return <Free key={trial.fen + trial.first?.to} s={s} set={set} start={trial.fen} first={trial.first} flipped={flipped}
     back={<div className="coach return"><button className="main" onClick={() => setTrial(undefined)}>Revenir à ma partie</button>{facing && <p className="soft">Ta partie t’attend. Avec cette aide, elle ne compte plus pour ton classement.</p>}</div>} />
 
@@ -247,7 +256,7 @@ export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set
           badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
       )}
       <aside>
-        {!game ? <Setup guide={s.guide} set={set} coach={s.coach} two={two} onStart={(x) => { setNotes({}); setStream(undefined); setGame(x) }} /> : shown ? (
+        {shown ? (
           <Explain shown={shown} set={setShown} onTry={() => attempt(shown.step ? track!.moves[shown.step - 1].after : track!.fen)} onReplay={review ? undefined : () => cut(mineAt - 1)} onClose={() => { setShown(undefined); setPly(sans.length) }} />
         ) : (
           <>
@@ -306,7 +315,7 @@ export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set
         )}
       </aside>
       {over && !review && game && closed !== game.id && sans.length > 1 && (
-        <End title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${who} gagne` : 'Tu gagnes !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} gagnent`}
+        <End title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${who} a gagné` : 'Tu as gagné !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} ont gagné`}
           why={game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
           all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
@@ -327,7 +336,7 @@ function mark({ verdict }: Judged) {
   return verdict ? <Badge cat={verdict.cat} /> : null
 }
 
-function Setup({ coach, guide, set, two, onStart }: { coach: boolean; guide: string; set: (p: Partial<Settings>) => void; two?: boolean; onStart: (g: Game) => void }) {
+function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; guide: string; set: (p: Partial<Settings>) => void; two?: boolean; resume?: () => void; onStart: (g: Game) => void }) {
   const mine = player(), who = COACHS.find((c) => c.id === guide) ?? COACHS[0]
   // L'adversaire proposé suit le classement du joueur, partie après partie.
   const [elo, setElo] = useState(() => Math.max(MIN, Math.min(MAX, Math.round((mine?.elo ?? 500) / 50) * 50)))
@@ -353,24 +362,30 @@ function Setup({ coach, guide, set, two, onStart }: { coach: boolean; guide: str
     </div>
   )
   return (
-    <div className="setup">
-      <h1>Choisis ton coach</h1>
-      <div className="coaches" role="group" aria-label="Coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} />{c.name}</button>)}</div>
-      <div className="rival">
-        <Face who={who.id} mood="happy" />
-        <p><strong>{who.name}.</strong> {who.trait}.<br /><b>{elo}</b> Elo{elo >= MAX ? ', sa force maximale' : ''}<br /><span className="soft">{!mine ? 'Choisis sa force' : Math.abs(elo - mine.elo) <= 75 ? 'Ton niveau' : elo > mine.elo ? `${elo - mine.elo} de plus que toi` : `${mine.elo - elo} de moins que toi`}</span></p>
+    <div className="setup wide">
+      <div className="gallery">
+        <h1>Ton coach</h1>
+        {resume && <div className="banner"><span>Tu as une partie en cours.</span><button className="main" onClick={resume}>Reprendre</button></div>}
+        <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} mood={c.id === guide ? 'happy' : 'calm'} /><strong>{c.name}</strong><small>{c.trait.split(',')[0]}</small></button>)}</div>
       </div>
-      <input type="range" min={MIN} max={MAX} step={50} value={elo} aria-label="Elo du coach" onChange={(e) => setElo(+e.target.value)} />
-      <fieldset>
-        <legend>Ta couleur</legend>
-        <div className="row three">
-          {([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}
-        </div>
-      </fieldset>
-      {paces}
-      <button className="main big" onClick={start}>Commencer</button>
-      {mine && <p className="soft">Ton classement : {mine.elo}{mine.games < 10 ? ', provisoire. Il bouge beaucoup au début pour trouver vite ton niveau.' : '.'} Une partie avec un indice ne compte pas.</p>}
-      {coach && <Goal />}
+      <div className="setup">
+        <div className="says meet"><Face who={who.id} mood="happy" /><div className="bubble"><strong>{who.name}, {['Mina', 'Tao'].includes(who.name) ? 'ta' : 'ton'} coach</strong><p>{who.hello}</p><p className="soft">{who.trait}.</p></div></div>
+        <fieldset>
+          <legend>Sa force</legend>
+          <p className="force"><b>{elo}</b> Elo{elo >= MAX ? ', sa force maximale' : ''} <span className="soft">{!mine ? '' : Math.abs(elo - mine.elo) <= 75 ? 'Ton niveau' : elo > mine.elo ? `${elo - mine.elo} de plus que toi` : `${mine.elo - elo} de moins que toi`}</span></p>
+          <input type="range" min={MIN} max={MAX} step={50} value={elo} aria-label="Elo du coach" onChange={(e) => setElo(+e.target.value)} />
+        </fieldset>
+        <fieldset>
+          <legend>Ta couleur</legend>
+          <div className="row three">
+            {([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}
+          </div>
+        </fieldset>
+        {paces}
+        <button className="main big" onClick={start}>{resume ? 'Commencer une nouvelle partie' : `Jouer contre ${who.name}`}</button>
+        {mine && <p className="soft">Une partie avec un indice ne compte pas dans ton classement.</p>}
+        {coach && <Goal />}
+      </div>
     </div>
   )
 }
