@@ -6,7 +6,8 @@ import { VALUE } from './facts'
 import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
 import { lock } from './lock'
-import { ask, linkFailed, outcome, recovering, server, serverNow, TIMES, type OnlineGame, type Profile } from './server'
+import { Friends } from './Friends'
+import { ask, CHALLENGE_MS, linkFailed, outcome, recovering, server, serverNow, TIMES, type OnlineGame, type Profile } from './server'
 import { play } from './sound'
 
 const db = server!
@@ -16,7 +17,7 @@ const country = (c: string) => names.of(c.toUpperCase()) ?? c
 const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.svg`} alt={country(c)} title={country(c)} />
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème est survenu.')
 
-export function Online({ s, invite }: { s: Settings; invite?: string }) {
+export function Online({ s, invite, social }: { s: Settings; invite?: string; social?: boolean }) {
   const [user, setUser] = useState<string | null>()
   const [recovery, setRecovery] = useState(recovering)
   const [me, setMe] = useState<Profile | null>()
@@ -50,10 +51,10 @@ export function Online({ s, invite }: { s: Settings; invite?: string }) {
   if (me && id && !recovery) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh() }} />
   return (
     <main className="page">
-      <h1>En ligne</h1>
+      <h1>{social ? 'Jouer avec un ami' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && <Lobby me={me} onGame={setId} />}
+        : me && <Lobby me={me} onGame={setId} social={social} />}
     </main>
   )
 }
@@ -129,7 +130,7 @@ function NewProfile({ onDone }: { onDone: () => void }) {
 
 export const cadence = (base: number, inc: number) => `${base / 60}+${inc}`
 
-function Lobby({ me, onGame }: { me: Profile; onGame: (id: string) => void }) {
+function Lobby({ me, onGame, social }: { me: Profile; onGame: (id: string) => void; social?: boolean }) {
   const [t, setT] = useState(() => load('cadence', 3))
   const [seeking, setSeeking] = useState(false)
   const [note, setNote] = useState('')
@@ -157,14 +158,18 @@ function Lobby({ me, onGame }: { me: Profile; onGame: (id: string) => void }) {
         <div className="row">{TIMES.map(([b, i], k) => <button key={k} aria-pressed={k === t} onClick={() => { setT(k); save('cadence', k) }}>{cadence(b, i)}</button>)}</div>
       </fieldset>
       {note && <p role="alert">{note}</p>}
-      {seeking ? <><p role="status">Recherche d’un adversaire de ton niveau…</p><button onClick={() => setSeeking(false)}>Annuler</button></> : (
+      {social ? <>
+        <Friends base={base} inc={inc} onGame={onGame} />
+        <button onClick={() => ask('invite', { base, inc }).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter par lien</button>
+        <a href="#en-ligne">Chercher un adversaire</a>
+      </> : seeking ? <><p role="status">Recherche d’un adversaire de ton niveau…</p><button onClick={() => setSeeking(false)}>Annuler</button></> : (
         <div className="row">
           <button className="main" onClick={() => setSeeking(true)}>Trouver un adversaire</button>
-          <button onClick={() => ask('invite', { base, inc }).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter un ami</button>
+          <a className="button" href="#amis">Jouer avec un ami</a>
           <button onClick={() => void db.auth.signOut()}>Se déconnecter</button>
         </div>
       )}
-      {!seeking && (
+      {!seeking && !social && (
         <button className="link" onBlur={() => setSure(false)} onClick={() => {
           if (!sure) return setSure(true)
           ask('delete').then(() => { localStorage.removeItem('compte'); location.reload() }, (e) => setNote(message(e)))
@@ -197,6 +202,9 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     setOffline(!!error)
     if (data) take(data)
   }, [id, take])
+  // Quitter la page d'un défi en attente le retire : l'ami ne se retrouve pas seul devant l'échiquier.
+  const waiting = g?.status === 'waiting' && !!g.invited
+  useEffect(() => (waiting ? () => { void ask('cancel', { id }).catch(() => {}) } : undefined), [waiting, id])
   // Temps réel, avec une vérification régulière qui rattrape aussi les coupures.
   useEffect(() => {
     void ask('clock', { id }).catch(() => {}).then(fetchGame)
@@ -206,7 +214,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     addEventListener('offline', cut); addEventListener('online', wake); document.addEventListener('visibilitychange', wake)
     return () => { void db.removeChannel(ch); clearInterval(poll); removeEventListener('offline', cut); removeEventListener('online', wake); document.removeEventListener('visibilitychange', wake) }
   }, [id, fetchGame, take])
-  const pair = [g?.white, g?.black].filter(Boolean).join()
+  const pair = [g?.white, g?.black, g?.invited].filter(Boolean).join()
   useEffect(() => {
     if (pair) void db.from('profiles').select().in('id', pair.split(',')).then(({ data }) => data && setPeople(Object.fromEntries(data.map((p) => [p.id, p]))))
   }, [pair, g?.status])
@@ -247,6 +255,19 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   useArrows(ply ?? sans.length, sans.length, (n) => setPly(n === sans.length ? undefined : n))
   if (!g) return <main className="page"><p className="soft">{offline ? 'Connexion perdue. Nouvel essai…' : 'Chargement de la partie…'}</p></main>
 
+  const friend = g.invited ? people[g.invited]?.pseudo ?? 'Ton ami' : ''
+  if (g.reason === 'declined') return <main className="page"><h1>Pas cette fois</h1><p>{friend} a refusé le défi.</p><button className="main" onClick={() => onNew()}>Retour</button></main>
+  if (g.status === 'waiting' && g.invited) {
+    const late = serverNow() - Date.parse(g.created_at) > CHALLENGE_MS
+    const leave = () => void ask('cancel', { id }).catch(() => {}).then(() => onNew())
+    return (
+      <main className="page">
+        <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
+      </main>
+    )
+  }
   if (g.status === 'waiting') {
     const link = `${location.origin}/#invitation=${id}`
     return (
@@ -256,7 +277,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         <input className="share" readOnly value={link} aria-label="Lien d’invitation" onFocus={(e) => e.target.select()} />
         <div className="row">
           <button className="main" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>
-          <button onClick={() => onNew()}>Annuler</button>
+          <button onClick={() => void ask('cancel', { id }).catch(() => {}).then(() => onNew())}>Annuler</button>
         </div>
         {note && <p role="alert">{note}</p>}
       </main>

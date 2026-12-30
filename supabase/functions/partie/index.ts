@@ -5,6 +5,8 @@ import { Chess } from 'npm:chess.js@1.4.0'
 const TIMES = ['60+0', '180+2', '300+0', '600+0', '900+10']
 /** Délai pour jouer le premier coup. La pendule ne tourne qu'ensuite. */
 const FIRST_MS = 30_000
+/** Un défi à un ami reste valable deux minutes. */
+const CHALLENGE_MS = 120_000
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 
@@ -12,7 +14,7 @@ type Color = 'w' | 'b'
 type Game = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: Color | null; reason: string | null
-  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string
+  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null
 }
 class Refus extends Error {}
 const no = (m: string): never => { throw new Refus(m) }
@@ -91,11 +93,34 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     return { id: await rpc('new_game', { a: me, b: null, p_base: base, p_inc: inc, shuffle: true }) }
   }
 
+  if (b.action === 'challenge') {
+    const id = await current(me)
+    if (id) return { id }
+    if (!TIMES.includes(`${b.base}+${b.inc}`)) no('Cadence inconnue.')
+    const friend = String(b.friend)
+    if (!/^[0-9a-f-]{36}$/.test(friend)) no('Ami introuvable.')
+    const { data: f } = await db.from('friends').select('a').eq('accepted', true).or(`and(a.eq.${me},b.eq.${friend}),and(a.eq.${friend},b.eq.${me})`)
+    if (!f?.length) no('Vous n’êtes pas amis.')
+    if (await current(friend)) no('Ton ami joue déjà une partie.')
+    // S'il vient de me défier aussi, on accepte simplement son défi.
+    const { data: his } = await db.from('games').select('id').eq('status', 'waiting').eq('invited', me).or(`white.eq.${friend},black.eq.${friend}`)
+      .gt('created_at', new Date(now - CHALLENGE_MS).toISOString()).limit(1)
+    if (his?.length) b = { action: 'join', id: his[0].id }
+    else {
+      await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
+      const id = await rpc('new_game', { a: me, b: null, p_base: Number(b.base), p_inc: Number(b.inc), shuffle: true })
+      const { error } = await db.from('games').update({ invited: friend }).eq('id', id)
+      if (error) throw error
+      return { id }
+    }
+  }
+
   const g = await load(b.id)
   if (b.action === 'join') {
     if (g.white === me || g.black === me) return { id: g.id }
     if (g.status !== 'waiting') no('Cette invitation n’est plus disponible.')
-    if (now - Date.parse(g.created_at) > 3_600_000) no('Cette invitation a expiré.')
+    if (g.invited && g.invited !== me) no('Ce défi ne t’est pas adressé.')
+    if (now - Date.parse(g.created_at) > (g.invited ? CHALLENGE_MS : 3_600_000)) no('Cette invitation a expiré.')
     const busy = await current(me)
     if (busy) return { id: busy }
     const { data: p } = await db.from('profiles').select('id, elo').in('id', [me, (g.white ?? g.black)!])
@@ -105,8 +130,19 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     return { id: g.id }
   }
 
+  if (b.action === 'decline') {
+    if (g.invited !== me || g.status !== 'waiting') no('Ce défi n’est plus disponible.')
+    await store(g, over(null, 'declined'))
+    return {}
+  }
+
   const side: Color = g.white === me ? 'w' : g.black === me ? 'b' : no('Ce n’est pas ta partie.')
   const foe: Color = side === 'w' ? 'b' : 'w'
+  if (b.action === 'cancel') {
+    // Seulement si personne n'a rejoint entre-temps.
+    await db.from('games').delete().eq('id', g.id).eq('status', 'waiting')
+    return {}
+  }
   if (b.action === 'rematch') {
     if (g.status !== 'over') no('La partie n’est pas finie.')
     if (g.rematch_id) return { id: g.rematch_id }

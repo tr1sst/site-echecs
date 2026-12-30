@@ -187,6 +187,14 @@ button.link { background: none; padding: 0; color: var(--soft); text-decoration:
 input:not([type=color], [type=range]), textarea { font: inherit; color: var(--text); background: var(--fill); border: 0; border-radius: 8px; padding: 10px 12px; width: 100% }
 textarea { resize: vertical }
 .flag { width: 24px; height: 18px; border-radius: 2px; flex: none }
+.friends { list-style: none; padding: 0; display: grid; gap: 8px; width: 100% }
+.friends li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--fill) }
+.friends li > span { flex: 1; min-width: 110px }
+.friends small { display: block; font-size: 15px; color: var(--soft) }
+.friends small.online { color: light-dark(#0f7a4f, #5fd39f); font-weight: 700 }
+.friends button:not(.main) { background: var(--bg) }
+.friends .quiet { padding: 10px 14px }
+.alert { position: fixed; right: 20px; top: 20px; z-index: 30; width: 340px; max-width: calc(100vw - 32px); padding: 18px; display: grid; gap: 14px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 2px var(--accent), 0 8px 30px #0004; animation: rise 200ms ease-out }
 .who { display: flex; align-items: center; gap: 10px; font-size: 20px }
 .games { list-style: none; padding: 0; width: 100%; display: grid; gap: 4px }
 .games a { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-radius: 10px; text-decoration: none; background: var(--fill) }
@@ -211,6 +219,7 @@ time.low.on { background: #cf4437; color: #fff }
   nav { inset: auto 0 0; width: auto; height: 68px; padding: 4px; grid-auto-flow: column; grid-auto-columns: 1fr }
   nav a { flex-direction: column; justify-content: center; gap: 2px; padding: 0; font-size: 13px }
   .cards.two { grid-template-columns: 1fr }
+  .alert { right: 16px; top: 12px }
   .play, .options { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 0 32px }
   .play .board { max-width: calc(100dvh - 180px); margin: auto; border-radius: 0 }
   .play.nobar { grid-template-columns: minmax(0, 1fr) }

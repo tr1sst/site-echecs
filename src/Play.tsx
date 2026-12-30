@@ -269,7 +269,8 @@ function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void 
       <fieldset>
         <legend>Jouer aux échecs</legend>
         <div className="cards">
-          {hasServer && <a className="card" href="#en-ligne"><Icon name="globe" /><span><strong>En ligne</strong><small>Un adversaire de ton niveau, ou un ami</small></span></a>}
+          {hasServer && <a className="card" href="#en-ligne"><Icon name="globe" /><span><strong>En ligne</strong><small>Un adversaire de ton niveau</small></span></a>}
+          {hasServer && <a className="card" href="#amis"><Icon name="friend" /><span><strong>Avec un ami</strong><small>Défie quelqu’un de ta liste</small></span></a>}
           <button className="card" aria-pressed={c.vs} onClick={() => pick({ vs: true })}><Icon name="bot" /><span><strong>Contre l’ordinateur</strong><small>7 niveaux, avec ton coach</small></span></button>
           <button className="card" aria-pressed={!c.vs} onClick={() => pick({ vs: false })}><Icon name="duo" /><span><strong>À deux ici</strong><small>Chacun son tour sur cet écran</small></span></button>
         </div>

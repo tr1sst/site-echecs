@@ -172,3 +172,70 @@ drop trigger if exists lesson_limit on public.lessons;
 create trigger lesson_limit before insert on public.lessons for each row execute function public.lesson_limit();
 drop trigger if exists lesson_hide on public.lesson_reports;
 create trigger lesson_hide after insert on public.lesson_reports for each row execute function public.lesson_hide();
+
+-- Amis. Une seule ligne par paire : « a » a demandé, « b » accepte. Lecture et écriture passent par les trois fonctions ci-dessous.
+create table if not exists public.friends (
+  a uuid not null references public.profiles on delete cascade,
+  b uuid not null references public.profiles on delete cascade,
+  accepted boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (a, b), check (a <> b)
+);
+create unique index if not exists friends_pair on public.friends (least(a, b), greatest(a, b));
+create index if not exists friends_b on public.friends (b);
+create table if not exists public.presence (id uuid primary key references public.profiles on delete cascade, seen timestamptz not null default now());
+alter table public.friends enable row level security;
+alter table public.presence enable row level security;
+revoke all on public.friends, public.presence from anon, authenticated;
+grant all on public.friends, public.presence to service_role;
+
+-- Défi adressé à un ami : lui seul peut le voir et l'accepter.
+alter table public.games add column if not exists invited uuid references public.profiles on delete cascade;
+create index if not exists games_invited on public.games (invited) where status = 'waiting';
+drop policy if exists "mes parties" on public.games;
+create policy "mes parties" on public.games for select to authenticated using ((select auth.uid()) in (white, black, invited));
+
+-- Renvoie « asked », « friends », ou la raison du refus.
+create or replace function public.friend_add(p_pseudo text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); other uuid; f public.friends;
+begin
+  if not exists (select 1 from public.profiles where id = me) then return 'Choisis d’abord ton pseudo.'; end if;
+  select id into other from public.profiles where lower(pseudo) = lower(trim(p_pseudo));
+  if other is null then return 'Aucun joueur ne porte ce pseudo.'; end if;
+  if other = me then return 'C’est ton propre pseudo.'; end if;
+  perform pg_advisory_xact_lock(hashtext(least(me, other)::text || greatest(me, other)::text));
+  select * into f from public.friends where (a = me and b = other) or (a = other and b = me);
+  if f.accepted then return 'Vous êtes déjà amis.'; end if;
+  if f.a = me then return 'Ta demande est déjà envoyée.'; end if;
+  if f.a = other then update public.friends set accepted = true where a = other and b = me; return 'friends'; end if;
+  if (select count(*) from public.friends where a = me and not accepted) >= 30 then return 'Tu as déjà 30 demandes en attente.'; end if;
+  insert into public.friends (a, b) values (me, other);
+  return 'asked';
+end $$;
+
+-- Retire un ami, refuse une demande ou annule la sienne.
+create or replace function public.friend_remove(other uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.friends where (a = auth.uid() and b = other) or (a = other and b = auth.uid());
+$$;
+
+-- Ma liste, et ma présence au passage. Seuls les amis acceptés voient si je suis là.
+create or replace function public.friend_list() returns table (id uuid, pseudo text, country text, elo int, state text)
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if not exists (select 1 from public.profiles p where p.id = me) then return; end if;
+  insert into public.presence as x (id) values (me) on conflict on constraint presence_pkey do update set seen = now() where x.seen < now() - interval '3 seconds';
+  return query
+    select p.id, p.pseudo, p.country, p.elo, case
+      when not f.accepted then case when f.a = me then 'sent' else 'received' end
+      when exists (select 1 from public.games g where g.status = 'active' and p.id in (g.white, g.black)
+        and g.last_at > now() - interval '30 minutes') then 'playing'
+      when s.seen > now() - interval '75 seconds' then 'online' else 'offline' end
+    from public.friends f join public.profiles p on p.id = case when f.a = me then f.b else f.a end
+    left join public.presence s on s.id = p.id
+    where me in (f.a, f.b) order by lower(p.pseudo);
+end $$;
+revoke all on function public.friend_add, public.friend_remove, public.friend_list from public, anon;
+grant execute on function public.friend_add, public.friend_remove, public.friend_list to authenticated;

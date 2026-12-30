@@ -22,7 +22,7 @@ export function Analysis({ s, set, id }: { s: Settings; set: (p: Partial<Setting
       const uid = data.session?.user.id
       if (!uid) return setRows([])
       setMe(uid)
-      const r = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').neq('reason', 'cancelled').order('created_at', { ascending: false }).limit(20)
+      const r = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').not('reason', 'in', '(cancelled,declined)').order('created_at', { ascending: false }).limit(20)
       if (r.error) setNote('Tes parties en ligne n’ont pas pu être chargées. Recharge la page.')
       setRows((r.data as Row[] | null) ?? [])
     })

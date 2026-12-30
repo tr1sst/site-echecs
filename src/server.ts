@@ -12,7 +12,7 @@ export type OnlineGame = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: 'w' | 'b' | null; reason: string | null
   draw_by: 'w' | 'b' | null; rematch_by: 'w' | 'b' | null; rematch_id: string | null
-  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string
+  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null
 }
 export const TIMES = [[60, 0], [180, 2], [300, 0], [600, 0], [900, 10]] as const
 
@@ -65,3 +65,29 @@ export async function publish(l: { title: string; steps: unknown[] }) {
 }
 export const unpublish = async (id: string) => refuse((await server!.from('lessons').delete().eq('id', id)).error)
 export const report = async (id: string) => refuse((await server!.from('lesson_reports').insert({ lesson: id })).error)
+
+/** Amis. */
+export type Friend = { id: string; pseudo: string; country: string; elo: number; state: 'online' | 'playing' | 'offline' | 'sent' | 'received' }
+const call = async <T>(name: string, args = {}) => {
+  const { data, error } = await server!.rpc(name, args)
+  if (error) throw Error('Ça n’a pas marché. Réessaie dans un instant.')
+  return data as T
+}
+export const friends = async () => ((await account()) ? call<Friend[]>('friend_list') : [])
+export const friendAdd = async (pseudo: string) => {
+  const r = await call<string>('friend_add', { p_pseudo: pseudo })
+  if (r !== 'asked' && r !== 'friends') throw Error(r)
+  return r
+}
+export const friendRemove = (other: string) => call('friend_remove', { other })
+/** Un défi reste valable deux minutes. */
+export const CHALLENGE_MS = 120_000
+export type Challenge = { id: string; base: number; inc: number; pseudo: string }
+export async function challenge(): Promise<Challenge | undefined> {
+  const me = await account()
+  if (!me) return
+  const { data } = await server!.from('games').select('id, base, inc, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('invited', me).eq('status', 'waiting')
+    .gt('created_at', new Date(serverNow() - CHALLENGE_MS).toISOString()).order('created_at', { ascending: false }).limit(1)
+  const g = data?.[0] as unknown as { id: string; base: number; inc: number; w: { pseudo: string } | null; b: { pseudo: string } | null } | undefined
+  return g && { id: g.id, base: g.base, inc: g.inc, pseudo: (g.w ?? g.b)!.pseudo }
+}
