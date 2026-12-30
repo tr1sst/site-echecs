@@ -5,7 +5,7 @@ const STATE = { online: 'En ligne', playing: 'En partie', offline: 'Hors ligne',
 const RANK = { received: 0, online: 1, playing: 2, offline: 3, sent: 4 }
 
 /** Liste d'amis : demandes, présence et défis. */
-export function Friends({ base, inc, onGame }: { base: number; inc: number; onGame: (id: string) => void }) {
+export function Friends({ pace, onGame }: { pace: { base: number; inc: number; rated: boolean; color: string }; onGame: (id: string) => void }) {
   const [list, setList] = useState<Friend[]>()
   const [pseudo, setPseudo] = useState('')
   const [note, setNote] = useState('')
@@ -26,7 +26,7 @@ export function Friends({ base, inc, onGame }: { base: number; inc: number; onGa
           <span><strong>{f.pseudo}</strong> <span className="soft">{f.elo}</span><small className={f.state}>{STATE[f.state]}</small></span>
           {f.state === 'received' ? <><button className="main" onClick={() => act(friendAdd(f.pseudo))}>Accepter</button><button onClick={() => act(friendRemove(f.id))}>Refuser</button></>
             : f.state === 'sent' ? <button onClick={() => act(friendRemove(f.id))}>Annuler</button> : <>
-              {f.state === 'online' && <button className="main" onClick={() => ask('challenge', { friend: f.id, base, inc }).then((r) => onGame(r.id!), (e) => setNote(e.message))}>Défier</button>}
+              {f.state === 'online' && <button className="main" onClick={() => ask('challenge', { friend: f.id, ...pace }).then((r) => onGame(r.id!), (e) => setNote(e.message))}>Défier</button>}
               <button className="quiet" aria-label={`Retirer ${f.pseudo}`} title="Retirer" onBlur={() => setSure('')} onClick={() => (sure === f.id ? act(friendRemove(f.id)) : setSure(f.id))}>{sure === f.id ? 'Retirer ?' : '×'}</button>
             </>}
         </li>

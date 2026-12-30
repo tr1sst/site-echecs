@@ -2,7 +2,15 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Chess } from 'npm:chess.js@1.4.0'
 
-const TIMES = ['60+0', '180+2', '300+0', '600+0', '900+10']
+/** De 30 secondes à 3 heures par joueur, et jusqu'à une minute ajoutée par coup. */
+function pace(b: Record<string, unknown>) {
+  const base = Number(b.base), inc = Number(b.inc)
+  if (!Number.isInteger(base) || base < 30 || base > 10_800 || base % 30 || !Number.isInteger(inc) || inc < 0 || inc > 60) no('Cadence impossible.')
+  return { p_base: base, p_inc: inc, p_rated: b.rated !== false }
+}
+/** Le créateur d'une partie peut choisir sa couleur. */
+const seats = (me: string, color: unknown) => ({ a: color === 'b' ? null : me, b: color === 'b' ? me : null, shuffle: color !== 'w' && color !== 'b' })
+const STARTS = [300, 400, 500, 1000, 1500, 2000]
 /** Délai pour jouer le premier coup. La pendule ne tourne qu'ensuite. */
 const FIRST_MS = 30_000
 /** Un défi à un ami reste valable deux minutes. */
@@ -14,7 +22,7 @@ type Color = 'w' | 'b'
 type Game = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: Color | null; reason: string | null
-  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null
+  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null; rated: boolean
 }
 class Refus extends Error {}
 const no = (m: string): never => { throw new Refus(m) }
@@ -67,7 +75,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   if (b.action === 'profile') {
     if (typeof b.pseudo !== 'string' || !/^[A-Za-z0-9_-]{3,16}$/.test(b.pseudo)) no('Pseudo : 3 à 16 lettres sans accent, chiffres, - ou _.')
     if (typeof b.country !== 'string' || !/^[a-z]{2}$/.test(b.country)) no('Choisis un pays.')
-    const { error } = await db.from('profiles').insert({ id: me, pseudo: b.pseudo, country: b.country })
+    const { error } = await db.from('profiles').insert({ id: me, pseudo: b.pseudo, country: b.country, ...(STARTS.includes(Number(b.elo)) ? { elo: Number(b.elo) } : {}) })
     if (error?.code === '23505') no(error.message.includes('profiles_pseudo') ? 'Ce pseudo est déjà pris.' : 'Ton profil existe déjà.')
     if (error) throw error
     return {}
@@ -86,17 +94,16 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
-    const [base, inc] = [Number(b.base), Number(b.inc)]
-    if (!TIMES.includes(`${base}+${inc}`)) no('Cadence inconnue.')
-    if (b.action === 'seek') return { id: await rpc('seek', { me, p_base: base, p_inc: inc }) }
+    const p = pace(b)
+    if (b.action === 'seek') return { id: await rpc('seek', { me, ...p }) }
     await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
-    return { id: await rpc('new_game', { a: me, b: null, p_base: base, p_inc: inc, shuffle: true }) }
+    return { id: await rpc('new_game', { ...p, ...seats(me, b.color) }) }
   }
 
   if (b.action === 'challenge') {
     const id = await current(me)
     if (id) return { id }
-    if (!TIMES.includes(`${b.base}+${b.inc}`)) no('Cadence inconnue.')
+    const p = pace(b)
     const friend = String(b.friend)
     if (!/^[0-9a-f-]{36}$/.test(friend)) no('Ami introuvable.')
     const { data: f } = await db.from('friends').select('a').eq('accepted', true).or(`and(a.eq.${me},b.eq.${friend}),and(a.eq.${friend},b.eq.${me})`)
@@ -108,7 +115,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (his?.length) b = { action: 'join', id: his[0].id }
     else {
       await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
-      const id = await rpc('new_game', { a: me, b: null, p_base: Number(b.base), p_inc: Number(b.inc), shuffle: true })
+      const id = await rpc('new_game', { ...p, ...seats(me, b.color) })
       const { error } = await db.from('games').update({ invited: friend }).eq('id', id)
       if (error) throw error
       return { id }
@@ -125,8 +132,8 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (busy) return { id: busy }
     const { data: p } = await db.from('profiles').select('id, elo').in('id', [me, (g.white ?? g.black)!])
     const elo = (id: string) => p!.find((x) => x.id === id)!.elo
-    const seats = g.white ? { white: g.white, black: me } : { white: me, black: g.black! }
-    await store(g, { ...seats, white_elo: elo(seats.white), black_elo: elo(seats.black), status: 'active', last_at: new Date(now).toISOString() } as Partial<Game>)
+    const pair = g.white ? { white: g.white, black: me } : { white: me, black: g.black! }
+    await store(g, { ...pair, white_elo: elo(pair.white), black_elo: elo(pair.black), status: 'active', last_at: new Date(now).toISOString() } as Partial<Game>)
     return { id: g.id }
   }
 
@@ -149,7 +156,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (g.rematch_by !== foe) { await store(g, { rematch_by: side }); return {} }
     if (!g.white || !g.black) no('Ton adversaire n’est plus là.')
     if ((await current(g.white!)) || (await current(g.black!))) no('L’un de vous joue déjà une autre partie.')
-    const id = await rpc('new_game', { a: g.black, b: g.white, p_base: g.base, p_inc: g.inc, shuffle: false })
+    const id = await rpc('new_game', { a: g.black, b: g.white, p_base: g.base, p_inc: g.inc, p_rated: g.rated, shuffle: false })
     await store(g, { rematch_id: id })
     return { id }
   }

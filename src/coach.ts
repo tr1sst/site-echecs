@@ -1,5 +1,6 @@
 import { Chess, type Move } from 'chess.js'
-import { describe, exchange, intent, loose, material, pass, VALUE } from './facts'
+import { describe, exchange, intent, loose, material, pass, purpose, VALUE, type Tag } from './facts'
+import { split } from './factors'
 import { negate, win, type Line, type Score } from './levels'
 import { french } from './rules'
 
@@ -66,18 +67,25 @@ const SAY: Record<Cat, string[]> = {
   mistake: ['Celui-ci coûte un peu. On regarde ensemble ?', 'Ce coup aide l’adversaire. Il y a une leçon à prendre.'],
   blunder: ['Aïe. Ça arrive à tout le monde : regarde, c’est instructif.', 'Ce coup coûte cher, mais il va t’apprendre quelque chose.'],
 }
+/** Pourquoi un bon coup est bon, avec des faits lus sur le plateau. */
+export function praise(m: Move): string | undefined {
+  const { text, tag } = describe(m, m.color), p = purpose(m)
+  if (tag && tag !== 'take' && tag !== 'check' && tag !== 'mate') return text
+  return p && !m.captured && !m.isKingsideCastle() && !m.isQueensideCastle() ? `Il sert à ${p}.` : undefined
+}
 export function say(cat: Cat, m: Move, n: number) {
   if (m.san.endsWith('#')) return 'Échec et mat ! Superbe conclusion.'
   if (!isError(cat) && (m.isKingsideCastle() || m.isQueensideCastle())) return 'Ton roi est à l’abri. Bon réflexe.'
   return SAY[cat][(n >> 1) % SAY[cat].length]
 }
 
-export type Cause = 'mate' | 'missedMate' | 'fork' | 'pin' | 'unsafe' | 'hanging' | 'tactic' | 'missedTake' | 'missedTactic' | 'unclear'
+export type Cause = 'mate' | 'missedMate' | 'fork' | 'pin' | 'skewer' | 'unsafe' | 'hanging' | 'tactic' | 'missedTake' | 'missedTactic' | 'unclear'
 export const LESSON: Record<Cause, string> = {
   mate: 'Avant de jouer, regarde tous les échecs que l’adversaire peut te donner.',
   missedMate: 'Quand le roi adverse est exposé, commence par examiner tous tes échecs.',
   fork: 'Méfie-toi des coups qui attaquent deux pièces à la fois.',
   pin: 'Évite d’aligner deux pièces importantes face à un fou, une tour ou une dame.',
+  skewer: 'Ne laisse pas ta pièce la plus précieuse devant une autre, sur la même ligne.',
   unsafe: 'Avant de poser une pièce, vérifie qui peut la prendre sur sa case d’arrivée.',
   hanging: 'Avant de jouer, vérifie que ton coup ne laisse aucune pièce sans défense suffisante.',
   tactic: 'Imagine la réponse la plus gênante de l’adversaire avant de lâcher ta pièce.',
@@ -86,9 +94,24 @@ export const LESSON: Record<Cause, string> = {
   unclear: 'Quand rien n’est urgent, améliore ta pièce la moins active.',
 }
 
+/** Le mécanisme derrière chaque erreur : son nom, comment il marche, un exemple à regarder, et le thème pour s'entraîner. */
+export const MECH: Record<Cause, { name: string; weak: string; text: string; look: string; theme?: string; fen?: string; moves?: string }> = {
+  mate: { name: 'Le roi sans issue', weak: 'les mats que tu ne vois pas venir', theme: '1', text: 'Un mat arrive quand un échec tombe sur un roi qui n’a plus de case libre. Souvent, ce sont ses propres pions qui l’enferment.', look: 'Compte les cases libres autour de ton roi. S’il n’y en a aucune, crée-lui une sortie.' },
+  missedMate: { name: 'Mater en premier', weak: 'les mats que tu laisses passer', theme: '2', text: 'Un échec laisse très peu de réponses à l’adversaire. C’est ce qui permet de calculer jusqu’au mat.', look: 'Liste tous tes échecs, même ceux qui ont l’air absurdes, et cherche où le roi peut fuir.' },
+  fork: { name: 'La fourchette', weak: 'les fourchettes', theme: 'f', text: 'Une seule pièce en attaque deux. Tu n’as qu’un coup pour répondre : tu ne peux en sauver qu’une.', look: 'Repère les cases d’où un cavalier ou un pion adverse toucherait deux de tes pièces.' },
+  pin: { name: 'Le clouage', weak: 'les clouages', theme: 'c', text: 'Une pièce est coincée devant une autre plus importante. Elle ne peut plus bouger, et donc plus vraiment défendre.', look: 'Regarde les lignes et les diagonales qui mènent à ton roi et à ta dame.' },
+  skewer: { name: 'L’enfilade', weak: 'les enfilades', theme: 'e', text: 'C’est le clouage à l’envers : ta pièce la plus précieuse est devant. Elle s’écarte, et celle de derrière tombe.', look: 'Vérifie que ton roi et ta dame ne cachent pas une autre pièce sur la même ligne.' },
+  unsafe: { name: 'La case dangereuse', weak: 'les cases où tu poses tes pièces', text: 'Avant d’arriver sur une case, on compte : combien de pièces adverses la visent, combien des tiennes la défendent ? S’il y a plus d’attaquants, ou un attaquant moins cher, tu perds au change.', look: 'Imagine ta pièce sur sa case d’arrivée, puis cherche qui peut la prendre.', fen: '4k3/8/3p4/8/8/3N4/8/4K3 w - - 0 1', moves: 'd3e5 d6e5' },
+  hanging: { name: 'La pièce abandonnée', weak: 'les pièces laissées sans défense', theme: 'r', text: 'Chaque pièce en protège d’autres. Quand elle part, tout ce qu’elle gardait se retrouve seul.', look: 'Demande-toi ce que défendait la pièce que tu viens de lever.', fen: '4k3/8/8/2b5/8/4N3/8/2K1R3 w - - 0 1', moves: 'e1h1 c5e3' },
+  tactic: { name: 'Le coup intermédiaire', weak: 'les réponses que tu n’attends pas', theme: 'v', text: 'L’adversaire n’est pas obligé de jouer ce que tu as prévu. Un échec ou une menace peut passer avant et tout changer.', look: 'Pour chaque coup, cherche sa réponse la plus méchante, pas la plus naturelle.' },
+  missedTake: { name: 'La pièce offerte', weak: 'les pièces que tu oublies de prendre', theme: 'r', text: 'Une pièce attaquée plus de fois qu’elle n’est défendue est à toi. Encore faut-il la voir.', look: 'À chaque tour, passe en revue les pièces adverses sans défense.' },
+  missedTactic: { name: 'La combinaison', weak: 'les combinaisons', theme: 'd', text: 'Une combinaison commence par un coup qui force la réponse : un échec, une prise ou une menace. La suite devient alors prévisible.', look: 'Échecs, prises, menaces : regarde-les toujours dans cet ordre.' },
+  unclear: { name: 'Le plan tranquille', weak: 'les coups sans plan', text: 'Il n’y a pas toujours de tactique. Dans ce cas, un bon coup améliore ta pièce la moins utile ou gêne celles de l’adversaire.', look: 'Trouve ta pièce la plus passive et cherche-lui une meilleure case.' },
+}
+
 /** Une suite jouable : `texts[0]` présente la position de départ, puis un texte par coup. */
 export type Track = { fen: string; moves: Move[]; texts: string[] }
-export type Explanation = { cause: Cause; punish: Track; best: Track }
+export type Explanation = { cause: Cause; tactic?: Cause; punish: Track; best: Track }
 
 /** Garde la suite jusqu'au dernier coup marquant, sans s'arrêter au milieu d'un échange. */
 function follow(fen: string, pv: string[]): Move[] {
@@ -100,6 +123,18 @@ function follow(fen: string, pv: string[]): Move[] {
   return all.slice(0, Math.max(n, 3))
 }
 const pct = (x: number) => `${Math.round(x * 100)}\u00a0%`
+
+const FALLS = ['le matériel', 'la sécurité de ton roi', 'la solidité de tes pions', 'l’espace que tu contrôles', 'l’activité de tes pièces']
+/** Sans tactique à montrer : le thème qui baisse le plus entre le meilleur coup et celui joué. */
+function drop(m: Move, pre: Line[], post: Line[]) {
+  const good = pre[0], bad = post[0]
+  if (!good.move || !bad.move || 'mate' in good.score || 'mate' in bad.score) return
+  const g = new Chess(m.before), sign = m.color === 'w' ? 1 : -1
+  g.move(good.move)
+  const a = split(g.fen(), good.pv.slice(1), good.score.cp * sign), b = split(m.after, bad.pv, -bad.score.cp * sign)
+  const loss = a.map((v, i) => (v - b[i]) * sign), top = loss.indexOf(Math.max(...loss))
+  return loss[top] >= 2 ? FALLS[top] : undefined
+}
 
 export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
   const me = m.color, top = pre[0].score
@@ -115,9 +150,13 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
   else if (missedMate) cause = 'missedMate'
   else if (costs && bad.net <= -1) {
     const lost = punish[0]?.captured
-    cause = reply?.tag === 'fork' ? 'fork' : reply?.tag === 'pin' ? 'pin' : lost ? (punish[0].to === m.to ? 'unsafe' : exchange(new Chess(m.after), punish[0].to) > 0 ? 'hanging' : 'tactic') : 'tactic'
+    cause = reply?.tag === 'fork' ? 'fork' : reply?.tag === 'pin' ? 'pin' : reply?.tag === 'skewer' ? 'skewer' : lost ? (punish[0].to === m.to ? 'unsafe' : exchange(new Chess(m.after), punish[0].to) > 0 ? 'hanging' : 'tactic') : 'tactic'
   } else if (costs) cause = best[0]?.captured ? 'missedTake' : 'missedTactic'
 
+  // La tactique que le joueur pouvait jouer : c'est elle que le coach montre alors.
+  const seen = best[0] && describe(best[0], me).tag as Tag | undefined
+  const tactic = cause === 'missedTactic' && (seen === 'fork' || seen === 'pin' || seen === 'skewer') ? seen : undefined
+  const fall = cause === 'unclear' ? drop(m, pre, post) : undefined
   const trade = (x: typeof bad) => x.net < 0 ? `tu perds ${x.lost || 'du matériel'}${x.won ? ` contre ${x.won}` : ''}` : `tu gagnes ${x.won || 'du matériel'}${x.lost ? ` contre ${x.lost}` : ''}`
   const chances = `Tes chances de gain passent de ${pct(v.before)} à ${pct(v.after)}.`
   const why =
@@ -125,7 +164,7 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
     : cause === 'missedMate' ? `Mais tu avais un mat forcé${missedMate > 1 ? ` en ${missedMate} coups` : ' tout de suite'}, et ce coup le laisse passer.`
     : cause === 'missedTake' || cause === 'missedTactic' ? `Au total, tu ne perds pas de matériel, mais tu passes à côté de mieux : avec le meilleur coup, ${trade(good)}.`
     : cause === 'unclear' && bad.net <= -1 ? `Tu étais déjà en difficulté : au bout de la suite, ${trade(bad)}, et même le meilleur coup coûte du matériel. Il limite seulement les dégâts.`
-    : cause === 'unclear' ? 'Au total, la suite calculée ne te fait pas perdre de matériel. Stockfish juge ta position moins bonne, mais je ne vois pas de raison simple à te donner.'
+    : cause === 'unclear' ? `Tu ne perds pas de matériel, mais ta position est moins bonne.${fall ? ` D’après mon estimation, c’est surtout ${fall} qui en souffre.` : ''} Compare avec le bon coup.`
     : `Mais au bout de la suite, ${trade(bad)}.`
   const idea = intent(m) ?? (cause === 'unclear' ? '' : 'Je ne devine pas l’idée de ton coup.')
   const punishTexts = [`${idea} ${why} ${chances}`.trim(), ...punish.map((x, i) => describe(x, me, punish[i - 1] ?? m).text)]
@@ -138,5 +177,5 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
     : costs ? 'Il évite de perdre autant de matériel.'
     : `Tu gardais ${pct(v.before)} de chances de gain.`
   const bestTexts = [`Le meilleur coup était ${best[0] ? french(best[0].san) : 'introuvable'}. ${result}`, ...best.map((x, i) => describe(x, me, best[i - 1]).text)]
-  return { cause, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
+  return { cause, tactic, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
 }

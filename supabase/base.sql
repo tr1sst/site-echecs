@@ -41,6 +41,10 @@ create table if not exists public.queue (
   game uuid
 );
 
+-- Parties classées ou amicales.
+alter table public.games add column if not exists rated boolean not null default true;
+alter table public.queue add column if not exists rated boolean not null default true;
+
 -- Le navigateur peut seulement lire. Toute écriture passe par la fonction « partie ».
 alter table public.profiles enable row level security;
 alter table public.games enable row level security;
@@ -58,42 +62,53 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- Crée une partie entre deux joueurs, couleurs tirées au sort si demandé.
-create or replace function public.new_game(a uuid, b uuid, p_base int, p_inc int, shuffle boolean) returns uuid
+drop function if exists public.new_game(uuid, uuid, int, int, boolean);
+drop function if exists public.seek(uuid, int, int);
+create or replace function public.new_game(a uuid, b uuid, p_base int, p_inc int, shuffle boolean, p_rated boolean default true) returns uuid
 language plpgsql set search_path = '' as $$
 declare g uuid; w uuid := a; n uuid := b;
 begin
   if shuffle and random() < 0.5 then w := b; n := a; end if;
-  insert into public.games (white, black, base, inc, white_ms, black_ms, status, white_elo, black_elo)
-  values (w, n, p_base, p_inc, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
+  insert into public.games (white, black, base, inc, rated, white_ms, black_ms, status, white_elo, black_elo)
+  values (w, n, p_base, p_inc, p_rated, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
     (select elo from public.profiles where id = w), (select elo from public.profiles where id = n))
   returning id into g;
   return g;
 end $$;
 
 -- Cherche un adversaire proche. L'écart accepté grandit avec l'attente : 100, puis 20 points par seconde.
-create or replace function public.seek(me uuid, p_base int, p_inc int) returns uuid
+create or replace function public.seek(me uuid, p_base int, p_inc int, p_rated boolean default true) returns uuid
 language plpgsql set search_path = '' as $$
 declare mine public.queue; other uuid; g uuid; my_elo int;
 begin
   perform pg_advisory_xact_lock(7201);
   delete from public.queue where seen < now() - interval '12 seconds';
   select * into mine from public.queue where id = me;
-  if mine.game is not null then delete from public.queue where id = me; return mine.game; end if;
-  insert into public.queue (id, base, inc) values (me, p_base, p_inc)
-    on conflict (id) do update set seen = now(), base = p_base, inc = p_inc,
-      since = case when public.queue.base = p_base and public.queue.inc = p_inc then public.queue.since else now() end
+  if mine.game is not null then
+    delete from public.queue where id = me;
+    -- Une partie déjà finie ne doit pas revenir quand on cherche un nouvel adversaire.
+    if exists (select 1 from public.games where id = mine.game and status = 'active') then return mine.game; end if;
+  end if;
+  insert into public.queue (id, base, inc, rated) values (me, p_base, p_inc, p_rated)
+    on conflict (id) do update set seen = now(), base = p_base, inc = p_inc, rated = p_rated,
+      since = case when public.queue.base = p_base and public.queue.inc = p_inc and public.queue.rated = p_rated then public.queue.since else now() end
     returning * into mine;
   select elo into my_elo from public.profiles where id = me;
   select q.id into other from public.queue q join public.profiles p on p.id = q.id
-    where q.id <> me and q.game is null and q.base = p_base and q.inc = p_inc
+    where q.id <> me and q.game is null and q.base = p_base and q.inc = p_inc and q.rated = p_rated
       and abs(p.elo - my_elo) <= 100 + 20 * extract(epoch from now() - least(q.since, mine.since))
     order by abs(p.elo - my_elo), q.since limit 1;
   if other is null then return null; end if;
-  g := public.new_game(me, other, p_base, p_inc, true);
+  g := public.new_game(me, other, p_base, p_inc, true, p_rated);
   delete from public.queue where id = me;
   update public.queue set game = g, seen = now() + interval '20 seconds' where id = other;
   return g;
 end $$;
+
+-- Poids d'une partie dans le classement. Très fort au début, pour trouver vite le vrai niveau d'un nouveau joueur.
+create or replace function public.weight(games int) returns int language sql immutable set search_path = '' as $$
+  select case when games < 3 then 240 when games < 6 then 160 when games < 10 then 80 when games < 20 then 40 else 20 end
+$$;
 
 -- Enregistre un changement si la partie n'a pas bougé entre-temps, et met à jour les classements à la fin.
 create or replace function public.save_game(g uuid, v int, p jsonb) returns boolean
@@ -103,13 +118,13 @@ begin
   select * into o from public.games where id = g for update;
   if not found or o.version <> v then return false; end if;
   n := jsonb_populate_record(o, p);
-  if o.status = 'active' and n.status = 'over' and n.reason <> 'cancelled' and n.white is not null and n.black is not null then
+  if o.status = 'active' and n.status = 'over' and n.reason <> 'cancelled' and o.rated and n.white is not null and n.black is not null then
     select elo, games into n.white_elo, gw from public.profiles where id = n.white;
     select elo, games into n.black_elo, gb from public.profiles where id = n.black;
     ew := 1 / (1 + power(10, (n.black_elo - n.white_elo) / 400.0));
     sw := case n.winner when 'w' then 1 when 'b' then 0 else 0.5 end;
-    dw := round((case when gw < 20 then 40 else 20 end) * (sw - ew));
-    db := round((case when gb < 20 then 40 else 20 end) * (ew - sw));
+    dw := round(public.weight(gw) * (sw - ew));
+    db := round(public.weight(gb) * (ew - sw));
     n.white_delta := dw; n.black_delta := db;
     update public.profiles set elo = greatest(100, elo + dw), games = games + 1 where id = n.white;
     update public.profiles set elo = greatest(100, elo + db), games = games + 1 where id = n.black;
@@ -121,8 +136,8 @@ begin
   return true;
 end $$;
 
-revoke all on function public.new_game, public.seek, public.save_game from public, anon, authenticated;
-grant execute on function public.new_game, public.seek, public.save_game to service_role;
+revoke all on function public.new_game, public.seek, public.save_game, public.weight from public, anon, authenticated;
+grant execute on function public.new_game, public.seek, public.save_game, public.weight to service_role;
 
 -- Leçons écrites par les joueurs. Chacun publie et retire les siennes ; trois signalements masquent une leçon.
 create table if not exists public.lessons (

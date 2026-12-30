@@ -6,6 +6,7 @@ import { Engine } from './engine'
 import { describe } from './facts'
 import type { Line } from './levels'
 import { choose, fetchAll, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
+import { daily, solvedToday, solveToday } from './player'
 import { Steps } from './Steps'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
@@ -14,7 +15,7 @@ type Wrong = { move: Move; text?: string; x?: Explanation; step: number }
 const BRAVO = ['Bravo, bien trouvé !', 'Exactement !', 'Superbe.', 'Bien vu !', 'Tu l’as trouvé.']
 const line = (fen: string, moves: string[]) => { const g = new Chess(fen); return moves.map((m) => g.move(m)) }
 
-export function Puzzles({ s }: { s: Settings }) {
+export function Puzzles({ s, day }: { s: Settings; day?: boolean }) {
   const [filter, setFilter] = useState<Filter>(() => {
     const f = load<Filter>('filtre', { theme: 'all', level: 'mine' })
     return f.theme === 'revanche' && !slips().length ? { ...f, theme: 'all' } : f
@@ -41,7 +42,7 @@ export function Puzzles({ s }: { s: Settings }) {
   }
   useEffect(() => {
     let on = true
-    fetchAll().then((l) => { if (on) { setList(l); next(l) } }, () => on && setFailed(true))
+    fetchAll().then((l) => { if (on) { setList(l); next(l); if (day) setCur(daily(l)) } }, () => on && setFailed(true))
     return () => { on = false; engine.current?.quit(); engine.current = undefined }
   }, []) // eslint-disable-line
 
@@ -68,14 +69,16 @@ export function Puzzles({ s }: { s: Settings }) {
     return () => clearTimeout(id)
   }, [demo, shownDemo]) // eslint-disable-line
 
+  const [again] = useState(day && solvedToday())
   const finish = (how: 'win' | 'helped' | 'miss') => {
-    if (!cur!.rating) return
+    if (!cur!.rating || again) return
     const r = settle(results(), cur!, how)
     save('problemes', r)
     setGain(r.score - score.score)
     setScore(r)
   }
   const succeed = () => {
+    if (day) solveToday()
     if (first === 'clean') finish('win')
     else if (first === 'helped') finish('helped')
     if (!cur!.rating) forget(cur!.fen)
@@ -122,11 +125,11 @@ export function Puzzles({ s }: { s: Settings }) {
 
   return (
     <main className="play nobar">
-      <Board {...board} s={s} onMove={mine && !wrong && !reveal && demo === undefined ? tryMove : undefined}
+      <Board {...board} s={s} onMove={mine && !wrong && !reveal && demo === undefined ? tryMove : undefined} peek="all"
         hint={target?.from}
         arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 1 ? { from: target.from, to: target.to, bad: false } : undefined} />
       <aside>
-        <div className="filters">
+        {day ? <h1>Problème du jour</h1> : <div className="filters">
           <label>Thème
             <select value={filter.theme} onChange={(e) => change({ ...filter, theme: e.target.value })}>
               <option value="all">Tous</option>
@@ -141,8 +144,8 @@ export function Puzzles({ s }: { s: Settings }) {
               </select>
             </label>
           )}
-        </div>
-        {theme && <p className="soft">{theme.text}</p>}
+        </div>}
+        {theme && !day && <p className="soft">{theme.text}</p>}
         {failed ? <p role="alert">Les problèmes n’ont pas pu être chargés. Recharge la page.</p> : demo !== undefined ? (
           <section className="coach">
             <p className="story" aria-live="polite">{demo ? describe(shownDemo[demo - 1], 'w', shownDemo[demo - 2]).text : 'Exemple : tu as les Blancs.'}</p>
@@ -172,16 +175,18 @@ export function Puzzles({ s }: { s: Settings }) {
               </>
             )}
             {solved && names && <p>{names}</p>}
+            {solved && day && <p>Le prochain problème du jour arrive demain.</p>}
             {solved && gain !== 0 && first === 'clean' && <p className="news">Score +{gain}</p>}
             <div className="row">
-              {solved ? <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
+              {solved ? day ? <a className="button main" href="#problemes">Continuer avec d’autres problèmes</a> : <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
                 : wrong ? <button className="main" onClick={() => { cancel.current?.(); setWrong(undefined) }}>Réessayer</button>
                 : mine && !reveal && hint < 2 && <button onClick={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}>Indice</button>}
               {!solved && !reveal && first !== 'clean' && <button onClick={() => { cancel.current?.(); setWrong(undefined); setHint(0); setReveal(true) }}>Voir la solution</button>}
-              {!solved && !wrong && theme && <button onClick={() => setDemo(0)}>Voir un exemple</button>}
+              {!solved && !wrong && theme && !day && <button onClick={() => setDemo(0)}>Voir un exemple</button>}
             </div>
           </section>
         )}
+        {!day && !solvedToday() && <a href="#problemes=jour">Problème du jour</a>}
         <p className="soft score">Ton score : <strong>{score.score}</strong>{score.streak > 1 ? ` · Série : ${score.streak}` : ''}{score.best > 1 ? ` · Record : ${score.best}` : ''}</p>
       </aside>
     </main>

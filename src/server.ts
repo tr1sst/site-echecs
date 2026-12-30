@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { cadence, speed, type Entry } from './games'
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_KEY
 /** Vrai si l'on arrive par le lien « mot de passe oublié ». À lire avant que Supabase ne nettoie l'adresse. */
@@ -12,9 +13,8 @@ export type OnlineGame = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: 'w' | 'b' | null; reason: string | null
   draw_by: 'w' | 'b' | null; rematch_by: 'w' | 'b' | null; rematch_id: string | null
-  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null
+  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null; rated?: boolean
 }
-export const TIMES = [[60, 0], [180, 2], [300, 0], [600, 0], [900, 10]] as const
 
 /** Écart entre l'horloge du serveur et celle de l'appareil. */
 let skew = 0
@@ -82,12 +82,24 @@ export const friendAdd = async (pseudo: string) => {
 export const friendRemove = (other: string) => call('friend_remove', { other })
 /** Un défi reste valable deux minutes. */
 export const CHALLENGE_MS = 120_000
-export type Challenge = { id: string; base: number; inc: number; pseudo: string }
+export type Challenge = { id: string; base: number; inc: number; rated?: boolean; pseudo: string }
 export async function challenge(): Promise<Challenge | undefined> {
   const me = await account()
   if (!me) return
-  const { data } = await server!.from('games').select('id, base, inc, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('invited', me).eq('status', 'waiting')
+  const { data } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('invited', me).eq('status', 'waiting')
     .gt('created_at', new Date(serverNow() - CHALLENGE_MS).toISOString()).order('created_at', { ascending: false }).limit(1)
-  const g = data?.[0] as unknown as { id: string; base: number; inc: number; w: { pseudo: string } | null; b: { pseudo: string } | null } | undefined
-  return g && { id: g.id, base: g.base, inc: g.inc, pseudo: (g.w ?? g.b)!.pseudo }
+  const g = data?.[0] as unknown as { id: string; base: number; inc: number; rated?: boolean; w: { pseudo: string } | null; b: { pseudo: string } | null } | undefined
+  return g && { id: g.id, base: g.base, inc: g.inc, rated: g.rated, pseudo: (g.w ?? g.b)!.pseudo }
+}
+
+/** Mes parties en ligne finies, prêtes à être revues. */
+export async function played(): Promise<Entry[]> {
+  const me = await account()
+  if (!me) return []
+  const { data, error } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').not('reason', 'in', '(cancelled,declined)').order('created_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return (data as (OnlineGame & { w: { pseudo: string } | null; b: { pseudo: string } | null })[]).map((r) => {
+    const side = r.white === me ? 'w' : 'b', names: [string, string] = [r.w?.pseudo ?? 'Compte supprimé', r.b?.pseudo ?? 'Compte supprimé']
+    return { id: r.id, at: Date.parse(r.created_at), names, kind: `En ligne, ${speed(r.base, r.inc).toLowerCase()} ${cadence(r.base, r.inc)}`, review: { id: r.id, sans: r.moves, me: side, names, result: outcome(r, side) } }
+  })
 }

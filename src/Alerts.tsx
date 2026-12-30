@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { cadence } from './games'
 import { locked } from './lock'
 import { ask, challenge, friends, type Challenge, type Friend } from './server'
 
@@ -23,7 +24,7 @@ export default function Alerts({ page }: { page: string }) {
   if (duel && !later.includes(duel.id)) {
     const close = () => setLater([...later, duel.id])
     return (
-      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie en {duel.base / 60}+{duel.inc}.</p>
+      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie en {cadence(duel.base, duel.inc)}{duel.rated === false && ', en amical'}.</p>
         <div className="row"><a className="button main" href={`#invitation=${duel.id}`} onClick={close}>Accepter</a><button onClick={() => { close(); void ask('decline', { id: duel.id }).catch(() => {}) }}>Refuser</button></div></div>
     )
   }

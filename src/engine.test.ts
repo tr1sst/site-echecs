@@ -1,6 +1,10 @@
-import { expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { Chess } from 'chess.js'
+import { describe, expect, it, test } from 'vitest'
 import { split } from './factors'
-import { choose, LEVELS, parseInfo, win } from './levels'
+import { choose, level, MAX, options, parseInfo, win } from './levels'
+import { named, print, read } from './names'
+import { burn, daily, settleGame, STARTS } from './player'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const sum = (a: number[]) => a.reduce((x, y) => x + y)
@@ -27,6 +31,32 @@ test('une dame de plus se voit dans le matériel, un échange en cours non', () 
 })
 test('les petits niveaux se trompent, les grands non', () => {
   const lines = [{ cp: 0 }, { cp: -900 }].map((score, i) => ({ move: 'ab'[i], pv: [], depth: 1, score }))
-  expect(choose(LEVELS[0], 'a', lines, () => 0.999)).toBe('b')
-  expect(choose(LEVELS[6], 'a', lines, () => 0.999)).toBe('a')
+  expect(choose(level(300), 'a', lines, () => 0.999)).toBe('b')
+  expect(choose(level(MAX), 'a', lines, () => 0.999)).toBe('a')
+})
+
+describe('elo, flamme et ouvertures', () => {
+  it('le réglage devient plus précis quand l’Elo monte', () => {
+    const f = [300, 380, 500, 740, 900, 1100, 1300].map((e) => level(e).fuzz!)
+    expect(f).toEqual([...f].sort((a, b) => b - a)); expect(f[0]).toBeCloseTo(0.6)
+    expect(options(level(1500))).toContain('setoption name UCI_Elo value 1500')
+    expect(options(level(MAX))).toContain('setoption name UCI_LimitStrength value false')
+  })
+  it('un niveau surestimé redescend vite', () => {
+    let p = { start: 2000, elo: 2000, games: 0 } as ReturnType<typeof settleGame>
+    for (let i = 1; i <= 6; i++) p = settleGame(p, i, p.elo, 0)
+    expect(p.elo).toBe(1400); expect(settleGame(p, 6, 1400, 1)).toBe(p)
+    for (const { elo } of STARTS) expect(settleGame({ start: elo, elo, games: 0 }, 1, 300, 0).elo).toBeGreaterThanOrEqual(100)
+  })
+  it('compte les jours de suite', () => {
+    let f = burn({ day: 0, n: 0, best: 0 }, 10); f = burn(f, 11); expect(burn(f, 11)).toBe(f); expect(f.n).toBe(2)
+    expect(burn(f, 13)).toEqual({ day: 13, n: 1, best: 2 })
+  })
+  it('un problème par jour, varié', () => { const l = Array.from({ length: 900 }, (_, i) => ({ rating: 900 + (i % 600), i })); expect(new Set(Array.from({ length: 60 }, (_, d) => daily(l, 20800 + d).i)).size).toBeGreaterThan(50) })
+  it('nomme les ouvertures, même par un autre ordre de coups', () => {
+    const b = read(readFileSync('public/openings.txt', 'utf8'))
+    const fens = (s: string) => { const g = new Chess(); return s.split(' ').map((m) => { g.move(m); return g.fen() }) }
+    expect(named(b, fens('e4 c5'))).toEqual({ w: 'Ouverture du pion roi', b: 'Défense sicilienne' })
+    expect(b.get(print(fens('Nf3 d5 d4 Nf6 c4 e6').at(-1)!))).toBe(b.get(print(fens('d4 d5 c4 e6 Nf3 Nf6').at(-1)!)))
+  })
 })

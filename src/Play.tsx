@@ -1,23 +1,24 @@
 import { Chess, type Move, type Square } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { accuracy, ended, explain, judge, type Verdict } from './coach'
-import { Badge, CoachCard, Explain, Goal, Summary, type Shown } from './CoachPanel'
+import { accuracy, ended, explain, isError, judge, type Verdict } from './coach'
+import { Badge, CoachCard, Explain, Goal, Summary, trackOf, Welcome, type Shown } from './CoachPanel'
 import { Engine } from './engine'
 import { keep, keepScore } from './history'
 import { Steps } from './Steps'
-import { EvalBar, type Eval } from './EvalBar'
-import { choose, LEVELS, negate, options, type Line } from './levels'
-import { hasServer } from './lock'
+import { EvalBar, Factors, type Eval } from './EvalBar'
+import { describe, remind } from './facts'
+import { choose, eloOf, level, MAX, MIN, negate, options, rank, type Line } from './levels'
+import { named, openings, print, type Book } from './names'
+import { flame, player, settleGame, stumble } from './player'
 import type { Slip } from './puzzles'
 import { record, streaks, type Judged } from './progress'
 import { french, replay, status } from './rules'
-import { Icon } from './Icon'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-/** `level` absent : partie à deux sur le même écran. */
+/** `level` : Elo de l'ordinateur. Absent : partie à deux sur le même écran. */
 type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id?: number }
 type Notes = Record<string, Line[]>
 
@@ -29,14 +30,14 @@ const savedMoves = () => {
 /** Une partie finie que l'on revoit, sans pouvoir la modifier. */
 export type Review = { sans: string[]; me?: 'w' | 'b'; names: [string, string]; result: string; id?: string }
 
-export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partial<Settings>) => void; review?: Review; onClose?: () => void }) {
+export function Play({ s, set, review, onClose, extra, two }: { s: Settings; set: (p: Partial<Settings>) => void; review?: Review; onClose?: () => void; extra?: ReactNode; two?: boolean }) {
   const [sans, setSans] = useState<string[]>(() => review?.sans ?? savedMoves())
   const [game, setGame] = useState<Game | null>(() => review ? { me: review.me ?? 'w', flip: false } : load<Game | null>('adversaire', sans.length ? { me: 'w', flip: false } : null))
   const [ply, setPly] = useState(sans.length)
   const [sure, setSure] = useState(false)
   const [notes, setNotes] = useState<Notes>(() => (review ? {} : load('analyses', {})))
   const [stream, setStream] = useState<Eval>()
-  const [book, setBook] = useState<Set<string>>()
+  const [book, setBook] = useState<Book>()
   const [shown, setShown] = useState<Shown>()
   const [hint, setHint] = useState({ key: '', n: 0 })
   const [news, setNews] = useState<string[]>([])
@@ -57,11 +58,9 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   useEffect(() => { if (!review) save('partie', sans) }, [sans, review])
   useEffect(() => { if (!review) save('adversaire', game) }, [game, review])
   useEffect(() => {
-    const known = new Set<string>()
-    fetch('/openings.txt').then((r) => (r.ok ? r.text() : '')).catch(() => '').then((t) => {
-      for (const l of t.split('\n')) l.split(' ').reduce((a, m) => { const k = a ? a + ' ' + m : m; known.add(k); return k }, '')
-      setBook(known)
-    })
+    let on = true
+    void openings().then((b) => on && setBook(b))
+    return () => { on = false }
   }, [])
   useEffect(() => () => { engines.current.judge?.quit(); engines.current.rival?.quit(); engines.current = {} }, [])
   useEffect(() => {
@@ -69,13 +68,15 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
     if (ol && el) ol.scrollTop = el.offsetTop - ol.clientHeight / 2
   }, [ply])
 
+  const vsRef = useRef(game)
+  vsRef.current = game
   const engine = useCallback((k: 'judge' | 'rival') => (engines.current[k] ??= new Engine(() => setFailed(true))), [])
   const add = useCallback((m: Parameters<typeof g.move>[0]) => {
     const next = replay(sans), done = next.move(m)
     setSans([...sans, done.san])
     setPly((p) => (p === sans.length ? p + 1 : p))
     setSure(false)
-    setNews([])
+    if (vsRef.current?.me !== next.turn() || vsRef.current.level === undefined) setNews([])
     if (s.sound) play(status(next).over ? 'end' : next.isCheck() ? 'check' : done.captured ? 'capture' : 'move')
   }, [sans, s.sound])
 
@@ -113,13 +114,13 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
       const k = keys[i + 1], pre = notes[keys[i]], post = notes[k], prev = out[i - 1]
       let verdict = pre && post && cache.current.get(k)
       if (!verdict && book && pre && post && (!prev || prev.verdict)) {
-        verdict = judge(move, pre, post, prev && { move: prev.move, verdict: prev.verdict! }, book.has(sans.slice(0, i + 1).join(' ')))
+        verdict = judge(move, pre, post, prev && { move: prev.move, verdict: prev.verdict! }, book.has(print(move.after)))
         cache.current.set(k, verdict)
       }
       out.push({ move, verdict })
     })
     return out
-  }, [moves, keys, notes, book, sans])
+  }, [moves, keys, notes, book])
 
   // Progrès du joueur et erreurs à revoir, seulement contre l'ordinateur.
   const noted = useRef(new Set<string>())
@@ -134,6 +135,8 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
       if (move.color !== game.me || !verdict || verdict.loss <= 0.1 || noted.current.has(keys[i + 1])) return
       noted.current.add(keys[i + 1])
       const slips = load<Slip[]>('erreurs', []).filter((x) => x.fen !== move.before)
+      const known = load<Slip[]>('erreurs', []).some((x) => x.fen === move.before && x.played === move.lan)
+      if (!review && !known) stumble(explain(move, notes[keys[i]], notes[keys[i + 1]], verdict).cause)
       save('erreurs', [...slips, { fen: move.before, played: move.lan, best: notes[keys[i]][0].move }].slice(-50))
     })
   }, [judged, vs, s.coach]) // eslint-disable-line
@@ -143,12 +146,12 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   addRef.current = add
   useEffect(() => {
     if (!thinking) return
-    const level = LEVELS[game!.level!], n = sans.length
+    const rival = level(eloOf(game!.level!)), n = sans.length
     setReply(undefined)
     const stop = engine('rival').ask({
-      moves: moves.map((m) => m.lan), go: level.go, options: options(level),
+      moves: moves.map((m) => m.lan), go: rival.go, options: options(rival),
       done: (best, lines) => {
-        setReply({ n, move: choose(level, best, lines) })
+        setReply({ n, move: choose(rival, best, lines) })
       },
     })
     return stop
@@ -160,6 +163,15 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
     const id = setTimeout(() => addRef.current(reply.move), noteReady ? 350 : 1500)
     return () => clearTimeout(id)
   }, [reply, noteReady, thinking]) // eslint-disable-line
+
+  // Classement contre l'ordinateur : une partie jouée sans aide compte une seule fois.
+  useEffect(() => {
+    const p = player()
+    if (review || !p || !game || game.level === undefined || game.helped || !game.id || !st.over || p.last === game.id) return
+    const next = settleGame(p, game.id, eloOf(game.level), g.isCheckmate() ? (g.turn() === game.me ? 0 : 1) : 0.5)
+    save('joueur', next)
+    setNews((o) => [`Ton classement : ${next.elo} (${next.delta! < 0 ? '−' : '+'}${Math.abs(next.delta!)}).`, ...o])
+  }, [st.over]) // eslint-disable-line
 
   // Garde les parties finies, et la précision une fois l'analyse complète.
   useEffect(() => {
@@ -179,43 +191,54 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   const mineAt = shownPly(ply, vs, game?.me, moves.length)
   const seen = s.coach && game && mineAt ? judged[mineAt - 1] : undefined
   const over = live && st.over
-  const track = shown?.x[shown.track]
+  const track = shown && trackOf(shown)
   const next = track?.moves[shown!.step]
   const tip = vs && live && !st.over && !thinking && hints ? notes[keys[ply]]?.[0].move : undefined
+  const why = useMemo(() => (seen?.verdict && isError(seen.verdict.cat) && notes[keys[mineAt - 1]] && notes[keys[mineAt]] ? explain(seen.move, notes[keys[mineAt - 1]], notes[keys[mineAt]], seen.verdict) : undefined), [seen?.verdict]) // eslint-disable-line
+  const facing = vs && !review && !st.over, coached = s.coach && facing && live && !thinking
+  const care = useMemo(() => (coached ? remind(fen) : undefined), [coached, fen])
+  const names = useMemo(() => (book && vs ? named(book, moves.slice(0, ply).map((m) => m.after)) : undefined), [book, vs, moves, ply])
   const flipped = vs || review ? (game!.me === 'b') !== game!.flip : s.side === 'turn' ? turn === 'b' : s.side === 'b'
-  const text = !live ? `Coup ${ply} sur ${sans.length}` : vs && !st.over ? (thinking ? 'L’ordinateur réfléchit' : `À toi de jouer${g.isCheck() ? ' : échec au roi' : ''}`) : st.text
+  const text = !live ? `Coup ${ply} sur ${sans.length}` : vs && !st.over ? (thinking ? 'Le coach réfléchit' : `À toi de jouer${g.isCheck() ? ' : échec au roi' : ''}`) : st.text
 
   return (
-    <main className={'play' + (s.bar === 'off' ? ' nobar' : '')}>
-      {s.bar !== 'off' && <EvalBar ev={game && !shown ? ev : undefined} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} />}
+    <main className={'play' + (s.bar === 'off' || !game ? ' nobar' : '')}>
+      {s.bar !== 'off' && game && <EvalBar ev={shown ? undefined : ev} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} classic={facing} me={vs ? game.me : undefined} plain />}
       {track ? (
         <Board fen={shown!.step ? track.moves[shown!.step - 1].after : track.fen} flipped={flipped} s={s}
           last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
-          arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' }} />
+          arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' && shown!.step % 2 === 0 }} />
       ) : (
-        <Board fen={fen} last={last} flipped={flipped} s={s} onMove={game && live && !st.over && !thinking ? add : undefined}
+        <Board fen={fen} last={last} flipped={flipped} s={s} onMove={game && live && !st.over && !thinking ? add : undefined} peek={game ? 'all' : undefined}
+          warn={care?.squares}
           hint={tip?.slice(0, 2) as Square | undefined}
           arrow={tip && hints > 1 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
           badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
       )}
       <aside>
-        {!game ? <Setup coach={s.coach} onStart={(x) => { setNotes({}); setStream(undefined); setGame(x) }} /> : shown ? (
+        {!game ? <Setup coach={s.coach} two={two} onStart={(x) => { setNotes({}); setStream(undefined); setGame(x) }} /> : shown ? (
           <Explain shown={shown} set={setShown} onReplay={review ? undefined : () => cut(mineAt - 1)} onClose={() => { setShown(undefined); setPly(sans.length) }} />
         ) : (
           <>
             <div>
               <p className="status" role="status">{text}</p>
-              {game.level !== undefined && <p className="soft">Niveau {LEVELS[game.level].name}</p>}
+              {game.level !== undefined && <p className="soft">Coach à {eloOf(game.level)} Elo</p>}
+              {extra}
             </div>
+            {names && (names.w || names.b) && (
+              <dl className="names">{([game.me, game.me === 'w' ? 'b' : 'w'] as const).map((c) => <div key={c} className={names[c] ? '' : 'soft'}><dt>{review ? review.names[c === 'w' ? 0 : 1] : c === game.me ? 'Toi' : 'Coach'}</dt><dd>{names[c] ?? 'coup sans nom connu'}</dd></div>)}</dl>
+            )}
             {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page ou essaie un navigateur plus récent.</p>}
             {over && s.coach && sans.length > 0 ? (
               <Summary all={judged} lines={keys.map((k) => notes[k])} me={vs ? game.me : undefined} helped={!!game.helped} news={news}
-                names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', 'Ordinateur'] : ['Ordinateur', 'Toi']) : ['Blancs', 'Noirs']} />
-            ) : seen && (
-              <CoachCard move={seen.move} verdict={seen.verdict} n={mineAt} news={news}
+                names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', 'Coach'] : ['Coach', 'Toi']) : ['Blancs', 'Noirs']} />
+            ) : !seen ? facing && s.coach && <Welcome elo={eloOf(game.level!)} streak={flame().n} /> : (
+              <CoachCard move={seen.move} verdict={seen.verdict} x={why} n={mineAt} news={news}
                 streak={streaks(judged.slice(0, mineAt).filter((x) => x.move.color === seen.move.color)).now}
-                onExplain={() => setShown({ x: explain(seen.move, notes[keys[mineAt - 1]], notes[keys[mineAt]], seen.verdict!), track: 'punish', step: 0 })} />
+                onExplain={() => { if (why) { setShown({ x: why, track: 'punish', step: 0 }); scrollTo({ top: 0, behavior: 'smooth' }) } }} />
             )}
+            {care && !tip && <p className="care">{care.text}</p>}
+            {tip && hints > 1 && <p className="care">{describe(new Chess(fen).move(tip), game.me).text.replace('Tu joues', 'Je jouerais')}</p>}
             {sans.length > 0 && (
               <>
                 <ol className="moves" ref={list}>
@@ -241,6 +264,7 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
                 {sure ? 'Effacer cette partie ?' : 'Nouvelle partie'}
               </button>}
             </div>
+            {s.bar !== 'off' && sans.length > 0 && vs && <Factors ev={ev} me={game.me} />}
           </>
         )}
       </aside>
@@ -257,41 +281,40 @@ function mark({ verdict }: Judged) {
   return verdict ? <Badge cat={verdict.cat} /> : null
 }
 
-function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void }) {
-  const [c, setC] = useState(() => load('choix', { vs: true, level: 0, me: 'w' as 'w' | 'b' | '?' }))
-  const pick = (p: Partial<typeof c>) => setC({ ...c, ...p })
+function Setup({ coach, two, onStart }: { coach: boolean; two?: boolean; onStart: (g: Game) => void }) {
+  const mine = player()
+  // L'adversaire proposé suit le classement du joueur, partie après partie.
+  const [elo, setElo] = useState(() => Math.max(MIN, Math.min(MAX, Math.round((mine?.elo ?? 500) / 50) * 50)))
+  const [me, setMe] = useState<'w' | 'b' | '?'>(() => load('couleur', 'w'))
   const start = () => {
-    save('choix', c)
-    onStart({ level: c.vs ? c.level : undefined, me: c.me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c.me, flip: false, id: Date.now() })
+    save('couleur', me)
+    onStart({ level: two ? undefined : elo, me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
   }
+  if (two) return (
+    <div className="setup">
+      <h1>À deux sur cet écran</h1>
+      <p>Chacun joue à son tour. Le plateau peut tourner après chaque coup : ça se règle dans les <a href="#parametres">paramètres</a>.</p>
+      <button className="main big" onClick={start}>Commencer</button>
+      <a href="#jouer">Plutôt contre le coach</a>
+    </div>
+  )
   return (
-    <div>
+    <div className="setup">
+      <h1>Contre le coach</h1>
+      <div className="rival">
+        <img key={rank(elo)} src={`/pieces/${load<Partial<Settings>>('reglages', {}).pieces ?? 'lisse'}/b${rank(elo)}.svg`} alt="" />
+        <p><b>{elo}</b> Elo{elo >= MAX ? ', sa force maximale' : ''}<br /><span className="soft">{!mine ? 'Choisis sa force' : Math.abs(elo - mine.elo) <= 75 ? 'Ton niveau' : elo > mine.elo ? `${elo - mine.elo} de plus que toi` : `${mine.elo - elo} de moins que toi`}</span></p>
+      </div>
+      <input type="range" min={MIN} max={MAX} step={50} value={elo} aria-label="Elo du coach" onChange={(e) => setElo(+e.target.value)} />
       <fieldset>
-        <legend>Jouer aux échecs</legend>
-        <div className="cards">
-          {hasServer && <a className="card" href="#en-ligne"><Icon name="globe" /><span><strong>En ligne</strong><small>Un adversaire de ton niveau</small></span></a>}
-          {hasServer && <a className="card" href="#amis"><Icon name="friend" /><span><strong>Avec un ami</strong><small>Défie quelqu’un de ta liste</small></span></a>}
-          <button className="card" aria-pressed={c.vs} onClick={() => pick({ vs: true })}><Icon name="bot" /><span><strong>Contre l’ordinateur</strong><small>7 niveaux, avec ton coach</small></span></button>
-          <button className="card" aria-pressed={!c.vs} onClick={() => pick({ vs: false })}><Icon name="duo" /><span><strong>À deux ici</strong><small>Chacun son tour sur cet écran</small></span></button>
+        <legend>Ta couleur</legend>
+        <div className="row three">
+          {([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}
         </div>
       </fieldset>
-      {c.vs && (
-        <>
-          <fieldset>
-            <legend>Niveau : <strong>{LEVELS[c.level].name}</strong></legend>
-            <input type="range" min={0} max={LEVELS.length - 1} value={c.level} aria-label="Niveau" aria-valuetext={LEVELS[c.level].name}
-              onChange={(e) => pick({ level: +e.target.value })} />
-          </fieldset>
-          <fieldset>
-            <legend>Ta couleur</legend>
-            <div className="row">
-              {([['w', 'Blancs'], ['b', 'Noirs'], ['?', 'Hasard']] as const).map(([v, n]) => <button key={v} aria-pressed={c.me === v} onClick={() => pick({ me: v })}>{n}</button>)}
-            </div>
-          </fieldset>
-        </>
-      )}
       <button className="main big" onClick={start}>Commencer</button>
-      {coach && c.vs && <Goal />}
+      {mine && <p className="soft">Ton classement : {mine.elo}{mine.games < 10 ? ', provisoire. Il bouge beaucoup au début pour trouver vite ton niveau.' : '.'} Une partie avec un indice ne compte pas.</p>}
+      {coach && <Goal />}
     </div>
   )
 }

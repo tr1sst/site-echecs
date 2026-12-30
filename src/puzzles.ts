@@ -1,3 +1,4 @@
+import { player } from './player'
 import { load, save } from './settings'
 
 /** `start` : nombre de coups joués par l'adversaire avant que le joueur ne cherche. */
@@ -31,7 +32,7 @@ export const fetchAll = () => (all ??= fetch('/puzzles.txt').then((r) => { if (!
 
 export const slips = () => load<Slip[]>('erreurs', [])
 export type Record_ = { score: number; streak: number; best: number; solved: string[] }
-export const results = (): Record_ => load('problemes', { score: 1000, streak: 0, best: 0, solved: [] })
+export const results = (): Record_ => load('problemes', { score: Math.max(600, player()?.start ?? 1000), streak: 0, best: 0, solved: [] })
 
 /** Met à jour le score (formule Elo) et la série. Un indice ne fait ni gagner ni perdre. */
 export function settle(r: Record_, p: Puzzle, how: 'win' | 'helped' | 'miss'): Record_ {

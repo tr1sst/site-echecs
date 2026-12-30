@@ -1,0 +1,50 @@
+import { load, save } from './settings'
+
+/** Jour local, en nombre entier. */
+export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)
+
+/** Choix proposés à la première visite. Le classement de départ n'est que provisoire. */
+export const STARTS = [
+  { elo: 300, name: 'Je n’ai jamais joué', piece: 'P', novice: true },
+  { elo: 400, name: 'Je connais juste les règles', piece: 'N', novice: true },
+  { elo: 500, name: '500 : je joue de temps en temps', piece: 'B' },
+  { elo: 1000, name: '1000 : je joue régulièrement', piece: 'R' },
+  { elo: 1500, name: '1500 : je joue en club ou beaucoup en ligne', piece: 'Q' },
+  { elo: 2000, name: '2000 : je suis un joueur confirmé', piece: 'K' },
+]
+/** Classement contre l'ordinateur. `last` : dernière partie comptée. */
+export type Player = { start: number; elo: number; games: number; last?: number; delta?: number }
+export const player = () => load<Player | null>('joueur', null)
+export const enter = (start: number) => save('joueur', { start, elo: start, games: 0 } satisfies Player)
+
+/** Les premières parties pèsent très lourd : on atteint vite son vrai niveau. Même barème que le serveur. */
+export const weight = (games: number) => (games < 3 ? 240 : games < 6 ? 160 : games < 10 ? 80 : games < 20 ? 40 : 20)
+export function settleGame(p: Player, id: number, foe: number, score: 0 | 0.5 | 1): Player {
+  if (p.last === id) return p
+  const elo = Math.max(100, Math.round(p.elo + weight(p.games) * (score - 1 / (1 + 10 ** ((foe - p.elo) / 400)))))
+  return { ...p, elo, games: p.games + 1, last: id, delta: elo - p.elo }
+}
+
+/** Flamme : un jour de plus à chaque jour de visite, retour à un dès qu'un jour manque. */
+export type Flame = { day: number; n: number; best: number }
+export const flame = () => load<Flame>('flamme', { day: 0, n: 0, best: 0 })
+export function burn(f: Flame, day: number): Flame {
+  if (f.day === day) return f
+  const n = f.day === day - 1 ? f.n + 1 : 1
+  return { day, n, best: Math.max(f.best, n) }
+}
+export function visit() { const f = flame(), n = burn(f, today()); if (n !== f) save('flamme', n); return n }
+
+/** Erreurs qui reviennent : le coach s'en souvient d'une partie à l'autre. */
+export type Weak = Record<string, number>
+export const weak = () => load<Weak>('faiblesses', {})
+export function stumble(cause: string) { const w = weak(); w[cause] = (w[cause] ?? 0) + 1; save('faiblesses', w); return w[cause] }
+export const weakest = () => Object.entries(weak()).filter(([k, n]) => k !== 'unclear' && n > 1).sort((a, b) => b[1] - a[1])[0]?.[0]
+
+/** Problème du jour : le même pour tout le monde, choisi par la date. */
+export const daily = <T extends { rating?: number }>(list: T[], day = today()) => {
+  const fit = list.filter((p) => p.rating! >= 900 && p.rating! <= 1500)
+  return fit[(Math.imul(day, 2654435761) >>> 0) % fit.length]
+}
+export const solvedToday = () => load('jour', 0) === today()
+export const solveToday = () => save('jour', today())

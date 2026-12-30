@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Board } from './Board'
 import { Editor } from './Free'
 import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Lesson, type Step } from './lessons'
+import { Way } from './Home'
 import { hasServer } from './lock'
+import { Mini } from './Mini'
 import { due, memory, OPENINGS, remember, today, type Opening } from './openings'
 import { french } from './rules'
 import type { Settings } from './settings'
@@ -26,19 +28,27 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
   return lesson ? <Player s={s} lesson={lesson} /> : <Home />
 }
 
+/** La position qui résume une ouverture. */
+const cover = (o: Opening) => { const g = new Chess(); o.lines[0].moves.slice(0, 7).forEach((m) => g.move(m)); return g.fen() }
+
 function Home() {
   const later = due().length, m = memory(), over = done(), own = mine()
   return (
     <main className="page wide">
       <h1>Apprendre</h1>
       {later > 0 && <a className="button main big" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
-      <h2>Ouvertures</h2>
-      <div className="cards two">{OPENINGS.map((o) => {
-        const known = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length
-        return <a key={o.id} className="card" href={`#apprendre=ouverture/${o.id}`}><img src={`/pieces/cburnett/${o.side}N.svg`} alt="" /><span><strong>{o.name}</strong><small>Avec les {o.side === 'w' ? 'Blancs' : 'Noirs'}, {known} / {o.lines.length} apprises</small></span></a>
-      })}</div>
+      <div className="ways"><Way href="#regles" k="wP" title="Les règles du jeu" sub="Chaque pièce, l’échec et mat, le roque, puis un défi" /></div>
       <h2>Leçons</h2>
-      <div className="cards two">{LESSONS.map((l) => <a key={l.id} className="card slim" href={`#apprendre=lecon/${l.id}`}><span><strong>{l.title}</strong>{over.includes(l.id) && <small>Terminée</small>}</span></a>)}</div>
+      <ol className="path">{LESSONS.map((l, i) => <li key={l.id} className={over.includes(l.id) ? 'ok' : ''}><a href={`#apprendre=lecon/${l.id}`}><b>{i + 1}</b>{l.title}</a></li>)}</ol>
+      {(['w', 'b'] as const).map((c) => (
+        <section key={c}>
+          <h2>Ouvertures avec les {c === 'w' ? 'Blancs' : 'Noirs'}</h2>
+          <div className="shelf">{OPENINGS.filter((o) => o.side === c).map((o) => {
+            const known = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length
+            return <a key={o.id} href={`#apprendre=ouverture/${o.id}`}><Mini fen={cover(o)} flipped={c === 'b'} /><strong>{o.name}</strong><small>{known} / {o.lines.length} apprises</small></a>
+          })}</div>
+        </section>
+      ))}
       {hasServer && <Community />}
       <h2>Tes leçons</h2>
       {own.length > 0 && <div className="cards two">{own.map((l) => <a key={l.id} className="card slim" href={`#apprendre=creer/${l.id}`}><span><strong>{l.title || 'Sans titre'}</strong><small>{l.steps.length} étape{l.steps.length > 1 && 's'}</small></span></a>)}</div>}
@@ -122,7 +132,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
 }
 
 /** Joue une leçon étape par étape. */
-function Player({ s, lesson, by, extra, quit }: { s: Settings; lesson: Lesson; by?: string; extra?: React.ReactNode; quit?: () => void }) {
+export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after }: { s: Settings; lesson: Lesson; by?: string; extra?: React.ReactNode; quit?: () => void; home?: string; after?: { href: string; name: string } }) {
   const [i, setI] = useState(0)
   const [at, setAt] = useState(0)
   const [wrong, setWrong] = useState(0)
@@ -147,7 +157,7 @@ function Player({ s, lesson, by, extra, quit }: { s: Settings; lesson: Lesson; b
   }
   return (
     <main className="play nobar">
-      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
+      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
         <p className="story pre">{step.text}</p>
@@ -156,9 +166,9 @@ function Player({ s, lesson, by, extra, quit }: { s: Settings; lesson: Lesson; b
         <div className="row">
           {i > 0 && <button onClick={() => change(i - 1)}>Étape précédente</button>}
           {!end ? <button className={want ? '' : 'main'} onClick={() => change(i + 1)}>{want ? 'Passer' : 'Suite'}</button>
-            : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main" href="#apprendre">Terminer</a>}
+            : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main" href={after?.href ?? home}>{after?.name ?? 'Terminer'}</a>}
         </div>
-        {extra}{!quit && back}
+        {extra}{!quit && <a href={home}>{home === '#regles' ? 'Toutes les règles' : 'Retour'}</a>}
       </aside>
     </main>
   )

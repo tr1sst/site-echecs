@@ -1,26 +1,50 @@
-import type { Move } from 'chess.js'
-import { useEffect, useState } from 'react'
-import { accuracy, CATS, explain, isError, LESSON, say, type Cat, type Cause, type Explanation, type Verdict } from './coach'
+import { Chess, type Move } from 'chess.js'
+import { useEffect, useState, type ReactNode } from 'react'
+import { accuracy, CATS, explain, isError, LESSON, MECH, praise, say, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
+import { describe } from './facts'
 import type { Line } from './levels'
-import { save } from './settings'
+import { load, save } from './settings'
 import { french } from './rules'
-import { slips } from './puzzles'
+import { slips, THEMES } from './puzzles'
+import { weak, weakest } from './player'
 import { Steps } from './Steps'
 import { goal, streaks, type Judged } from './progress'
 
-export const Badge = ({ cat }: { cat: Cat }) => <span className="badge" style={{ background: CATS[cat].color }} aria-hidden>{CATS[cat].icon}</span>
+/** Un dessin par catégorie, tous sur la même grille de 24. */
+const ASK = 'M8.6 9.2a3.5 3.5 0 1 1 5.300 3c-1.300.8-1.900 1.500-1.900 2.700M12 18.300v.01', BANG = 'M12 5.500v8.300M12 18.300v.01'
+const MARK: Record<Cat, ReactNode> = {
+  brilliant: <><path d={BANG} transform="translate(-3.4)" /><path d={BANG} transform="translate(3.4)" /></>,
+  great: <path d={BANG} />,
+  best: <path className="full" d="m12 4.800 2.200 4.700 5.100.6-3.800 3.500 1 5.100-4.500-2.500-4.500 2.500 1-5.100-3.800-3.500 5.100-.6z" />,
+  excellent: <path className="full" d="M5.300 11h2v7.500h-2zM10 18.500v-7.200l2.900-6.100c1.300.1 2 1 1.700 2.300L14 10.200h4c1 0 1.600.8 1.400 1.700l-1.200 5.300c-.2.800-.8 1.300-1.600 1.300z" />,
+  good: <path d="m6.300 12.600 3.900 3.900 7.500-8.600" />,
+  book: <path className="thin" d="M12 8c-2-1.300-4.200-1.600-6.500-1.200v9.700c2.300-.4 4.500-.1 6.500 1.200 2-1.300 4.200-1.600 6.500-1.200V6.800C16.200 6.400 14 6.700 12 8zM12 8v9.700" />,
+  inaccuracy: <><path d={ASK} transform="translate(-3.200)" /><path d={BANG} transform="translate(5.200)" /></>,
+  missed: <path d="m7.700 7.700 8.600 8.600M16.300 7.700l-8.600 8.600" />,
+  mistake: <path d={ASK} />,
+  blunder: <><path d={ASK} transform="translate(-4.300 1.400) scale(.9)" /><path d={ASK} transform="translate(6 1.400) scale(.9)" /></>,
+}
+export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
-export function CoachCard({ move, verdict, n, streak, news, onExplain }: {
-  move: Move; verdict?: Verdict; n: number; streak: number; news: string[]; onExplain: () => void
+export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
+  move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void
 }) {
+  const why = verdict && !isError(verdict.cat) && praise(move), again = x ? weak()[x.cause] ?? 0 : 0
   return (
     <section className="coach" aria-live="polite">
       {verdict ? (
         <div key={n} className="said">
           <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
           <p className="advice">{say(verdict.cat, move, n)}</p>
+          {why && <p>{why}</p>}
+          {x && (
+            <>
+              <p>{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
+              {x.cause !== 'unclear' && <p className="lesson"><strong>{MECH[x.tactic ?? x.cause].name}.</strong> {again > 2 ? `C’est la ${again}e fois que ça t’arrive, on va travailler ça. ` : ''}{LESSON[x.cause]}</p>}
+              <button className="main" onClick={onExplain}>Montre-moi</button>
+            </>
+          )}
           {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
-          {isError(verdict.cat) && <button className="main" onClick={onExplain}>Comprendre</button>}
         </div>
       ) : <p className="soft">Le coach regarde ton coup…</p>}
       {news.map((x) => <p key={x} className="news">{x}</p>)}
@@ -28,11 +52,18 @@ export function CoachCard({ move, verdict, n, streak, news, onExplain }: {
   )
 }
 
+/** L'exemple animé d'un mécanisme : celui de son thème de problèmes, ou le sien. */
+function example(c: Cause): Track {
+  const m = MECH[c], t = m.fen ? { fen: m.fen, moves: m.moves! } : THEMES[m.theme ?? ''], g = new Chess(t?.fen)
+  const me = g.turn(), moves = t ? t.moves.split(' ').map((x) => g.move(x)) : []
+  return { fen: t?.fen ?? g.fen(), moves, texts: [m.text, ...moves.map((x, i) => describe(x, me, moves[i - 1]).text)] }
+}
 /** Position montrée par l'explication : quelle suite, et combien de coups joués. */
-export type Shown = { x: Explanation; track: 'punish' | 'best'; step: number }
+export type Shown = { x: Explanation; track: 'punish' | 'best' | 'mech'; step: number }
+export const trackOf = ({ x, track }: Shown): Track => (track === 'mech' ? example(x.tactic ?? x.cause) : x[track])
 
 export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onClose: () => void }) {
-  const { x, track, step } = shown, t = x[track], end = t.moves.length
+  const { x, track, step } = shown, t = trackOf(shown), end = t.moves.length, m = MECH[x.tactic ?? x.cause]
   const [auto, setAuto] = useState(false)
   useEffect(() => {
     if (!auto) return
@@ -41,24 +72,36 @@ export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: 
     return () => clearTimeout(id)
   }, [auto, shown]) // eslint-disable-line
   const go = (n: number) => { setAuto(false); set({ ...shown, step: n }) }
-  const show = (k: Shown['track']) => { setAuto(false); set({ x, track: k, step: 0 }) }
+  const tabs = [['punish', 'Ce qui se passe'], ['best', 'Le bon coup'], ...(x.cause === 'unclear' ? [] : [['mech', 'Le mécanisme']])] as [Shown['track'], string][]
   return (
     <section className="explain">
-      <div className="row">
-        <button aria-pressed={track === 'punish'} onClick={() => show('punish')}>Ce qui se passe</button>
-        <button aria-pressed={track === 'best'} onClick={() => show('best')}>Le meilleur coup</button>
-      </div>
+      <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ x, track: k, step: 0 }) }}>{n}</button>)}</div>
+      {track === 'mech' && <h2>{m.name}</h2>}
       <p className="story" aria-live="polite">{t.texts[step]}</p>
-      <div className="row">
-        <Steps at={step} end={end} go={go} />
-        <button disabled={!end} onClick={() => { if (!auto && step >= end) set({ ...shown, step: 0 }); setAuto(!auto) }}>{auto ? 'Pause' : 'Lecture'}</button>
-        <span className="soft">{step} / {end}</span>
-      </div>
-      <p><strong>À retenir.</strong> {LESSON[x.cause]}</p>
+      {end > 0 && (
+        <div className="row">
+          <Steps at={step} end={end} go={go} />
+          <button onClick={() => { if (!auto && step >= end) set({ ...shown, step: 0 }); setAuto(!auto) }}>{auto ? 'Pause' : 'Lecture'}</button>
+          <span className="soft">{step} / {end}</span>
+        </div>
+      )}
+      <p className="lesson"><strong>{track === 'mech' ? 'Où regarder.' : 'À retenir.'}</strong> {track === 'mech' ? m.look : LESSON[x.cause]}</p>
       <div className="row">
         {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
+        {track === 'mech' && m.theme && <a className="button" href="#problemes" onClick={() => save('filtre', { theme: m.theme, level: 'mine' })}>M’entraîner</a>}
         <button onClick={onClose}>Revenir à ma partie</button>
       </div>
+    </section>
+  )
+}
+
+/** Le mot du coach avant le premier coup. Il se souvient des parties précédentes. */
+export function Welcome({ elo, streak }: { elo: number; streak: number }) {
+  const w = weakest() as Cause | undefined, who = load('pseudo', '')
+  return (
+    <section className="coach">
+      <p className="advice">{who ? `Salut ${who} !` : 'Salut !'} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p>
+      <p>{w ? <>Ces derniers temps, ton point à travailler, ce sont {MECH[w].weak}. {MECH[w].look}</> : 'Joue tranquillement : je commente chacun de tes coups, et je t’explique quand quelque chose cloche.'}</p>
     </section>
   )
 }
@@ -74,7 +117,7 @@ function strength(mine: Verdict[], top: number) {
   if (count('best')) return `Tu as trouvé ${times(count('best'))} le meilleur coup.`
   return 'Tu es allé au bout de la partie, et chaque erreur est maintenant analysée.'
 }
-const NEXT = 'Peu d’erreurs cette fois : tente le niveau au-dessus.'
+const NEXT = 'Peu d’erreurs cette fois : monte l’Elo du coach d’un cran.'
 
 export function Summary({ all, lines, me, names, news, helped }: {
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean
@@ -107,8 +150,9 @@ export function Summary({ all, lines, me, names, news, helped }: {
         <>
           <p><strong>Point fort.</strong> {strength(mine.map((x) => x.verdict!), streaks(mine).top)}</p>
           <p><strong>Ton objectif.</strong> {worst ? LESSON[worst[0]] : NEXT}</p>
+          {worst && MECH[worst[0]].theme && <a href="#problemes" onClick={() => save('filtre', { theme: MECH[worst[0]].theme, level: 'mine' })}>Travailler {MECH[worst[0]].weak}</a>}
           {slips().length > 0 && <a href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}>Prendre ma revanche sur mes erreurs</a>}
-          {helped && <p className="soft">Partie avec un indice ou un coup repris : elle ne compte pas pour les records.</p>}
+          {helped && <p className="soft">Partie avec un indice ou un coup repris : elle ne compte ni pour ton classement, ni pour les records.</p>}
         </>
       )}
       <p className="soft">Choisis un coup dans la liste pour le revoir.</p>

@@ -57,7 +57,7 @@ export function Free({ s, set, start }: { s: Settings; set: (p: Partial<Settings
   return (
     <main className="play">
       <EvalBar ev={now ?? keepEv.current} ended={g.isCheckmate()} flipped={flip} s={s} set={set} />
-      <Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} badge={verdict && last ? { sq: last.to, cat: verdict.cat } : undefined} />
+      <Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} peek="all" badge={verdict && last ? { sq: last.to, cat: verdict.cat } : undefined} />
       <aside>
         <p className="status" role="status">{g.isCheckmate() ? 'Échec et mat.' : g.isGameOver() ? 'Partie nulle.' : `Aux ${black ? 'Noirs' : 'Blancs'} de jouer`}</p>
         {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}

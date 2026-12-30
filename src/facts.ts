@@ -94,19 +94,41 @@ export function describe(m: Move, me: Color, prev?: Move): { text: string; tag?:
   return { text: `${who} ${san}${bits.length ? `. Ce coup ${bits.join(', et ')}` : ''}.`, tag }
 }
 
-/** Ce que le joueur voulait sans doute faire, ou rien si ce n'est pas clair. */
-export function intent(m: Move): string | undefined {
+/** Le but visible d'un coup, à l'infinitif, ou rien si ce n'est pas clair. */
+export function purpose(m: Move): string | undefined {
   const g = new Chess(m.after), before = pass(m.before)
-  if (m.isKingsideCastle() || m.isQueensideCastle()) return 'Tu voulais sans doute mettre ton roi à l’abri.'
-  if (m.captured) return `Tu voulais sans doute prendre ${label(m.captured, false)}.`
-  if (new Chess(m.before).isCheck()) return 'Tu devais répondre à l’échec.'
-  if (g.isCheck()) return 'Tu voulais sans doute mettre la pression sur le roi adverse avec un échec.'
-  if (before && m.piece !== 'p' && exchange(before, m.from) > 0) return `Tu voulais sans doute sauver ${label(m.piece, true)}, qui était attaqué${fem(m.piece) ? 'e' : ''}.`
+  if (m.isKingsideCastle() || m.isQueensideCastle()) return 'mettre ton roi à l’abri'
+  if (m.captured) return `prendre ${label(m.captured, false)}`
+  if (new Chess(m.before).isCheck()) return
+  if (g.isCheck()) return 'mettre la pression sur le roi adverse avec un échec'
+  if (before && m.piece !== 'p' && exchange(before, m.from) > 0) return `sauver ${label(m.piece, true)}, qui était attaqué${fem(m.piece) ? 'e' : ''}`
   const old = new Chess(m.before)
   const hit = g.board().flat().filter((p) => p && p.color !== m.color && VALUE[p.type] > VALUE[m.piece] && g.attackers(p.square, m.color).includes(m.to) && !old.attackers(p.square, m.color).length)[0]
-  if (hit) return `Tu voulais sans doute attaquer ${label(hit.type, false)}.`
-  if ('nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8')) return `Tu voulais sans doute mettre ${label(m.piece, true)} en jeu.`
-  if (m.piece === 'p' && /[de][45]/.test(m.to)) return 'Tu voulais sans doute prendre de la place au centre.'
+  if (hit) return `attaquer ${label(hit.type, false)}`
+  if ('nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8')) return `mettre ${label(m.piece, true)} en jeu`
+  if (m.piece === 'p' && /[de][45]/.test(m.to)) return 'prendre de la place au centre'
+}
+/** Ce que le joueur voulait sans doute faire. */
+export function intent(m: Move): string | undefined {
+  const p = purpose(m)
+  return p ? `Tu voulais sans doute ${p}.` : new Chess(m.before).isCheck() ? 'Tu devais répondre à l’échec.' : undefined
+}
+
+/** Ce que le coach fait remarquer avant ton coup : un danger réel, sinon un principe d'ouverture. Jamais la solution. */
+export function remind(fen: string): { text: string; squares: Square[] } | undefined {
+  const g = new Chess(fen), me = g.turn()
+  if (g.isCheck()) return { text: 'Tu es en échec. Trois façons d’en sortir : prendre la pièce qui attaque, bloquer sa route, ou déplacer ton roi.', squares: [] }
+  const free = pass(fen), risk = free ? loose(free).sort((a, b) => b.gain - a.gain) : []
+  if (risk.length) {
+    const [p, q] = risk
+    return { text: `Attention, ${label(p.type, true)} en ${p.square} est en danger${q ? `, et ${label(q.type, true)} en ${q.square} aussi` : ''}. Compte les attaquants et les défenseurs.`, squares: risk.map((x) => x.square) }
+  }
+  const n = +fen.split(' ')[5], row = me === 'w' ? '1' : '8'
+  if (n < 5 || n > 14) return
+  const home = (['b', 'c', 'f', 'g'] as const).filter((f) => { const p = g.get((f + row) as Square); return p && p.color === me && 'nb'.includes(p.type) })
+  if (home.length > 1 && n > 5) return { text: `Tu as encore ${home.length} pièces à sortir. Mets-les en jeu avant d’attaquer.`, squares: home.map((f) => (f + row) as Square) }
+  const c = g.getCastlingRights(me)
+  if ((c.k || c.q) && n > 6) return { text: 'Ton roi est encore au centre. Pense à roquer.', squares: [] }
 }
 
 /** Bilan matériel d'une suite de coups, du point de vue de `me`. */

@@ -7,7 +7,9 @@ import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
 import { lock } from './lock'
 import { Friends } from './Friends'
-import { ask, CHALLENGE_MS, linkFailed, outcome, recovering, server, serverNow, TIMES, type OnlineGame, type Profile } from './server'
+import { ask, CHALLENGE_MS, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
+import { cadence, speed } from './games'
+import { player as local, STARTS } from './player'
 import { play } from './sound'
 
 const db = server!
@@ -35,7 +37,7 @@ export function Online({ s, invite, social }: { s: Settings; invite?: string; so
     if (!user) return setMe(undefined)
     const { data, error } = await db.from('profiles').select().eq('id', user).maybeSingle()
     if (error) setError('Pas de réponse du serveur. Recharge la page.')
-    else setMe(data)
+    else { setMe(data); if (data) save('pseudo', data.pseudo) }
   }, [user])
   useEffect(() => { void refresh() }, [refresh])
   // Reprend la partie en cours, ou rejoint celle du lien d'invitation.
@@ -113,35 +115,41 @@ function NewPassword({ onDone }: { onDone: () => void }) {
 function NewProfile({ onDone }: { onDone: () => void }) {
   const [note, setNote] = useState('')
   const [c, setC] = useState(() => { const r = navigator.language.split('-')[1]?.toLowerCase(); return r && FLAGS.includes(r) ? r : 'fr' })
+  const [start, setStart] = useState(() => local()?.start ?? 500)
   const list = useMemo(() => FLAGS.map((f) => [f, country(f)]).sort((a, b) => a[1].localeCompare(b[1], 'fr')), [])
   return (
     <form onSubmit={(e) => {
       e.preventDefault()
-      ask('profile', { pseudo: new FormData(e.currentTarget).get('pseudo'), country: c }).then(onDone, (x) => setNote(message(x)))
+      ask('profile', { pseudo: new FormData(e.currentTarget).get('pseudo'), country: c, elo: start }).then(onDone, (x) => setNote(message(x)))
     }}>
       <p>Choisis comment les autres joueurs te verront.</p>
       <label className="field">Pseudo<input name="pseudo" pattern="[A-Za-z0-9_\-]{3,16}" title="3 à 16 lettres sans accent, chiffres, - ou _" autoComplete="nickname" required /></label>
       <label className="field">Pays<span className="row"><Flag c={c} /><select value={c} onChange={(e) => setC(e.target.value)}>{list.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></span></label>
+      <label className="field">Ton niveau, corrigé très vite par tes premières parties<select value={start} onChange={(e) => setStart(+e.target.value)}>{STARTS.map((x) => <option key={x.elo} value={x.elo}>{x.name}</option>)}</select></label>
       {note && <p role="alert">{note}</p>}
       <button className="main">Continuer</button>
     </form>
   )
 }
 
-export const cadence = (base: number, inc: number) => `${base / 60}+${inc}`
+const GRID = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5], [900, 10], [1800, 0], [1800, 20]]
+const MINUTES = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 150, 180]
+type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' }
 
 function Lobby({ me, onGame, social }: { me: Profile; onGame: (id: string) => void; social?: boolean }) {
-  const [t, setT] = useState(() => load('cadence', 3))
+  const [c, setC] = useState<Pace>(() => ({ base: 600, inc: 0, rated: true, color: '?', ...load<Partial<Pace>>('rythme', {}) }))
+  const { base, inc, rated, color } = c, preset = GRID.some(([b, i]) => b === base && i === inc)
+  const [own, setOwn] = useState(!preset)
+  const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
   const [seeking, setSeeking] = useState(false)
   const [note, setNote] = useState('')
   const [sure, setSure] = useState(false)
-  const [base, inc] = TIMES[t]
   useEffect(() => {
     if (!seeking) return
     let on = true, timer = 0
     const poll = async () => {
       try {
-        const { id } = await ask('seek', { base, inc })
+        const { id } = await ask('seek', { base, inc, rated })
         if (id) return on ? onGame(id) : undefined
         if (on) setNote('')
       } catch (e) { if (on) setNote(message(e)) }
@@ -150,30 +158,47 @@ function Lobby({ me, onGame, social }: { me: Profile; onGame: (id: string) => vo
     void poll()
     return () => { on = false; clearTimeout(timer); void ask('unseek').catch(() => {}) }
   }, [seeking]) // eslint-disable-line
+  if (seeking) return (
+    <section className="seeking">
+      <p className="pace"><b>{cadence(base, inc)}</b> {speed(base, inc)}, {rated ? 'classée' : 'amicale'}</p>
+      <p role="status">Recherche d’un adversaire de ton niveau…</p>
+      {note ? <p role="alert">{note}</p> : <p className="soft">Il faut qu’un autre joueur cherche la même cadence en même temps. Sinon, invite un ami.</p>}
+      <button onClick={() => setSeeking(false)}>Annuler</button>
+    </section>
+  )
   return (
     <section>
-      <p className="who"><Flag c={me.country} /><strong>{me.pseudo}</strong><span className="soft">{me.elo}</span></p>
-      <fieldset disabled={seeking}>
-        <legend>Cadence : minutes par joueur + secondes ajoutées par coup</legend>
-        <div className="row">{TIMES.map(([b, i], k) => <button key={k} aria-pressed={k === t} onClick={() => { setT(k); save('cadence', k) }}>{cadence(b, i)}</button>)}</div>
-      </fieldset>
-      {note && <p role="alert">{note}</p>}
-      {social ? <>
-        <Friends base={base} inc={inc} onGame={onGame} />
-        <button onClick={() => ask('invite', { base, inc }).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter par lien</button>
-        <a href="#en-ligne">Chercher un adversaire</a>
-      </> : seeking ? <><p role="status">Recherche d’un adversaire de ton niveau…</p><button onClick={() => setSeeking(false)}>Annuler</button></> : (
-        <div className="row">
-          <button className="main" onClick={() => setSeeking(true)}>Trouver un adversaire</button>
-          <a className="button" href="#amis">Jouer avec un ami</a>
-          <button onClick={() => void db.auth.signOut()}>Se déconnecter</button>
+      <p className="who"><Flag c={me.country} /><strong>{me.pseudo}</strong><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
+      <div className="grid" role="group" aria-label="Cadence : minutes par joueur, puis secondes ajoutées à chaque coup">
+        {GRID.map(([b, i]) => <button key={b + '+' + i} aria-pressed={!own && b === base && i === inc} onClick={() => { setOwn(false); pick({ base: b, inc: i }) }}><b>{cadence(b, i)}</b>{speed(b, i)}</button>)}
+        <button className="own" aria-pressed={own} onClick={() => setOwn(true)}>{own ? <><b>{cadence(base, inc)}</b>{speed(base, inc)} sur mesure</> : 'Choisir ma propre cadence'}</button>
+      </div>
+      {own && (
+        <div className="custom">
+          <label>Minutes par joueur <b>{String(base / 60).replace('.', ',')}</b><input type="range" min={0} max={MINUTES.length - 1} value={Math.max(0, MINUTES.indexOf(base / 60))} onChange={(e) => pick({ base: MINUTES[+e.target.value] * 60 })} /></label>
+          <label>Secondes ajoutées à chaque coup <b>{inc}</b><input type="range" min={0} max={60} value={inc} onChange={(e) => pick({ inc: +e.target.value })} /></label>
         </div>
       )}
-      {!seeking && !social && (
-        <button className="link" onBlur={() => setSure(false)} onClick={() => {
-          if (!sure) return setSure(true)
-          ask('delete').then(() => { localStorage.removeItem('compte'); location.reload() }, (e) => setNote(message(e)))
-        }}>{sure ? 'Effacer définitivement mon compte ?' : 'Supprimer mon compte'}</button>
+      <div className="row three">
+        <button aria-pressed={rated} onClick={() => pick({ rated: true })}>Classée</button>
+        <button aria-pressed={!rated} onClick={() => pick({ rated: false })}>Amicale</button>
+      </div>
+      <p className="soft">{rated ? 'Ton Elo change après la partie.' : 'Ton Elo ne bouge pas.'}</p>
+      {note && <p role="alert">{note}</p>}
+      {social ? <>
+        <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
+        <Friends pace={c} onGame={onGame} />
+        <h2>Pas encore sur le site ?</h2>
+        <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Créer un lien d’invitation</button>
+      </> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
+      {!social && (
+        <div className="row quietly">
+          <button className="link" onClick={() => void db.auth.signOut()}>Se déconnecter</button>
+          <button className="link" onBlur={() => setSure(false)} onClick={() => {
+            if (!sure) return setSure(true)
+            ask('delete').then(() => { localStorage.removeItem('compte'); localStorage.removeItem('pseudo'); location.reload() }, (e) => setNote(message(e)))
+          }}>{sure ? 'Effacer définitivement mon compte ?' : 'Supprimer mon compte'}</button>
+        </div>
       )}
     </section>
   )
@@ -303,6 +328,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
       <div className="table">
         {player(flipped ? 'w' : 'b')}
         <Board fen={last?.after ?? new Chess().fen()} last={last} flipped={flipped} s={s}
+          peek={active && live ? mine : undefined}
           onMove={active && live && turn === mine ? (m) => {
             const done = new Chess(chess.fen()).move(m), n = sans.length
             setSent({ n, san: done.san })
@@ -314,6 +340,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         <p className="status" role="status">
           {!active ? outcome(g, mine) : !live ? `Coup ${at} sur ${sans.length}` : turn === mine ? `À toi de jouer${chess.isCheck() ? ' : échec au roi' : ''}` : 'À ton adversaire'}
         </p>
+        <p className="soft">{speed(g.base, g.inc)} {cadence(g.base, g.inc)}, {g.rated === false ? 'amicale' : 'classée'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
         {note && <p role="alert">{note}</p>}

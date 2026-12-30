@@ -48,9 +48,9 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           ))}
         </Group>
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
-        <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
+        <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs (bilans et analyses)'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
         <Pick label="Coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
-        <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [80, 'Rapides'], [120, 'Normales'], [180, 'Douces']]} onPick={(speed) => set({ speed })} />
+        <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
@@ -58,9 +58,10 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           <summary>À propos</summary>
           <p>Site libre, sous licence GPL-3.0 : <a href="https://github.com/tr1sst/site-echecs">voir son code source</a>. Les règles utilisent chess.js (BSD-2-Clause). Police Red Hat Display (OFL).</p>
           <p>L’ordinateur et l’évaluation utilisent <a href="https://stockfishchess.org">Stockfish 19</a>, sous licence <a href="/engine/LICENSE.txt">GPL-3.0</a>, dans sa version web <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a> 19.0.2 (code source sur cette page).</p>
-          <p>Tes données : réglages, progrès et parties contre l’ordinateur restent dans ce navigateur, comme tes révisions et tes brouillons de leçons. Un compte en ligne enregistre ton e-mail, ton pseudo, ton pays, tes parties tes amis et les leçons que tu publies. Tu peux le supprimer depuis la page En ligne.</p>
+          <p>Tes données : réglages, progrès, flamme, favoris et parties contre l’ordinateur restent dans ce navigateur, comme tes révisions et tes brouillons de leçons. Un compte en ligne enregistre ton e-mail, ton pseudo, ton pays, tes parties, tes amis et les leçons que tu publies. Tu peux le supprimer depuis la page En ligne.</p>
           <p>Drapeaux : <a href="https://github.com/lipis/flag-icons">flag-icons</a> (MIT). Jeu en ligne : supabase-js (MIT).</p>
           <p>Problèmes : sélection de la <a href="https://database.lichess.org/#puzzles">base de Lichess</a> (CC0, domaine public). Le thème « surcharge » est repéré par nos soins.</p>
+          <p>Classements : ceux de l’ordinateur sont approximatifs, et le tien contre lui ne vaut que sur ce site.</p>
           <p>Ouvertures connues : base <a href="https://github.com/lichess-org/chess-openings">chess-openings</a> de Lichess (domaine public).</p>
           <p>Pièces :</p>
           <ul>{PIECES.map((p) => <li key={p.id}>{p.credit}</li>)}</ul>

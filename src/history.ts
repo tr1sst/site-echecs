@@ -1,10 +1,20 @@
+import { replay, status } from './rules'
 import { load, save } from './settings'
 
-/** Une partie jouée ici, contre l'ordinateur ou à deux. */
+/** Une partie jouée ici, contre l'ordinateur ou à deux. `level` : Elo de l'ordinateur (un numéro de 0 à 6 dans les plus anciennes). */
 export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number; result: string }
 export const past = () => load<Saved[]>('historique', [])
-export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) => x.id !== g.id)].sort((a, b) => b.id - a.id).slice(0, 50))
+export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) => x.id !== g.id)].sort((a, b) => b.id - a.id).slice(0, 200))
 
 /** Précision du joueur dans ses parties déjà analysées. */
 export const scores = () => load<Record<string, number>>('precisions', {})
 export const keepScore = (id: string | number, n: number) => { const s = scores(); if (s[id] !== n) save('precisions', { ...s, [id]: n }) }
+
+/** La partie laissée en cours sur cet écran, s'il y en a une. */
+export function running() {
+  const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b' } | null>('adversaire', null)
+  if (!sans.length || !a) return
+  try { const g = replay(sans); return status(g).over ? undefined : { fen: g.fen(), me: a.me, vs: a.level !== undefined, n: Math.ceil(sans.length / 2) } } catch { return }
+}
+/** Une partie déjà finie ne bloque pas l'écran de jeu. */
+export function clearOver() { if (!running()) { save('partie', []); save('adversaire', null) } }
