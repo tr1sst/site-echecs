@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FACTORS, split } from './factors'
 import { win, type Score } from './levels'
 import type { Settings } from './settings'
@@ -13,22 +13,24 @@ const Icon = ({ i }: { i: number }) =>
   ) : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={i === 1 ? 'M11 2h2v2h2v2h-2v2c4-2 8 0 7.500 4-.3 2-1.500 3.500-3 5h-11C5 15.500 3.800 14 3.500 12 3 8 7 6 11 8V6H9V4h2zM6 18.500h12V21H6z' : i === 2 ? 'M12 3a4 4 0 0 1 2.500 7.100c1 .2 1.500.7 1.500 1.400s-.6 1.100-1.500 1.200c.3 2.500 1.500 3.800 3 4.800V21h-11v-3.500c1.500-1 2.700-2.300 3-4.800-.9-.1-1.500-.5-1.500-1.200s.5-1.200 1.500-1.400A4 4 0 0 1 12 3z' : 'M7 21c0-5 4.500-6 4-9.500-1.500 2-3.500 2.500-5 3L4 12.500 7 7l.500-4L10 5c6 .5 8.500 4.500 8.500 10v6z'} /></svg>
 
 /** Les cinq thèmes, toujours lisibles sous les boutons. Vu du camp `me`. */
-export function Factors({ ev, me }: { ev?: Eval; me: 'w' | 'b' }) {
+export function Factors({ ev, me, head, neutral }: { ev?: Eval; me: 'w' | 'b'; head?: ReactNode; neutral?: boolean }) {
   const sign = me === 'w' ? 1 : -1, cp = ev && 'cp' in ev.score ? ev.score.cp : undefined, mate = ev && 'mate' in ev.score ? ev.score.mate * sign : 0
   const parts = useMemo(() => (ev && cp !== undefined ? split(ev.fen, ev.pv, cp).map((v) => v * sign || 0) : undefined), [ev?.fen, cp, sign]) // eslint-disable-line
-  if (!ev) return null
+  if (!ev && !head) return null
+  const them = me === 'w' ? ['Les Blancs', 'Les Noirs'] : ['Les Noirs', 'Les Blancs']
   const total = cp === undefined ? 0 : Math.round((cp * sign) / 10)
   return (
     <section className="factors" aria-label="Détail de l’évaluation">
-      <p><strong>{mate ? `Mat forcé ${mate > 0 ? 'pour toi' : 'contre toi'}` : total > 3 ? 'Tu as l’avantage' : total < -3 ? 'Ton adversaire a l’avantage' : 'Partie équilibrée'}</strong>{!mate && <b>{total ? num(total) : 'égal'}</b>}</p>
+      {head}
+      <p><strong>{neutral && (mate || Math.abs(total) > 3) ? `${them[(mate || total) > 0 ? 0 : 1]} ${mate ? 'ont un mat forcé' : 'ont l’avantage'}` : mate ? `Mat forcé ${mate > 0 ? 'pour toi' : 'contre toi'}` : total > 3 ? 'Tu as l’avantage' : total < -3 ? 'Ton adversaire a l’avantage' : 'Position équilibrée'}</strong>{!mate && <b>{total ? num(total) : 'égal'}</b>}</p>
       <ul>{FACTORS.map((f, i) => {
         const v = parts?.[i] ?? 0
         return (
-          <li key={i} title={f.text}><Icon i={i} /><span>{f.name}</span>
+          <li key={i} title={f.text}><em style={{ background: f.color }}><Icon i={i} /></em><span>{f.name}</span>
             <span className="gauge" aria-hidden><i style={{ background: f.color, transform: `scaleX(${Math.tanh(v / 25)})` }} /></span><b>{v ? num(v) : 'égal'}</b></li>
         )
       })}</ul>
-      <p className="soft">En pions, vu de ton côté. Le total vient de Stockfish, la répartition est une estimation.</p>
+      <p className="soft">La hauteur de la barre dit qui est mieux, les couleurs disent pourquoi. Chaque chiffre est une part du total, en pions. La répartition est une estimation.</p>
     </section>
   )
 }

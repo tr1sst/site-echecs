@@ -33,6 +33,12 @@ export const RULES: (Lesson & { piece: string })[] = [
     s('7k/8/8/8/8/8/3p4/4K3 w - - 0 1', 'Le roi avance d’une seule case, dans toutes les directions. Prends le pion.', 'Kxd2'),
     s('7k/8/8/8/8/3r4/3p4/4K3 w - - 0 1', 'Il n’a jamais le droit d’aller sur une case attaquée. Ici, la tour défend le pion : tu ne peux pas le prendre. Va en e2, d’où tu attaques la tour.', 'Ke2'),
   ] },
+  { id: 'regles-defense', piece: 'bP', title: 'Défendre une pièce', steps: [
+    s('4k3/8/8/8/4n3/3P4/8/4K3 b - - 0 1', 'Une pièce est défendue quand une autre de son camp pourrait reprendre sur sa case. Tu as les Noirs : le pion d3 attaque ton cavalier, que personne ne défend. Mets-le à l’abri en c5.', 'Nc5'),
+    s('4k3/8/8/3b4/4p3/3K4/8/8 w - - 0 1', 'Ton roi touche le pion e4. Peut-il le prendre ? Non : le fou d5 le défend, et ton roi arriverait sur une case attaquée. C’est interdit. Attaque plutôt le défenseur : va en d4.', 'Kd4'),
+    s('4k3/8/8/8/4p3/3K4/8/8 w - - 0 1', 'Même position, sans le fou. Plus personne ne défend le pion : cette fois, prends-le.', 'Kxe4'),
+    s('6k1/5Q2/6K1/8/8/8/8/8 b - - 0 1', 'C’est aussi ce qui permet de mater de tout près. La dame donne échec, juste à côté du roi noir. Il ne peut pas la prendre : le roi blanc la défend. Le roi file donc en h8.', 'Kh8'),
+  ] },
   { id: 'regles-echec', piece: 'wR', title: 'L’échec', steps: [
     s('4r1k1/8/8/8/8/8/3P1P2/R3KB2 w - - 0 1', 'Ton roi est attaqué : c’est l’échec, et tu dois y répondre. Première façon : bloquer la route. Place ton fou devant ton roi.', 'Be2'),
     s('6k1/8/8/8/8/8/4r3/R3KB2 w - - 0 1', 'Deuxième façon : prendre la pièce qui attaque. Fais-le avec ton fou.', 'Bxe2'),

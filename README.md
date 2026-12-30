@@ -24,6 +24,20 @@ Sans ces réglages, tout le reste marche et l'option « En ligne » n'apparaît 
 
 Ne jamais mettre la clé secrète (`secret` ou `service_role`) dans ce projet.
 
+### Après une mise à jour
+
+Quand `supabase/base.sql` ou `supabase/functions/partie/index.ts` change, recoller le premier dans **SQL Editor** (il peut être relancé sans rien effacer) et redéployer la fonction `partie`.
+
+### Devenir administrateur
+
+Les photos de profil ne sont visibles qu'après accord d'un administrateur. Dans **SQL Editor**, avec son propre pseudo :
+
+```sql
+update public.profiles set admin = true where pseudo = 'MonPseudo';
+```
+
+Un lien « Photos à vérifier » apparaît alors sur la page En ligne. Pour lever un bannissement : `update public.profiles set banned = false where pseudo = '…';`
+
 ## Mettre en ligne (Vercel)
 
 1. Sur https://vercel.com, se connecter avec GitHub, puis **Add New**, **Project** et importer ce dépôt. Garder les réglages proposés, puis **Deploy**.

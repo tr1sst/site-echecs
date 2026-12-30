@@ -6,10 +6,6 @@ export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number
 export const past = () => load<Saved[]>('historique', [])
 export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) => x.id !== g.id)].sort((a, b) => b.id - a.id).slice(0, 200))
 
-/** Précision du joueur dans ses parties déjà analysées. */
-export const scores = () => load<Record<string, number>>('precisions', {})
-export const keepScore = (id: string | number, n: number) => { const s = scores(); if (s[id] !== n) save('precisions', { ...s, [id]: n }) }
-
 /** La partie laissée en cours sur cet écran, s'il y en a une. */
 export function running() {
   const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b' } | null>('adversaire', null)

@@ -47,12 +47,12 @@ test('explication : pièce posée sur une case attaquée', () => {
   const pre = [L('d3f4 e8d7 e1d2', 300)], post = [L('d6e5 e1d2 e8d7', 100)]
   const e = explain(m, pre, post, judge(m, pre, post, undefined, false))
   expect(e.cause).toBe('unsafe')
-  expect(e.punish.texts[0]).toMatch(/tu perds un cavalier\. Tes chances de gain passent de 75\s% à 41\s%/)
+  expect(e.punish.texts[0]).toMatch(/tu perds un cavalier/)
   expect(e.punish.texts).toHaveLength(e.punish.moves.length + 1)
 })
 test('explication : dit ce qui baisse quand il n’y a pas de tactique', () => {
   const m = mv(START, 'a3'), pre = [L('e2e4 e7e5 g1f3', 30)], post = [L('e7e5 e2e4 g8f6', 60)]
-  expect(explain(m, pre, post, judge(m, pre, post, undefined, false)).punish.texts[0]).toMatch(/ta position est moins bonne/)
+  expect(explain(m, pre, post, judge(m, pre, post, undefined, false)).punish.texts[0]).toMatch(/pion de bord/)
   expect(intent(m)).toBeUndefined()
 })
 test('explication : ne dit pas « rien de perdu » quand les deux coups coûtent une pièce', () => {

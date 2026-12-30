@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Free } from './Free'
 import { Fire, Home } from './Home'
+import { GAMES, Jeu } from './Jeux'
 import { Icon } from './Icon'
 import { Options } from './Options'
 import { Play } from './Play'
@@ -32,10 +33,10 @@ function App() {
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
-  const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
-  const free = at === '#libre' || at === '#editeur', start = id && decodeURIComponent(id)
-  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres'].includes(at) ? at : ''
-  const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || online && at !== '#amis' ? '#en-ligne' : at === '#amis' ? at : here === '#jouer' ? '' : here
+  const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
+  const free = ['#libre', '#editeur', '#charger', '#ouvertures'].includes(at), start = id && decodeURIComponent(id)
+  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu'].includes(at) ? at : ''
+  const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || at === '#amis' || at === '#tournois' ? at : online ? '#en-ligne' : here === '#jouer' || here === '#jeu' ? '' : here
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
   useEffect(() => {
@@ -53,7 +54,7 @@ function App() {
   return (
     <>
       <nav>
-        {([['', 'Jouer', 'knight'], ['#en-ligne', 'En ligne', 'globe'], ['#amis', 'Amis', 'friend', 'wide'], ['#problemes', 'Problèmes', 'puzzle'], ['#apprendre', 'Apprendre', 'book'], ['#regles', 'Règles', 'rules', 'wide'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear', 'wide']] as const).map(([h, n, i, c]) => (
+        {([['', 'Jouer', 'knight'], ['#en-ligne', 'En ligne', 'globe'], ['#amis', 'Amis', 'friend', 'wide'], ['#tournois', 'Tournois', 'cup', 'wide'], ['#problemes', 'Problèmes', 'puzzle'], ['#apprendre', 'Apprendre', 'book'], ['#regles', 'Règles', 'rules', 'wide'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear', 'wide']] as const).map(([h, n, i, c]) => (
           <a key={h} className={c} href={h || '#accueil'} aria-current={tab === h ? 'page' : undefined}><Icon name={i} />{n}</a>
         ))}
         <p className="flame wide" title={`${fire.n} jour${fire.n > 1 ? 's' : ''} de suite`}><Fire />{fire.n}</p>
@@ -62,15 +63,18 @@ function App() {
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Le coach, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online && !hasServer ? (
-        <main className="page"><h1>{at === '#amis' ? 'Jouer avec un ami' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
+        <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Jouer avec un ami' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
-      ) : online ? <Online key={at === '#amis' ? 'amis' : 'ligne'} s={s} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} />
-      : at === '#libre' ? <Free key={id} s={s} set={set} start={start} />
+      ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} />
+      : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
+      : at === '#charger' ? <Analysis s={s} set={set} />
+      : here === '#jeu' ? (id && id in GAMES ? <Jeu key={id} s={s} kind={id as keyof typeof GAMES} /> : <Home />)
+      : at === '#libre' || (at === '#analyse' && !id) ? <Free key={id} s={s} set={set} start={start} />
       : at === '#editeur' ? <Editor key={id} s={s} start={start} />
       : here === '#apprendre' ? <Learn key={id} s={s} at={start} />
       : here === '#regles' ? <Rules key={id} s={s} at={start} />
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
-      : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} day={id === 'jour'} />
+      : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} set={set} day={id === 'jour'} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} />}
       </Suspense>
       {hasServer && localStorage.getItem('compte') && <Suspense><Alerts page={page} /></Suspense>}

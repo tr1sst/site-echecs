@@ -1,0 +1,33 @@
+Mentions et licences
+
+Ce site est un logiciel libre, sous licence GNU GPL version 3.
+Code source : https://github.com/tr1sst/site-echecs
+
+Moteur d'analyse : Stockfish 19 (GPL-3.0), version web stockfish.js 19.0.2
+  https://stockfishchess.org
+  https://github.com/nmrugg/stockfish.js
+  Texte de la licence : /engine/LICENSE.txt
+
+Règles du jeu : chess.js (BSD-2-Clause)
+Jeu en ligne : supabase-js (MIT)
+Police : Red Hat Display (SIL OFL 1.1)
+Drapeaux : flag-icons (MIT)
+Problèmes : base de Lichess (CC0). Noms des ouvertures : chess-openings (domaine public)
+
+Pièces
+  Lisses : dessinées pour ce site à partir de RhosGFX (CC0)
+  Classique : Colin M.L. Burnett (GPL v2 ou ultérieure)
+  Merida : Armando Hernandez Marroquin (GPL v2 ou ultérieure)
+  Chessnut : Alexis Luengas (Apache 2.0)
+  Fantasy, Celtique, Spatial : Maurizio Monge (MIT)
+  Rondes : RhosGFX (CC0)
+  Contour : Maxime Chupin, mpchess (GPL v3 ou ultérieure)
+  Pixel : therealqtpi (AGPL v3 ou ultérieure)
+  Papier : Nikolay Anzarov, papercut (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+  Trait : Kosal Sen, totoy (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+
+Tes données
+  Réglages, progrès, flamme, favoris et parties contre le coach restent dans ton navigateur.
+  Un compte en ligne enregistre ton e-mail, ton pseudo, ton pays, ta photo si tu en ajoutes une,
+  tes parties, tes tournois, tes amis et les leçons que tu publies.
+  Tu peux le supprimer depuis la page En ligne.

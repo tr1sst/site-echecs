@@ -46,5 +46,9 @@ export const daily = <T extends { rating?: number }>(list: T[], day = today()) =
   const fit = list.filter((p) => p.rating! >= 900 && p.rating! <= 1500)
   return fit[(Math.imul(day, 2654435761) >>> 0) % fit.length]
 }
+/** Les trois étapes du jour : une partie, une leçon, le problème du jour. */
+export const playedToday = () => save('joue', today())
+export const learnedToday = () => save('appris', today())
+export const daySteps = () => ({ game: load('joue', 0) === today(), lesson: load('appris', 0) === today(), puzzle: solvedToday() })
 export const solvedToday = () => load('jour', 0) === today()
 export const solveToday = () => save('jour', today())

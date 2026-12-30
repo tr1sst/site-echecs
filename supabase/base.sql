@@ -254,3 +254,75 @@ begin
 end $$;
 revoke all on function public.friend_add, public.friend_remove, public.friend_list from public, anon;
 grant execute on function public.friend_add, public.friend_remove, public.friend_list to authenticated;
+
+-- Photos de profil. Une photo n'est visible des autres qu'une fois acceptée par un administrateur.
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles add column if not exists banned boolean not null default false;
+alter table public.profiles add column if not exists admin boolean not null default false;
+create table if not exists public.photos (id uuid primary key references public.profiles on delete cascade, image text not null, created_at timestamptz not null default now());
+alter table public.photos enable row level security;
+revoke all on public.photos from anon, authenticated;
+grant select on public.photos to authenticated;
+grant all on public.photos to service_role;
+drop policy if exists "ma photo" on public.photos;
+create policy "ma photo" on public.photos for select to authenticated using (id = (select auth.uid()));
+drop policy if exists "publier la sienne" on public.lessons;
+create policy "publier la sienne" on public.lessons for insert to authenticated
+  with check (author = (select auth.uid()) and not (select banned from public.profiles where id = (select auth.uid())));
+
+-- Tournois à double élimination : deux défaites et c'est fini. Tout passe par la fonction « partie ».
+create table if not exists public.cups (
+  id uuid primary key default gen_random_uuid(),
+  key text unique,                      -- tournois du soir : une seule fois par date
+  name text not null,
+  base int not null, inc int not null,
+  starts_at timestamptz not null,
+  status text not null default 'open' check (status in ('open', 'live', 'over', 'off')),
+  round int not null default 0,
+  winner uuid references public.profiles on delete set null,
+  creator uuid references public.profiles on delete set null
+);
+create table if not exists public.cup_players (
+  cup uuid references public.cups on delete cascade,
+  player uuid references public.profiles on delete cascade,
+  losses int not null default 0, byes int not null default 0, place int,
+  seen timestamptz not null default now(),
+  primary key (cup, player)
+);
+create index if not exists cup_players_player on public.cup_players (player);
+alter table public.games add column if not exists cup uuid references public.cups on delete set null;
+alter table public.games add column if not exists round int;
+create index if not exists games_cup on public.games (cup, round) where cup is not null;
+alter table public.cups enable row level security;
+alter table public.cup_players enable row level security;
+revoke all on public.cups, public.cup_players from anon, authenticated;
+grant all on public.cups, public.cup_players to service_role;
+
+-- S'inscrire, dans la limite de 128 joueurs.
+create or replace function public.cup_join(c uuid, me uuid) returns text language plpgsql set search_path = '' as $$
+declare x public.cups;
+begin
+  select * into x from public.cups where id = c for update;
+  if x.status is distinct from 'open' or x.starts_at <= now() then return 'Les inscriptions sont fermées.'; end if;
+  if (select count(*) from public.cup_players where cup = c) >= 128 then return 'Ce tournoi est complet.'; end if;
+  insert into public.cup_players (cup, player) values (c, me) on conflict (cup, player) do update set seen = now();
+  return null;
+end $$;
+-- Passe au tour suivant en une seule fois. Renvoie faux si quelqu'un l'a déjà fait.
+create or replace function public.cup_step(c uuid, r int, p_players jsonb, p_pairs jsonb, p_status text, p_winner uuid) returns boolean
+language plpgsql set search_path = '' as $$
+declare x public.cups; p jsonb; g uuid;
+begin
+  update public.cups set round = r + 1, status = p_status, winner = p_winner where id = c and round = r and status in ('open', 'live') returning * into x;
+  if not found then return false; end if;
+  delete from public.cup_players where cup = c and not exists (select 1 from jsonb_array_elements(p_players) e where (e ->> 'player')::uuid = player);
+  update public.cup_players q set losses = (e ->> 'losses')::int, byes = (e ->> 'byes')::int, place = (e ->> 'place')::int
+    from jsonb_array_elements(p_players) e where q.cup = c and q.player = (e ->> 'player')::uuid;
+  for p in select * from jsonb_array_elements(p_pairs) loop
+    g := public.new_game((p ->> 0)::uuid, (p ->> 1)::uuid, x.base, x.inc, false, false);
+    update public.games set cup = c, round = r + 1 where id = g;
+  end loop;
+  return true;
+end $$;
+revoke all on function public.cup_join, public.cup_step from public, anon, authenticated;
+grant execute on function public.cup_join, public.cup_step to service_role;

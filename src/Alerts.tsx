@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 import { cadence } from './games'
 import { locked } from './lock'
-import { ask, challenge, friends, type Challenge, type Friend } from './server'
+import { ask, challenge, friends, serverNow, type Challenge, type Friend } from './server'
 
 /** Sur toutes les pages : signale qu'on est là, et affiche les défis et demandes d'amis. */
 export default function Alerts({ page }: { page: string }) {
   const [duel, setDuel] = useState<Challenge>()
   const [asks, setAsks] = useState<Friend[]>([])
   const [later, setLater] = useState<string[]>([])
+  // Un tournoi où je suis inscrit et qui commence bientôt : on prévient, où que l'on soit sur le site.
+  const [cup, setCup] = useState<{ id: string; name: string }>()
+  useEffect(() => {
+    let on = true
+    const f = () => { if (!document.hidden && !locked()) ask<{ list: { id: string; name: string; status: string; joined: boolean; starts_at: string }[] }>('cups').then((r) => on && setCup(r.list.find((c) => c.joined && c.status === 'open' && Date.parse(c.starts_at) - serverNow() < 240_000)), () => {}) }
+    f()
+    const t = setInterval(f, 60_000)
+    return () => { on = false; clearInterval(t) }
+  }, [])
   useEffect(() => {
     let on = true, timer = 0
     const loop = async () => {
@@ -28,6 +37,10 @@ export default function Alerts({ page }: { page: string }) {
         <div className="row"><a className="button main" href={`#invitation=${duel.id}`} onClick={close}>Accepter</a><button onClick={() => { close(); void ask('decline', { id: duel.id }).catch(() => {}) }}>Refuser</button></div></div>
     )
   }
+  if (cup && !page.startsWith('#tournois') && !later.includes(cup.id)) return (
+    <div className="alert" role="status"><p><strong>{cup.name}</strong> commence bientôt. Ouvre-le pour garder ta place.</p>
+      <div className="row"><a className="button main" href={`#tournois=${cup.id}`}>Y aller</a><button onClick={() => setLater([...later, cup.id])}>Plus tard</button></div></div>
+  )
   const f = asks.find((x) => !later.includes(x.id))
   if (!f || page.startsWith('#amis')) return null
   return (

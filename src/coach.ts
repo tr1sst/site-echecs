@@ -1,5 +1,5 @@
 import { Chess, type Move } from 'chess.js'
-import { describe, exchange, intent, loose, material, pass, purpose, VALUE, type Tag } from './facts'
+import { describe, exchange, harm, intent, loose, material, pass, purpose, VALUE, type Tag } from './facts'
 import { split } from './factors'
 import { negate, win, type Line, type Score } from './levels'
 import { french } from './rules'
@@ -111,7 +111,8 @@ export const MECH: Record<Cause, { name: string; weak: string; text: string; loo
 
 /** Une suite jouable : `texts[0]` présente la position de départ, puis un texte par coup. */
 export type Track = { fen: string; moves: Move[]; texts: string[] }
-export type Explanation = { cause: Cause; tactic?: Cause; punish: Track; best: Track }
+/** `why` : en une ou deux phrases, ce que le coup provoque. */
+export type Explanation = { cause: Cause; tactic?: Cause; why: string; punish: Track; best: Track }
 
 /** Garde la suite jusqu'au dernier coup marquant, sans s'arrêter au milieu d'un échange. */
 function follow(fen: string, pv: string[]): Move[] {
@@ -122,7 +123,6 @@ function follow(fen: string, pv: string[]): Move[] {
   all.forEach((m, i) => { if (i < 8 ? m.captured || m.promotion || /[+#]/.test(m.san) : n === i && m.captured) n = i + 1 })
   return all.slice(0, Math.max(n, 3))
 }
-const pct = (x: number) => `${Math.round(x * 100)}\u00a0%`
 
 const FALLS = ['le matériel', 'la sécurité de ton roi', 'la solidité de tes pions', 'l’espace que tu contrôles', 'l’activité de tes pièces']
 /** Sans tactique à montrer : le thème qui baisse le plus entre le meilleur coup et celui joué. */
@@ -158,24 +158,27 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
   const tactic = cause === 'missedTactic' && (seen === 'fork' || seen === 'pin' || seen === 'skewer') ? seen : undefined
   const fall = cause === 'unclear' ? drop(m, pre, post) : undefined
   const trade = (x: typeof bad) => x.net < 0 ? `tu perds ${x.lost || 'du matériel'}${x.won ? ` contre ${x.won}` : ''}` : `tu gagnes ${x.won || 'du matériel'}${x.lost ? ` contre ${x.lost}` : ''}`
-  const chances = `Tes chances de gain passent de ${pct(v.before)} à ${pct(v.after)}.`
+  const marks = harm(m, punish, best)
   const why =
     cause === 'mate' ? `Mais l’adversaire a maintenant un mat forcé${mated > 1 ? ` en ${mated} coups : quoi que tu répondes, il finit par mater` : ' au prochain coup'}.`
     : cause === 'missedMate' ? `Mais tu avais un mat forcé${missedMate > 1 ? ` en ${missedMate} coups` : ' tout de suite'}, et ce coup le laisse passer.`
     : cause === 'missedTake' || cause === 'missedTactic' ? `Au total, tu ne perds pas de matériel, mais tu passes à côté de mieux : avec le meilleur coup, ${trade(good)}.`
     : cause === 'unclear' && bad.net <= -1 ? `Tu étais déjà en difficulté : au bout de la suite, ${trade(bad)}, et même le meilleur coup coûte du matériel. Il limite seulement les dégâts.`
-    : cause === 'unclear' ? `Tu ne perds pas de matériel, mais ta position est moins bonne.${fall ? ` D’après mon estimation, c’est surtout ${fall} qui en souffre.` : ''} Compare avec le bon coup.`
+    : cause === 'unclear' ? `${marks.length ? '' : `Rien ne tombe tout de suite, mais le bon coup était plus utile${fall ? ` : ici, c’est ${fall} qui en souffre` : ''}.`}`
     : `Mais au bout de la suite, ${trade(bad)}.`
+  const traces = marks.map((x) => x[0].toUpperCase() + x.slice(1)).join('. ')
+  const full = [why, traces && (cause === 'unclear' ? `${traces}.` : `En plus, ${marks[0]}.`)].filter(Boolean).join(' ')
   const idea = intent(m) ?? (cause === 'unclear' ? '' : 'Je ne devine pas l’idée de ton coup.')
-  const punishTexts = [`${idea} ${why} ${chances}`.trim(), ...punish.map((x, i) => describe(x, me, punish[i - 1] ?? m).text)]
+  const punishTexts = [`${idea} ${full}`.trim(), ...punish.map((x, i) => describe(x, me, punish[i - 1] ?? m).text)]
   if (bad.net <= -1 && !mated && punish.length) punishTexts[punish.length] += ` Bilan : ${trade(bad)}.`
 
+  const aim = best[0] && purpose(best[0]), gains = aim ? `Son but : ${aim}.` : 'Il place mieux ta pièce et garde ta position solide.'
   const result = missedMate ? `C’est un mat forcé${missedMate > 1 ? ` en ${missedMate} coups` : ''}.`
     : good.net >= 1 ? `Au bout de la suite, ${trade(good)}.`
     : mated ? 'Il évite le mat forcé.'
-    : good.net <= -1 ? `Au bout de la suite, ${trade(good)}, mais tu gardais ${pct(v.before)} de chances de gain.`
+    : good.net <= -1 ? `Au bout de la suite, ${trade(good)}, mais tu limitais les dégâts.`
     : costs ? 'Il évite de perdre autant de matériel.'
-    : `Tu gardais ${pct(v.before)} de chances de gain.`
+    : gains
   const bestTexts = [`Le meilleur coup était ${best[0] ? french(best[0].san) : 'introuvable'}. ${result}`, ...best.map((x, i) => describe(x, me, best[i - 1]).text)]
-  return { cause, tactic, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
+  return { cause, tactic, why: full, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
 }

@@ -3,7 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
 import { ended, explain, judge, type Explanation } from './coach'
 import { Engine } from './engine'
-import { describe } from './facts'
+import { Says } from './Coach'
+import { clue, describe, reason } from './facts'
+import { Free } from './Free'
+import { french } from './rules'
 import type { Line } from './levels'
 import { choose, fetchAll, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
 import { daily, solvedToday, solveToday } from './player'
@@ -15,7 +18,7 @@ type Wrong = { move: Move; text?: string; x?: Explanation; step: number }
 const BRAVO = ['Bravo, bien trouvé !', 'Exactement !', 'Superbe.', 'Bien vu !', 'Tu l’as trouvé.']
 const line = (fen: string, moves: string[]) => { const g = new Chess(fen); return moves.map((m) => g.move(m)) }
 
-export function Puzzles({ s, day }: { s: Settings; day?: boolean }) {
+export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Settings>) => void; day?: boolean }) {
   const [filter, setFilter] = useState<Filter>(() => {
     const f = load<Filter>('filtre', { theme: 'all', level: 'mine' })
     return f.theme === 'revanche' && !slips().length ? { ...f, theme: 'all' } : f
@@ -32,13 +35,15 @@ export function Puzzles({ s, day }: { s: Settings; day?: boolean }) {
   const [other, setOther] = useState<Move>() // autre coup accepté à la place de la solution
   const [gain, setGain] = useState(0)
   const [demo, setDemo] = useState<number>()
+  const [look, setLook] = useState<number>() // relecture expliquée de la solution
+  const [free, setFree] = useState(false)
   const engine = useRef<Engine>(undefined)
   const cancel = useRef<() => void>(undefined)
 
   const next = (from = list, f = filter) => {
     cancel.current?.()
     setCur(from && choose(from, f, results(), cur?.id))
-    setStep(0); setFirst('clean'); setHint(0); setWrong(undefined); setReveal(false); setOther(undefined); setGain(0); setDemo(undefined)
+    setStep(0); setFirst('clean'); setHint(0); setWrong(undefined); setReveal(false); setOther(undefined); setGain(0); setDemo(undefined); setLook(undefined); setFree(false)
   }
   useEffect(() => {
     let on = true
@@ -121,14 +126,22 @@ export function Puzzles({ s, day }: { s: Settings; day?: boolean }) {
     ? { fen: demo ? shownDemo[demo - 1].after : theme.fen, last: shownDemo[demo - 1], flipped: false }
     : { fen: wrong ? (wrong.step ? track!.moves[wrong.step - 1].after : wrong.move.after) : fen ?? new Chess().fen(), last: wrong ? (wrong.step ? track!.moves[wrong.step - 1] : wrong.move) : last, flipped: me === 'b' }
   const target = mine && hint ? all[step] : undefined
-  const names = cur ? [...cur.themes].map((t) => THEMES[t].name).join(', ') : ''
+  const path = other ? [...all.slice(0, step), other] : all, seen = solved ? look ?? path.length : undefined
+  if (seen !== undefined && cur && demo === undefined) { board.fen = seen ? path[seen - 1].after : cur.fen; board.last = path[seen - 1] }
+  // Le mot du coach sur le coup affiché pendant la relecture.
+  const word = seen === undefined || !cur ? '' : seen <= cur.start ? (cur.start && seen ? `L’adversaire vient de jouer ${french(path[0].san)}. ` : '') + 'À toi de trouver la suite : avance coup par coup.'
+    : path[seen - 1].color === me ? reason(path[seen - 1], path[seen], me) : describe(path[seen - 1], me, path[seen - 2]).text
+  const start = cur ? (cur.start ? path[cur.start - 1].after : cur.fen) : ''
+  if (free && cur) return <Free s={s} set={set} start={new Chess(board.fen).isGameOver() ? start : board.fen} back={<button onClick={() => setFree(false)}>Revenir au problème</button>} />
 
   return (
     <main className="play nobar">
       <Board {...board} s={s} onMove={mine && !wrong && !reveal && demo === undefined ? tryMove : undefined} peek="all"
-        hint={target?.from}
-        arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 1 ? { from: target.from, to: target.to, bad: false } : undefined} />
+        badge={solved && look === undefined && !reveal && first === 'clean' ? { sq: path.at(-1)!.to, cat: 'great' } : undefined}
+        hint={hint > 1 ? target?.from : undefined}
+        arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 2 ? { from: target.from, to: target.to, bad: false } : undefined} />
       <aside>
+        <p className="tally">{cur?.rating && <span>Problème <b>{cur.rating}</b></span>}<span>Toi <b>{score.score}</b></span>{score.streak > 1 && <span>Série <b>{score.streak}</b></span>}</p>
         {day ? <h1>Problème du jour</h1> : <div className="filters">
           <label>Thème
             <select value={filter.theme} onChange={(e) => change({ ...filter, theme: e.target.value })}>
@@ -174,20 +187,28 @@ export function Puzzles({ s, day }: { s: Settings; day?: boolean }) {
                 )}
               </>
             )}
-            {solved && names && <p>{names}</p>}
+            {target && <p className="care">{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</p>}
+            {solved && (
+              <>
+                <Says mood={reveal ? 'calm' : 'happy'}><p aria-live="polite">{word}</p></Says>
+                <Steps at={seen!} end={path.length} go={setLook} />
+                {[...cur.themes].map((t) => <p key={t} className="lesson"><strong>{THEMES[t].name}.</strong> {THEMES[t].text}</p>)}
+              </>
+            )}
             {solved && day && <p>Le prochain problème du jour arrive demain.</p>}
             {solved && gain !== 0 && first === 'clean' && <p className="news">Score +{gain}</p>}
             <div className="row">
               {solved ? day ? <a className="button main" href="#problemes">Continuer avec d’autres problèmes</a> : <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
                 : wrong ? <button className="main" onClick={() => { cancel.current?.(); setWrong(undefined) }}>Réessayer</button>
-                : mine && !reveal && hint < 2 && <button onClick={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}>Indice</button>}
+                : mine && !reveal && hint < 3 && <button onClick={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}>{['Indice', 'Deuxième indice', 'Voir le coup'][hint]}</button>}
+              {solved && <button onClick={() => setFree(true)}>Continuer la position</button>}
               {!solved && !reveal && first !== 'clean' && <button onClick={() => { cancel.current?.(); setWrong(undefined); setHint(0); setReveal(true) }}>Voir la solution</button>}
               {!solved && !wrong && theme && !day && <button onClick={() => setDemo(0)}>Voir un exemple</button>}
             </div>
           </section>
         )}
         {!day && !solvedToday() && <a href="#problemes=jour">Problème du jour</a>}
-        <p className="soft score">Ton score : <strong>{score.score}</strong>{score.streak > 1 ? ` · Série : ${score.streak}` : ''}{score.best > 1 ? ` · Record : ${score.best}` : ''}</p>
+        {score.best > 1 && <p className="soft">Record : {score.best} d’affilée</p>}
       </aside>
     </main>
   )

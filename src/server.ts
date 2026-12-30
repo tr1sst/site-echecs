@@ -8,12 +8,12 @@ export const linkFailed = /[#&]error/.test(location.hash)
 /** Absent tant que l'adresse du serveur n'est pas renseignée : le jeu en ligne n'est alors pas proposé. */
 export const server: SupabaseClient | undefined = url && key ? createClient(url, key, { auth: { storageKey: 'compte' } }) : undefined
 
-export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number }
+export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number; avatar?: string | null; admin?: boolean; banned?: boolean }
 export type OnlineGame = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: 'w' | 'b' | null; reason: string | null
   draw_by: 'w' | 'b' | null; rematch_by: 'w' | 'b' | null; rematch_id: string | null
-  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null; rated?: boolean
+  white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null; rated?: boolean; cup?: string | null; round?: number | null
 }
 
 /** Écart entre l'horloge du serveur et celle de l'appareil. */
@@ -31,7 +31,7 @@ export async function ask<T = { id?: string }>(action: string, body: object = {}
 }
 
 const REASON: Record<string, string> = {
-  mate: 'par échec et mat', resign: 'par abandon', time: 'au temps', stalemate: 'pat', material: 'matériel insuffisant',
+  absent: 'par forfait : premier coup non joué', mate: 'par échec et mat', resign: 'par abandon', time: 'au temps', stalemate: 'pat', material: 'matériel insuffisant',
   repetition: 'même position trois fois', fifty: '50 coups sans prise ni coup de pion', agreement: 'd’un commun accord', 'time-draw': 'temps écoulé, mais matériel insuffisant pour mater',
 }
 export function outcome(g: OnlineGame, me?: 'w' | 'b') {

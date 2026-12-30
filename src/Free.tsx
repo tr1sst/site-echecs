@@ -1,13 +1,14 @@
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board } from './Board'
 import { CATS, ended, isError, judge } from './coach'
 import { Badge } from './CoachPanel'
 import { Engine } from './engine'
-import { EvalBar, type Eval } from './EvalBar'
+import { EvalBar, Factors, type Eval } from './EvalBar'
+import { openings, print, type Book } from './names'
+import { load, save, type Settings } from './settings'
 import { negate, type Line, type Score } from './levels'
 import { french } from './rules'
-import type { Settings } from './settings'
 import { play } from './sound'
 import { Steps } from './Steps'
 
@@ -15,23 +16,42 @@ const START = new Chess().fen()
 const from = (fen: string, sans: string[]) => { const g = new Chess(fen); for (const m of sans) g.move(m); return g }
 const text = (s: Score) => ('mate' in s ? `M${Math.abs(s.mate)}` : `${s.cp > 0 ? '+' : s.cp < 0 ? '−' : ''}${(Math.abs(s.cp) / 100).toFixed(1).replace('.', ',')}`)
 
-/** Analyse libre : on joue les deux camps, Stockfish donne ses idées. */
-export function Free({ s, set, start }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string }) {
-  const base = useMemo(() => (start && validateFen(start).ok ? start : START), [start])
-  const [sans, setSans] = useState<string[]>([])
-  const [ply, setPly] = useState(0)
-  const [flip, setFlip] = useState(false)
+/** Les quatre onglets de l'analyse. */
+export const Tabs = ({ at }: { at: string }) => (
+  <nav className="bench" aria-label="Analyse">{[['libre', 'Analyse'], ['charger', 'Charger'], ['editeur', 'Placer'], ['ouvertures', 'Ouvertures']].map(([k, n]) => <a key={k} href={'#' + k} aria-current={k === at ? 'page' : undefined}>{n}</a>)}</nav>
+)
+const Switch = ({ on, label, set }: { on: boolean; label: string; set: (v: boolean) => void }) => <button className="switch" role="switch" aria-checked={on} onClick={() => set(!on)}><i />{label}</button>
+type Kept = { base: string; sans: string[]; ply: number }
+
+/** Analyse libre : on joue les deux camps, Stockfish donne ses idées. `back` : retour vers la page qui a ouvert cette position. */
+export function Free({ s, set, start, book: explore, back }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string; book?: boolean; back?: ReactNode }) {
+  const [kept] = useState<Kept>(() => {
+    const fresh = { base: start && validateFen(start).ok ? start : START, sans: [], ply: 0 }
+    if (start) return fresh
+    const k = load<Kept | null>('libre', null)
+    try { if (k) { from(k.base, k.sans); return k } } catch { /* sauvegarde abîmée */ }
+    return fresh
+  })
+  const base = kept.base
+  const [sans, setSans] = useState<string[]>(kept.sans)
+  const [ply, setPly] = useState(kept.ply)
+  const [flip, setFlip] = useState(!!start && base.split(' ')[1] === 'b')
+  const [on, setOn] = useState(() => load('moteur', true))
+  const [book, setBook] = useState<Book>()
+  const [copied, setCopied] = useState(false)
   const [notes, setNotes] = useState<Record<string, Line[]>>({})
   const [stream, setStream] = useState<Eval>()
   const [failed, setFailed] = useState(false)
   const engine = useRef<Engine>(undefined)
   useEffect(() => () => { engine.current?.quit(); engine.current = undefined }, [])
+  useEffect(() => { let live = true; void openings().then((b) => live && setBook(b)); return () => { live = false } }, [])
+  useEffect(() => { if (!back) save('libre', { base, sans, ply }) }, [base, sans, ply]) // eslint-disable-line
 
   const moves = useMemo(() => from(base, sans).history({ verbose: true }) as Move[], [base, sans])
   const last = moves[ply - 1], fen = last?.after ?? base
   const g = useMemo(() => new Chess(fen), [fen])
   const lines = notes[fen], black = g.turn() === 'b'
-  const target = last && !notes[last.before] ? last.before : !lines ? fen : undefined
+  const target = !on ? undefined : last && !notes[last.before] ? last.before : !lines ? fen : undefined
   useEffect(() => {
     if (!target) return
     const at = new Chess(target), done = (l: Line[]) => setNotes((n) => ({ ...n, [target]: l }))
@@ -44,7 +64,9 @@ export function Free({ s, set, start }: { s: Settings; set: (p: Partial<Settings
   const now: Eval | undefined = lines ? { fen, pv: lines[0].pv, score: black ? negate(lines[0].score) : lines[0].score } : stream?.fen === fen ? stream : undefined
   const keepEv = useRef<Eval>(undefined)
   if (now) keepEv.current = now
-  const verdict = useMemo(() => (last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, false) : undefined), [last, notes, lines])
+  const verdict = useMemo(() => (on && last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, !!book?.has(print(last.after))) : undefined), [last, notes, lines, on, book])
+  const known = useMemo(() => (explore && book ? g.moves({ verbose: true }).flatMap((m) => { const n = book.get(print(m.after)); return n ? [{ m, n }] : [] }) : []), [explore, book, g])
+  const name = book && [...moves.slice(0, ply)].reverse().map((m) => book.get(print(m.after))).find(Boolean)
 
   const add = (m: string | { from: Square; to: Square; promotion?: string }) => {
     const done = new Chess(fen).move(m), rest = sans.slice(0, ply)
@@ -53,33 +75,51 @@ export function Free({ s, set, start }: { s: Settings; set: (p: Partial<Settings
     setPly(ply + 1)
     if (s.sound) play(/#/.test(done.san) ? 'end' : /\+/.test(done.san) ? 'check' : done.captured ? 'capture' : 'move')
   }
-  const first = base.split(' ')[1] === 'b' ? 1 : 0
+  const first = base.split(' ')[1] === 'b' ? 1 : 0, ev = on ? now ?? keepEv.current : undefined, bar = on && s.bar !== 'off', best = on && !explore && lines?.[0].move
+  const copy = () => { const x = from(base, sans); void navigator.clipboard.writeText(sans.length ? x.pgn() : fen).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => {}) }
   return (
-    <main className="play">
-      <EvalBar ev={now ?? keepEv.current} ended={g.isCheckmate()} flipped={flip} s={s} set={set} />
-      <Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} peek="all" badge={verdict && last ? { sq: last.to, cat: verdict.cat } : undefined} />
+    <main className={'play desk' + (bar ? '' : ' nobar')}>
+      {bar && <EvalBar ev={ev} ended={g.isCheckmate()} flipped={flip} s={s} set={set} plain me={s.barSide} />}
+      <Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} peek="all" badge={verdict && last ? { sq: last.to, cat: verdict.cat } : undefined}
+        arrow={best ? { from: best.slice(0, 2) as Square, to: best.slice(2, 4) as Square, bad: false } : undefined} />
       <aside>
-        <p className="status" role="status">{g.isCheckmate() ? 'Échec et mat.' : g.isGameOver() ? 'Partie nulle.' : `Aux ${black ? 'Noirs' : 'Blancs'} de jouer`}</p>
+        {back ?? <Tabs at={explore ? 'ouvertures' : 'libre'} />}
         {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}
-        {verdict && last && <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>}
-        {!g.isGameOver() && (
-          <section className="ideas" aria-label="Idées de Stockfish">
-            {lines ? lines.map((l) => {
-              const h = new Chess(fen), san = l.pv.slice(0, 6).flatMap((u) => { try { return [french(h.move(u).san)] } catch { return [] } })
-              return <button key={l.move} onClick={() => add(l.move)}><b>{text(black ? negate(l.score) : l.score)}</b><span><strong>{san[0]}</strong> {san.slice(1).join(' ')}</span></button>
-            }) : <p className="soft">Stockfish réfléchit…</p>}
+        {explore ? (
+          <section className="ideas" aria-label="Ouvertures">
+            <p className="status">{name ?? 'Choisis un premier coup'}</p>
+            {known.map(({ m, n }) => <button key={m.san} onClick={() => add(m.san)}><b>{french(m.san)}</b><span>{n}</span></button>)}
+            {book && !known.length && <p className="soft">Aucune suite nommée à partir d’ici. Reviens d’un coup pour voir les autres.</p>}
           </section>
-        )}
-        {sans.length > 0 && (
+        ) : <>
+          <Factors ev={on ? ev : undefined} me={s.barSide} neutral head={
+            <div className="head"><Switch on={s.bar === 'five'} label="Barre en 5 couleurs" set={(v) => set({ bar: v ? 'five' : 'classic' })} />
+              <div className="row three">{(['w', 'b'] as const).map((c) => <button key={c} aria-pressed={s.barSide === c} onClick={() => set({ barSide: c })}>{c === 'w' ? 'Blancs' : 'Noirs'}</button>)}</div></div>} />
+          <section className="ideas" aria-label="Idées de Stockfish">
+            <div className="head"><Switch on={on} label="Analyse" set={(v) => { setOn(v); save('moteur', v) }} />{on && lines && !g.isGameOver() && <span className="soft">profondeur {lines[0].depth}, Stockfish</span>}</div>
+            {on && !g.isGameOver() && (lines ? lines.map((l) => {
+              const h = new Chess(fen), san = l.pv.slice(0, 8).flatMap((u) => { try { return [french(h.move(u).san)] } catch { return [] } })
+              return <button key={l.move} onClick={() => add(l.move)}><b>{text(black ? negate(l.score) : l.score)}</b><span><strong>{san[0]}</strong> {san.slice(1).join(' ')}</span></button>
+            }) : <p className="soft">Stockfish réfléchit…</p>)}
+          </section>
+        </>}
+        <div>
+          <p className="status" role="status">{g.isCheckmate() ? 'Échec et mat.' : g.isGameOver() ? 'Partie nulle.' : `Aux ${black ? 'Noirs' : 'Blancs'} de jouer`}</p>
+          {!explore && name && <p className="soft">{name}</p>}
+        </div>
+        {verdict && last && <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>}
+        {sans.length > 0 ? (
           <ol className={'moves' + (first ? ' odd' : '')}>{sans.map((m, i) => (
             <li key={i}>{(i + first) % 2 === 0 && <span>{(i + first) / 2 + 1}.</span>}<button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}</button></li>
           ))}</ol>
-        )}
-        <Steps at={ply} end={sans.length} go={setPly} />
-        <div className="row">
-          <button onClick={() => setFlip(!flip)}>Retourner</button>
-          <a className="button" href={`#editeur=${encodeURIComponent(fen)}`}>Modifier la position</a>
-          {(sans.length > 0 || base !== START) && <button onClick={() => { setSans([]); setPly(0); if (base !== START) location.hash = 'libre' }}>Repartir du début</button>}
+        ) : <p className="soft">Joue un coup sur l’échiquier, charge une partie ou place les pièces.</p>}
+        <div className="foot">
+          <Steps at={ply} end={sans.length} go={setPly} />
+          <div className="row three">
+            <button onClick={() => { setSans([]); setPly(0); if (base !== START && !back) location.hash = 'libre=' + encodeURIComponent(START) }}>{base === START || !back ? 'Nouveau' : 'Au début'}</button>
+            <button onClick={() => setFlip(!flip)}>Tourner</button>
+            <button onClick={copy}>{copied ? 'Copié' : 'Copier'}</button>
+          </div>
         </div>
       </aside>
     </main>
@@ -136,7 +176,7 @@ export function Editor({ s, start, done }: { s: Settings; start?: string; done?:
   ))
   return (
     <main className="play nobar">
-      <div className="board live editor" style={{ '--sl': s.light, '--sd': s.dark } as CSSProperties} onContextMenu={(e) => e.preventDefault()}>
+      <div className={'board live editor ' + s.mat} style={{ '--sl': s.light, '--sd': s.dark } as CSSProperties} onContextMenu={(e) => e.preventDefault()}>
         {Array.from({ length: 64 }, (_, i) => {
           const x = i % 8, y = i >> 3, q = 'abcdefgh'[flip ? 7 - x : x] + (flip ? y + 1 : 8 - y), p = cells[q]
           return (
@@ -153,6 +193,7 @@ export function Editor({ s, start, done }: { s: Settings; start?: string; done?:
       </div>
       {held?.moved && <img className="floating" src={src(held.p)} alt="" style={{ left: held.x, top: held.y }} />}
       <aside>
+        {!done && <Tabs at="editeur" />}
         <p className="status">Place tes pièces</p>
         <p className="soft">Choisis une pièce puis touche une case, ou fais-la glisser. Pour en retirer une, sors-la du plateau ou fais un clic droit.</p>
         <div className="palette">{palette('w')}{palette('b')}</div>

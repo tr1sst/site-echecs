@@ -146,3 +146,90 @@ export function material(moves: Move[], me: Color) {
   }).join(' et ')
   return { net, won: list(1), lost: list(-1) }
 }
+
+const files = (g: Chess, c: Color) => { const n = Array(8).fill(0); for (const p of g.board().flat()) if (p?.color === c && p.type === 'p') n[p.square.charCodeAt(0) - 97]++; return n as number[] }
+/** Colonnes des pions isolés. */
+const alone = (n: number[]) => n.flatMap((k, i) => (k && !n[i - 1] && !n[i + 1] ? [i] : []))
+/** Pièces de `c` qui ne peuvent plus bouger librement parce que le roi ou la dame est derrière. */
+function pinned(g: Chess, c: Color) {
+  const out: { sq: Square; type: PieceSymbol; back: PieceSymbol }[] = [], foe = other(c)
+  for (const p of g.board().flat()) {
+    if (!p || p.color !== foe || !'brq'.includes(p.type)) continue
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      if (p.type === 'r' && a && b || p.type === 'b' && !(a && b)) continue
+      let first: { sq: Square; type: PieceSymbol } | undefined
+      for (let x = p.square.charCodeAt(0) + a, y = +p.square[1] + b; x > 96 && x < 105 && y > 0 && y < 9; x += a, y += b) {
+        const q = g.get((String.fromCharCode(x) + y) as Square)
+        if (!q) continue
+        if (q.color === foe) break
+        if (!first) { if (q.type === 'k') break; first = { sq: (String.fromCharCode(x) + y) as Square, type: q.type }; continue }
+        if (q.type === 'k' || q.type === 'q' && VALUE[first.type] < 9 && p.type !== 'q') out.push({ ...first, back: q.type })
+        break
+      }
+    }
+  }
+  return out
+}
+const shield = (g: Chess, c: Color) => {
+  const k = g.findPiece({ type: 'k', color: c })[0], up = c === 'w' ? 1 : -1
+  return g.board().flat().filter((p) => p && p.color === c && p.type === 'p' && Math.abs(p.square.charCodeAt(0) - k.charCodeAt(0)) < 2 && [1, 2].includes((+p.square[1] - +k[1]) * up)).length
+}
+/**
+ * Ce que le coup joué abîme durablement, par rapport au bon coup : des faits visibles sur le plateau,
+ * au bout de la suite calculée. Du plus grave au plus léger.
+ */
+export function harm(m: Move, punish: Move[], best: Move[]): string[] {
+  const me = m.color, was = new Chess(m.before), now = new Chess(m.after), end = new Chess(punish.at(-1)?.after ?? m.after), alt = new Chess(best.at(-1)?.after ?? m.before)
+  const out: string[] = [], letter = (i: number) => 'abcdefgh'[i]
+  const wasPinned = new Set(pinned(was, me).map((p) => p.sq)), pin = pinned(now, me).concat(pinned(end, me)).find((p) => !wasPinned.has(p.sq) && !pinned(alt, me).some((q) => q.sq === p.sq))
+  if (pin) out.push(`${label(pin.type, true)} en ${pin.sq} se retrouve cloué${fem(pin.type) ? 'e' : ''} : derrière, il y a ${label(pin.back, true)}`)
+  const c0 = was.getCastlingRights(me), c1 = end.getCastlingRights(me), c2 = alt.getCastlingRights(me), safe = [...punish, m].some((x) => x.color === me && x.san.startsWith('O-O'))
+  if ((c0.k || c0.q) && !c1.k && !c1.q && !safe && (c2.k || c2.q || best.some((x) => x.color === me && x.san.startsWith('O-O')))) out.push('ton roi ne peut plus roquer : il reste au centre, exposé aux échecs')
+  const s = shield(was, me) - shield(end, me)
+  if (s > 0 && shield(alt, me) > shield(end, me)) out.push('les pions qui protégeaient ton roi ont bougé, et l’adversaire a des lignes pour l’attaquer')
+  const f0 = files(was, me), f1 = files(end, me), f2 = files(alt, me)
+  const twin = f1.findIndex((n, i) => n > 1 && n > f0[i] && n > f2[i])
+  if (twin >= 0) out.push(`tu te retrouves avec des pions doublés sur la colonne ${letter(twin)} : ils se gênent et ne peuvent plus se défendre entre eux`)
+  const solo = alone(f1).find((i) => !alone(f0).includes(i) && !alone(f2).includes(i))
+  if (solo !== undefined && twin < 0) out.push(`ton pion ${letter(solo)} devient isolé : plus aucun pion ne peut le défendre, et tes pièces devront s’en charger`)
+  const n = +m.before.split(' ')[5]
+  if (n <= 12 && !m.captured) {
+    if (m.piece === 'q' && n <= 6) out.push('ta dame sort trop tôt : l’adversaire va la chasser en sortant ses pièces, et tu perdras des coups')
+    else if ('nb'.includes(m.piece) && !['1', '8'].includes(m.from[1])) out.push(`tu bouges une deuxième fois ${label(m.piece, true)} pendant que d’autres pièces attendent encore de sortir`)
+    else if (m.piece === 'p' && 'ah'.includes(m.from[0])) out.push('ce pion de bord n’aide ni ton centre, ni tes pièces, ni ton roi : l’adversaire gagne un coup de développement')
+    if (m.piece === 'n' && 'ah'.includes(m.to[0])) out.push('au bord, ton cavalier contrôle moitié moins de cases qu’au centre')
+  }
+  const reach = (g: Chess, c: Color) => { const t = g.turn() === c ? g : pass(g.fen()); return t ? t.moves({ verbose: true }).filter((x) => x.piece === m.piece && x.piece !== 'p').length : 0 }
+  if (!out.length && m.piece !== 'p' && m.piece !== 'k' && !was.isCheck() && !now.isCheck()) { const a = reach(was, me), b = reach(now, me); if (b < a - 2) out.push(`${label(m.piece, true)} contrôle moins de cases qu’avant : ${fem(m.piece) ? 'elle' : 'il'} devient passi${fem(m.piece) ? 've' : 'f'}`) }
+  const hit = punish[0]
+  if (!out.length && hit) {
+    const p = purpose(hit)
+    if (p) out.push(`tu laisses à l’adversaire ${french(hit.san)}, qui lui permet de ${p.replace('ton roi', 'son roi').replace(/\bton /g, 'son ').replace(/\bta /g, 'sa ').replace('le roi adverse', 'ton roi').replace(/\ble (\w+) adverse/, 'ton $1').replace(/\bla (\w+) adverse/, 'ta $1')}`)
+  }
+  return out.slice(0, 2)
+}
+/** Indices : 1, où regarder. 2, le mécanisme. Le troisième montre le coup. */
+export function clue(m: Move, n: number): string {
+  const { tag } = describe(m, m.color), p = purpose(m), piece = label(m.piece, true)
+  if (n === 1) return m.san.endsWith('#') ? 'Regarde le roi adverse : combien de cases lui reste-t-il ?' : /\+/.test(m.san) ? 'Commence par passer en revue tous tes échecs.'
+    : m.captured ? 'Regarde bien tes prises possibles.' : new Chess(m.before).isCheck() ? 'Ton roi est en échec : fuir, bloquer ou prendre ?'
+    : p?.startsWith('sauver') ? 'Une de tes pièces est en danger. Laquelle ?' : m.isKingsideCastle() || m.isQueensideCastle() ? 'Pense à la sécurité de ton roi.' : `Et si tu faisais travailler ${piece} ?`
+  const idea = m.san.endsWith('#') ? 'Le roi adverse est enfermé : un seul échec bien placé suffit à mater.'
+    : tag === 'fork' ? 'Le mécanisme : une fourchette. Cherche la case d’où une pièce en attaque deux.'
+    : tag === 'pin' ? 'Le mécanisme : un clouage. Aligne-toi sur une pièce adverse qui en cache une plus importante.'
+    : tag === 'skewer' ? 'Le mécanisme : une enfilade. Attaque la grosse pièce, celle de derrière tombera.'
+    : m.captured ? `Le mécanisme : compter. ${cap(label(m.captured, false))} n’est pas assez défendu${fem(m.captured) ? 'e' : ''}, ou sa prise ouvre une suite.`
+    : /\+/.test(m.san) ? 'Le mécanisme : l’échec force la réponse, et la suite devient prévisible.'
+    : p ? `L’idée : ${p}.` : 'L’idée : donner une meilleure case à ta pièce la moins active.'
+  return `${idea} ${n === 2 ? `La pièce à jouer est ${piece}, en ${m.from}.` : ''}`.trim()
+}
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+/** Pourquoi ce coup est la solution, avec ce qu'il prépare. */
+export function reason(m: Move, next: Move | undefined, me: Color): string {
+  const d = describe(m, me).text, forced = new Chess(m.after)
+  if (m.san.endsWith('#')) return `${d} Le roi ne peut ni fuir, ni bloquer, ni prendre la pièce qui l’attaque.`
+  const n = forced.moves().length
+  const why = n === 1 ? ' L’adversaire n’a qu’une seule réponse possible.' : forced.isCheck() && n < 4 ? ` L’adversaire n’a que ${n} réponses.` : ''
+  const idea = !/Ce coup/.test(d) && purpose(m) ? ` L’idée : ${purpose(m)}.` : ''
+  return d + idea + why + (next && !why && m.captured === undefined && !idea && !/Ce coup/.test(d) ? ' C’est un coup de préparation : regarde ce qu’il menace au coup suivant.' : '')
+}

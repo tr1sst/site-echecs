@@ -22,7 +22,7 @@ type Color = 'w' | 'b'
 type Game = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: Color | null; reason: string | null
-  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null; rated: boolean
+  draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null; rated: boolean; cup: string | null; round: number | null
 }
 class Refus extends Error {}
 const no = (m: string): never => { throw new Refus(m) }
@@ -33,7 +33,7 @@ const over = (winner: Color | null, reason: string) => ({ status: 'over' as cons
 /** Ce que dit la pendule du serveur : temps restant du joueur au trait, et fin de partie éventuelle. */
 function clock(g: Game, now: number) {
   const turn: Color = g.moves.length % 2 ? 'b' : 'w', spent = now - Date.parse(g.last_at)
-  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > FIRST_MS ? over(null, 'cancelled') : undefined }
+  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > FIRST_MS ? (g.cup ? over(turn === 'w' ? 'b' : 'w', 'absent') : over(null, 'cancelled')) : undefined }
   const left = (turn === 'w' ? g.white_ms : g.black_ms) - spent
   if (left > 0) return { turn, left, end: undefined }
   // Au temps, il faut que l'adversaire ait encore de quoi mater.
@@ -63,11 +63,81 @@ async function rpc(name: string, args: Record<string, unknown>) {
 async function current(me: string): Promise<string | undefined> {
   const { data, error } = await db.from('games').select().eq('status', 'active').or(`white.eq.${me},black.eq.${me}`)
   if (error) throw error
-  for (const g of data as Game[]) {
+  for (const g of (data as Game[]).sort((a, b) => +!!b.cup - +!!a.cup)) {
     const { end } = clock(g, Date.now())
     if (!end) return g.id
     await store(g, end).catch(() => {})
   }
+}
+
+type Cup = { id: string; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; creator: string | null }
+type Entrant = { player: string; losses: number; byes: number; place: number | null; seen: string; p: { pseudo: string; country: string; elo: number; avatar: string | null } }
+/** Pour être retenu au départ, il faut avoir la page du site ouverte. */
+const HERE_MS = 75_000
+const entrants = async (cup: string) => {
+  const { data, error } = await db.from('cup_players').select('player, losses, byes, place, seen, p:profiles(pseudo, country, elo, avatar)').eq('cup', cup)
+  if (error) throw error
+  return data as unknown as Entrant[]
+}
+/** Les duels du tour : sans défaite entre eux, une défaite entre eux. À nombre impair, un joueur est exempté. */
+function pairs(all: Entrant[]) {
+  const alive = all.filter((x) => x.losses < 2), out: [string, string][] = []
+  const duel = (a: Entrant, b: Entrant) => out.push(Math.random() < 0.5 ? [a.player, b.player] : [b.player, a.player])
+  if (alive.length === 2) { duel(alive[0], alive[1]); return out }
+  for (const losses of [0, 1]) {
+    const group = alive.filter((x) => x.losses === losses).sort((a, b) => b.p.elo - a.p.elo)
+    if (group.length % 2) { const free = [...group].sort((a, b) => a.byes - b.byes || b.p.elo - a.p.elo)[0]; free.byes++; group.splice(group.indexOf(free), 1) }
+    while (group.length) duel(group.shift()!, group.pop()!)
+  }
+  return out
+}
+/** Fait avancer un tournoi : départ à l'heure, tours suivants, vainqueur. Sans effet s'il n'y a rien à faire. */
+async function tick(id: unknown): Promise<Cup> {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) no('Tournoi introuvable.')
+  const read = async () => (await db.from('cups').select().eq('id', id).maybeSingle()).data as Cup | null
+  const c = (await read()) ?? no('Tournoi introuvable.'), now = Date.now()
+  const step = async (players: Entrant[], duels: [string, string][], status: Cup['status'], winner: string | null) => {
+    await rpc('cup_step', { c: c.id, r: c.round, p_players: players.map(({ player, losses, byes, place }) => ({ player, losses, byes, place })), p_pairs: duels, p_status: status, p_winner: winner })
+    return (await read())!
+  }
+  if (c.status === 'open' && now >= Date.parse(c.starts_at)) {
+    const here = (await entrants(c.id)).filter((x) => Date.parse(x.seen) > Date.parse(c.starts_at) - HERE_MS)
+    return here.length < 2 ? step(here, [], 'off', null) : step(here, pairs(here), 'live', null)
+  }
+  if (c.status !== 'live') return c
+  const { data } = await db.from('games').select().eq('cup', c.id).eq('round', c.round), games = data as Game[]
+  for (const g of games) if (g.status === 'active') {
+    const { end } = clock(g, now)
+    if (!end) return c
+    await store(g, end).catch(() => {})
+    Object.assign(g, end)
+  }
+  const all = await entrants(c.id)
+  // Partie nulle : le joueur avec les Noirs passe.
+  for (const g of games) { const lost = all.find((x) => x.player === (g.winner === 'w' ? g.black : g.white)); if (lost) lost.losses++ }
+  const alive = all.filter((x) => x.losses < 2)
+  for (const x of all) if (x.losses >= 2 && !x.place) x.place = alive.length + 1
+  if (alive.length < 2) { if (alive[0]) alive[0].place = 1; return step(all, [], 'over', alive[0]?.player ?? null) }
+  return step(all, pairs(all), 'live', null)
+}
+/** Heure de Paris, en temps universel. */
+function paris(day: Date, hour: number) {
+  const guess = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour)
+  const shown = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(guess)
+  return guess - ((shown - hour + 24) % 24) * 3_600_000
+}
+const EVENING = [['Bullet du soir', 60, 0, 19], ['Blitz du soir', 180, 2, 20], ['Rapide du soir', 600, 0, 21]] as const
+async function evenings() {
+  const now = Date.now(), rows = [0, 1].flatMap((d) => EVENING.map(([name, base, inc, hour]) => {
+    const at = paris(new Date(now + d * 86_400_000), hour)
+    return { key: `${new Date(at).toISOString().slice(0, 10)} ${name}`, name, base, inc, starts_at: new Date(at).toISOString() }
+  })).filter((x) => Date.parse(x.starts_at) > now)
+  const { error } = await db.from('cups').upsert(rows, { onConflict: 'key', ignoreDuplicates: true })
+  if (error) throw error
+}
+const playingCup = async (me: string) => {
+  const { data } = await db.from('cup_players').select('losses, c:cups!inner(status)').eq('player', me).lt('losses', 2).eq('c.status', 'live')
+  return !!data?.length
 }
 
 async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
@@ -86,14 +156,79 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (error) throw error
     return {}
   }
-  const { data: profile } = await db.from('profiles').select('id').eq('id', me).maybeSingle()
+  const { data: profile } = await db.from('profiles').select('id, admin, banned').eq('id', me).maybeSingle()
   if (!profile) no('Crée d’abord ton profil.')
+  if (profile!.banned) no('Ton compte est suspendu : il ne peut plus jouer en ligne.')
+
+  // Photos : rien n'est public avant l'accord d'un administrateur.
+  if (b.action === 'avatar') {
+    const image = String(b.image), m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)$/.exec(image)
+    if (!m || image.length > 40_000) no('Image refusée : choisis un fichier JPG, PNG ou WebP.')
+    const head = atob(m![2].slice(0, 16))
+    if (!(m![1] === 'png' ? head.startsWith('\x89PNG') : m![1] === 'jpeg' ? head.startsWith('\xff\xd8') : head.startsWith('RIFF'))) no('Ce fichier n’est pas une image.')
+    const { error } = await db.from('photos').upsert({ id: me, image, created_at: new Date().toISOString() })
+    if (error) throw error
+    return {}
+  }
+  if (b.action === 'avatar-remove') { await db.from('photos').delete().eq('id', me); await db.from('profiles').update({ avatar: null }).eq('id', me); return {} }
+  if (b.action === 'photos' || b.action === 'photo') {
+    if (!profile!.admin) no('Réservé à l’administrateur.')
+    if (b.action === 'photos') return { list: (await db.from('photos').select('id, image, p:profiles(pseudo)').order('created_at').limit(50)).data }
+    const { data: photo } = await db.from('photos').select().eq('id', String(b.player)).maybeSingle()
+    // On accepte exactement l'image qui a été vue, pas une autre envoyée entre-temps.
+    if (!photo || photo.image !== b.image) no('Cette photo a changé. Recharge la page.')
+    const change = b.verdict === 'ok' ? { avatar: photo!.image } : b.verdict === 'ban' ? { avatar: null, banned: true } : undefined
+    if (change) { const { error } = await db.from('profiles').update(change).eq('id', photo!.id); if (error) throw error }
+    await db.from('photos').delete().eq('id', photo!.id)
+    return {}
+  }
+
+  if (b.action === 'cups') {
+    await evenings()
+    const { data: late } = await db.from('cups').select('id').in('status', ['open', 'live']).lte('starts_at', new Date(now).toISOString()).limit(5)
+    for (const x of late ?? []) await tick(x.id).catch(() => {})
+    const cols = '*, n:cup_players(count), w:profiles!cups_winner_fkey(pseudo)'
+    const [next, past, mine] = await Promise.all([db.from('cups').select(cols).in('status', ['open', 'live']).order('starts_at').limit(20), db.from('cups').select(cols).eq('status', 'over').order('starts_at', { ascending: false }).limit(5),
+      db.from('cup_players').select('cup').eq('player', me)])
+    if (next.error || past.error) throw next.error ?? past.error
+    const joined = new Set(mine.data?.map((x) => x.cup))
+    return { list: [...next.data, ...past.data].map(({ n, w, ...c }) => ({ ...c, players: n[0].count, champion: w?.pseudo, joined: joined.has(c.id) })) }
+  }
+  if (b.action === 'cup-new') {
+    const p = pace(b), wait = Number(b.wait)
+    if (![5, 10, 30, 60].includes(wait)) no('Choisis dans combien de temps il commence.')
+    const { count } = await db.from('cups').select('id', { count: 'exact', head: true }).eq('creator', me).in('status', ['open', 'live'])
+    if (count) no('Tu as déjà créé un tournoi. Attends qu’il soit fini.')
+    const { data: who } = await db.from('profiles').select('pseudo').eq('id', me).single()
+    const { data, error } = await db.from('cups').insert({ name: `Tournoi de ${who!.pseudo}`, base: p.p_base, inc: p.p_inc, starts_at: new Date(now + wait * 60_000).toISOString(), creator: me }).select('id').single()
+    if (error) throw error
+    await rpc('cup_join', { c: data.id, me })
+    return { id: data.id }
+  }
+  if (b.action === 'cup-join' || b.action === 'cup-leave') {
+    await tick(b.id)
+    if (b.action === 'cup-join') { const no_ = await rpc('cup_join', { c: b.id, me }); if (no_) no(no_) }
+    else {
+      const { data: c } = await db.from('cups').select('status').eq('id', String(b.id)).single()
+      if (c?.status !== 'open') no('Le tournoi a commencé.')
+      await db.from('cup_players').delete().eq('cup', String(b.id)).eq('player', me)
+    }
+    return {}
+  }
+  if (b.action === 'cup') {
+    const id = String(b.id)
+    if (/^[0-9a-f-]{36}$/.test(id)) await db.from('cup_players').update({ seen: new Date(now).toISOString() }).eq('cup', id).eq('player', me)
+    const c = await tick(id)
+    const [players, games] = await Promise.all([entrants(id), db.from('games').select('id, white, black, round, status, winner, reason').eq('cup', id).order('created_at')])
+    return { cup: c, players: players.map(({ seen: _, p, ...x }) => ({ ...x, ...p })), games: games.data }
+  }
   if (b.action === 'current') return { id: await current(me) }
   if (b.action === 'unseek') { await db.from('queue').delete().eq('id', me).is('game', null); return {} }
 
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
+    if (await playingCup(me)) no('Tu joues un tournoi. Reviens-y, ton prochain duel arrive.')
     const p = pace(b)
     if (b.action === 'seek') return { id: await rpc('seek', { me, ...p }) }
     await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
@@ -151,6 +286,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     return {}
   }
   if (b.action === 'rematch') {
+    if (g.cup) no('Pas de revanche dans un tournoi.')
     if (g.status !== 'over') no('La partie n’est pas finie.')
     if (g.rematch_id) return { id: g.rematch_id }
     if (g.rematch_by !== foe) { await store(g, { rematch_by: side }); return {} }
@@ -167,7 +303,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   switch (b.action) {
     case 'clock': return {}
     case 'resign':
-      await store(g, g.moves.length < 2 ? over(null, 'cancelled') : over(foe, 'resign'))
+      await store(g, g.moves.length < 2 && !g.cup ? over(null, 'cancelled') : over(foe, 'resign'))
       return {}
     case 'draw':
       if (g.moves.length < 2) no('Trop tôt pour proposer la nulle.')

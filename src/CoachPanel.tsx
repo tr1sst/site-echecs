@@ -1,6 +1,6 @@
 import { Chess, type Move } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
-import { accuracy, CATS, explain, isError, LESSON, MECH, praise, say, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
+import { CATS, explain, isError, LESSON, MECH, praise, say, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
 import { describe } from './facts'
 import type { Line } from './levels'
 import { load, save } from './settings'
@@ -8,6 +8,9 @@ import { french } from './rules'
 import { slips, THEMES } from './puzzles'
 import { weak, weakest } from './player'
 import { Steps } from './Steps'
+import { Mini } from './Mini'
+import { moments } from './judge'
+import { moodOf, Says } from './Coach'
 import { goal, streaks, type Judged } from './progress'
 
 /** Un dessin par catégorie, tous sur la même grille de 24. */
@@ -35,8 +38,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
       {verdict ? (
         <div key={n} className="said">
           <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
-          <p className="advice">{say(verdict.cat, move, n)}</p>
-          {why && <p>{why}</p>}
+          <Says mood={moodOf(verdict.cat)}><p>{x?.why || say(verdict.cat, move, n)}</p>{why && <p>{why}</p>}</Says>
           {x && (
             <>
               <p>{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
@@ -46,7 +48,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
           )}
           {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
         </div>
-      ) : <p className="soft">Le coach regarde ton coup…</p>}
+      ) : <Says mood="think"><p>Je regarde ton coup…</p></Says>}
       {news.map((x) => <p key={x} className="news">{x}</p>)}
     </section>
   )
@@ -100,7 +102,7 @@ export function Welcome({ elo, streak }: { elo: number; streak: number }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
   return (
     <section className="coach">
-      <p className="advice">{who ? `Salut ${who} !` : 'Salut !'} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p>
+      <Says mood="happy"><p>{who ? `Salut ${who} !` : 'Salut !'} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p></Says>
       <p>{w ? <>Ces derniers temps, ton point à travailler, ce sont {MECH[w].weak}. {MECH[w].look}</> : 'Joue tranquillement : je commente chacun de tes coups, et je t’explique quand quelque chose cloche.'}</p>
     </section>
   )
@@ -108,7 +110,7 @@ export function Welcome({ elo, streak }: { elo: number; streak: number }) {
 
 const times = (n: number) => (n > 1 ? `${n} fois` : 'une fois')
 /** Le meilleur constat positif que les chiffres permettent. */
-function strength(mine: Verdict[], top: number) {
+export function strength(mine: Verdict[], top: number) {
   const count = (...c: Cat[]) => mine.filter((v) => c.includes(v.cat)).length
   if (count('brilliant')) return 'Tu as osé un sacrifice, et il était juste.'
   if (count('great')) return `Tu as trouvé ${times(count('great'))} le seul bon coup.`
@@ -119,11 +121,22 @@ function strength(mine: Verdict[], top: number) {
 }
 const NEXT = 'Peu d’erreurs cette fois : monte l’Elo du coach d’un cran.'
 
-export function Summary({ all, lines, me, names, news, helped }: {
+/** Les deux instants à revoir en premier. */
+function Moments({ all, me, onGo }: { all: Judged[]; me?: 'w' | 'b'; onGo: (ply: number) => void }) {
+  const { best, worst } = moments(all, me)
+  return (
+    <div className="moments">{([['Meilleur moment', best], ['Moment à revoir', worst]] as const).map(([n, x]) => x && (
+      <button key={n} onClick={() => onGo(x.i + 1)}><Mini fen={x.move.after} flipped={(me ?? x.move.color) === 'b'} /><strong>{n}</strong><span><Badge cat={x.verdict.cat} />{Math.floor(x.i / 2) + 1}. {french(x.move.san)}</span></button>
+    ))}</div>
+  )
+}
+
+export function Summary({ all, lines, me, names, news, helped, onGo }: {
+  onGo: (ply: number) => void
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean
 }) {
   const ready = all.filter((x) => x.verdict).length
-  if (ready < all.length) return <section className="coach"><p className="soft">Bilan en préparation : {ready} coups sur {all.length}</p></section>
+  if (ready < all.length) return <section className="coach"><p className="soft">Bilan en préparation : {ready} sur {all.length}</p></section>
   const side = (c: 'w' | 'b') => all.filter((x) => x.move.color === c)
   const v = (['w', 'b'] as const).map((c) => side(c).map((x) => x.verdict!))
   const mine = me ? side(me) : []
@@ -136,10 +149,10 @@ export function Summary({ all, lines, me, names, news, helped }: {
   const worst = [...causes].sort((a, b) => b[1] - a[1])[0]
   return (
     <section className="coach">
+      <Moments all={all} me={me} onGo={onGo} />
       <table>
         <thead><tr><td /><th scope="col">{names[0]}</th><th scope="col">{names[1]}</th></tr></thead>
         <tbody>
-          <tr className="big"><th scope="row">Précision</th>{v.map((x, i) => <td key={i}>{x.length ? accuracy(x) : ''}</td>)}</tr>
           {(Object.keys(CATS) as Cat[]).map((c) => (
             <tr key={c} className={v.flat().some((x) => x.cat === c) ? '' : 'none'}><th scope="row"><Badge cat={c} />{CATS[c].name}</th>{v.map((x, i) => <td key={i}>{x.filter((y) => y.cat === c).length}</td>)}</tr>
           ))}

@@ -1,0 +1,55 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Board } from './Board'
+import { CATS, isError, type Cat } from './coach'
+import { Face } from './Coach'
+import { Badge, strength } from './CoachPanel'
+import { moments } from './judge'
+import { streaks, type Judged } from './progress'
+import { french } from './rules'
+import type { Settings } from './settings'
+
+/** Le moment fort, rejoué en boucle comme un ralenti. */
+function Clip({ all, at, s, flipped }: { all: Judged[]; at: number; s: Settings; flipped: boolean }) {
+  const from = Math.max(0, at - 3), to = Math.min(all.length - 1, at + 1)
+  const [n, setN] = useState(from - 1), key = n === at, x = all[at]
+  useEffect(() => {
+    const t = setTimeout(() => setN(n >= to ? from - 1 : n + 1), key ? 2200 : n >= to ? 1600 : n < from ? 900 : 750)
+    return () => clearTimeout(t)
+  }, [n]) // eslint-disable-line
+  const m = all[n]?.move
+  return (
+    <figure className={'clip' + (key ? ' key' : '')}>
+      <Board fen={m?.after ?? all[from].move.before} last={m} flipped={flipped} s={{ ...s, coords: false, speed: s.speed && (n === at ? 520 : 300) }} badge={key && x.verdict ? { sq: x.move.to, cat: x.verdict.cat } : undefined} />
+      <figcaption><strong>Moment fort</strong><span>{french(x.move.san)}, {CATS[x.verdict!.cat].name.toLowerCase()}</span></figcaption>
+    </figure>
+  )
+}
+
+/** Le menu de fin de partie, posé sur l'échiquier. */
+export function End({ title, why, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children }: {
+  title: string; why: string; elo?: number; delta?: number; all: Judged[]; total: number; me?: 'w' | 'b'; s: Settings; flipped: boolean; won?: boolean
+  onReview?: () => void; onClose: () => void; children: ReactNode
+}) {
+  const ready = all.filter((x) => x.verdict).length, done = ready === total && total > 0, mine = all.filter((x) => (!me || x.move.color === me) && x.verdict)
+  const { best } = done ? moments(all, me) : { best: undefined }
+  const count = (Object.keys(CATS) as Cat[]).filter((c) => !isError(c) && c !== 'book').map((c) => [c, mine.filter((x) => x.verdict!.cat === c).length] as const).filter(([, n]) => n).slice(0, 3)
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, []) // eslint-disable-line
+  return (
+    <div className="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <section className="end" role="dialog" aria-modal="true" aria-label="Fin de partie">
+        <button className="x" aria-label="Fermer" onClick={onClose}>×</button>
+        <h2>{title}</h2><p className="soft">{why}</p>
+        {elo !== undefined && <p className="elo"><b>{elo}</b>{!!delta && <span>{delta < 0 ? '−' : '+'}{Math.abs(delta)}</span>}</p>}
+        {best && <Clip all={all} at={best.i} s={s} flipped={flipped} />}
+        {total > 0 && <div className="says"><Face mood={!done ? 'think' : won === false ? 'calm' : 'happy'} /><div className="bubble">{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}{won === false && ' On regarde ensemble ce qui a manqué ?'}</>}</div></div>}
+        {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}
+        {onReview && <button className="main big" onClick={onReview}>Voir le bilan</button>}
+        <div className="row three">{children}</div>
+      </section>
+    </div>
+  )
+}

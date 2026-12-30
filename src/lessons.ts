@@ -1,4 +1,6 @@
 import { Chess, validateFen } from 'chess.js'
+import { CHAPTERS, COURSES } from './cours'
+import { learnedToday } from './player'
 import { load, save } from './settings'
 
 /** Une étape : une position, un texte et, si besoin, les coups à trouver (le premier est celui du joueur). */
@@ -22,7 +24,7 @@ export function check(x: unknown): Lesson | undefined {
 }
 
 const s = (fen: string, text: string, moves = '') => ({ fen, text, moves: moves ? moves.split(' ') : [] })
-export const LESSONS: Lesson[] = [
+const FIRST: Lesson[] = [
   { id: 'debut', title: 'Bien commencer une partie', steps: [
     s(START, 'Premier principe : prends le centre. Un pion au milieu contrôle des cases importantes et libère tes pièces. Avance ton pion roi de deux cases.', 'e4 e5'),
     s('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'Deuxième principe : sors tes pièces. Développe un cavalier vers le centre, en attaquant le pion e5.', 'Nf3 Nc6'),
@@ -63,8 +65,11 @@ export const LESSONS: Lesson[] = [
   ] },
 ]
 
+/** Toutes les leçons, dans l'ordre des chapitres. */
+export const LESSONS: Lesson[] = CHAPTERS.flatMap((c) => c.ids.map((id) => [...FIRST, ...COURSES].find((l) => l.id === id)!))
+
 export const done = () => load<string[]>('leconsfinies', [])
-export const finish = (id: string) => { if (!done().includes(id)) save('leconsfinies', [...done(), id].slice(-500)) }
+export const finish = (id: string) => { learnedToday(); if (!done().includes(id)) save('leconsfinies', [...done(), id].slice(-500)) }
 export const mine = () => load<Lesson[]>('lecons', [])
 export const store = (l: Lesson) => { const all = mine(), i = all.findIndex((x) => x.id === l.id); save('lecons', i < 0 ? [...all, l] : all.map((x) => (x.id === l.id ? l : x))) }
 export const drop = (id: string) => save('lecons', mine().filter((x) => x.id !== id))
