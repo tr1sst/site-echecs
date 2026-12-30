@@ -66,7 +66,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
   const go = (to: Square) => {
     const m = targets.get(to)!
     if (m.promotion) { setPromo({ from: sel!, to }); setDrag(undefined) }
-    else onMove!({ from: sel!, to })
+    else { setSel(undefined); onMove!({ from: sel!, to }) }
   }
   const mine = (q: Square) => g.get(q)?.color === g.turn()
   const press = (q: Square) => {

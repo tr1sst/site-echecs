@@ -123,3 +123,52 @@ end $$;
 
 revoke all on function public.new_game, public.seek, public.save_game from public, anon, authenticated;
 grant execute on function public.new_game, public.seek, public.save_game to service_role;
+
+-- Leçons écrites par les joueurs. Chacun publie et retire les siennes ; trois signalements masquent une leçon.
+create table if not exists public.lessons (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null default auth.uid() references public.profiles on delete cascade,
+  title text not null check (char_length(title) between 3 and 60),
+  steps jsonb not null check (jsonb_typeof(steps) = 'array' and length(steps::text) < 40000),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists lessons_recent on public.lessons (created_at desc);
+create index if not exists lessons_author on public.lessons (author);
+create table if not exists public.lesson_reports (
+  lesson uuid references public.lessons on delete cascade,
+  reporter uuid default auth.uid() references public.profiles on delete cascade,
+  primary key (lesson, reporter)
+);
+alter table public.lessons enable row level security;
+alter table public.lesson_reports enable row level security;
+revoke all on public.lessons, public.lesson_reports from anon, authenticated;
+grant select, delete, insert (title, steps) on public.lessons to authenticated;
+grant insert (lesson) on public.lesson_reports to authenticated;
+grant all on public.lessons, public.lesson_reports to service_role;
+drop policy if exists "leçons visibles" on public.lessons;
+create policy "leçons visibles" on public.lessons for select to authenticated using (not hidden or author = (select auth.uid()));
+drop policy if exists "publier la sienne" on public.lessons;
+create policy "publier la sienne" on public.lessons for insert to authenticated with check (author = (select auth.uid()));
+drop policy if exists "retirer la sienne" on public.lessons;
+create policy "retirer la sienne" on public.lessons for delete to authenticated using (author = (select auth.uid()));
+drop policy if exists "signaler" on public.lesson_reports;
+create policy "signaler" on public.lesson_reports for insert to authenticated with check (reporter = (select auth.uid()));
+
+create or replace function public.lesson_limit() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtext(new.author::text));
+  if (select count(*) from public.lessons where author = new.author) >= 30 then raise exception 'trop de leçons'; end if;
+  return new;
+end $$;
+create or replace function public.lesson_hide() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.lessons set hidden = true where id = new.lesson
+    and (select count(*) from public.lesson_reports where lesson = new.lesson) >= 3;
+  return new;
+end $$;
+revoke all on function public.lesson_limit, public.lesson_hide from public, anon, authenticated;
+drop trigger if exists lesson_limit on public.lessons;
+create trigger lesson_limit before insert on public.lessons for each row execute function public.lesson_limit();
+drop trigger if exists lesson_hide on public.lesson_reports;
+create trigger lesson_hide after insert on public.lesson_reports for each row execute function public.lesson_hide();

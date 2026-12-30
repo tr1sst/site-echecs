@@ -40,3 +40,28 @@ export function outcome(g: OnlineGame, me?: 'w' | 'b') {
   if (!g.winner) return `Partie nulle : ${why}.`
   return me ? `Tu ${g.winner === me ? 'gagnes' : 'perds'} ${why}.` : `Les ${g.winner === 'w' ? 'Blancs' : 'Noirs'} gagnent ${why}.`
 }
+
+/** Leçons des joueurs. La base vérifie elle-même qui écrit, la taille et le nombre. */
+const account = async () => (await server!.auth.getSession()).data.session?.user.id
+const refuse = (e: { code?: string; message: string } | null) => {
+  if (e) throw Error(e.code === '23503' ? 'Choisis d’abord ton pseudo dans Jouer, En ligne.' : e.code === '23505' ? 'C’est déjà fait.' : e.message.includes('trop de leçons') ? 'Tu as déjà publié 30 leçons. Retires-en une d’abord.' : 'Ça n’a pas marché. Réessaie dans un instant.')
+}
+const LIST = 'id, title, author, p:profiles!lessons_author_fkey(pseudo)'
+export async function lessons() {
+  if (!(await account())) return
+  const { data, error } = await server!.from('lessons').select(LIST).order('created_at', { ascending: false }).limit(50)
+  refuse(error)
+  return data as unknown as { id: string; title: string; author: string; p: { pseudo: string } }[]
+}
+export async function lesson(id: string) {
+  const { data, error } = await server!.from('lessons').select(LIST + ', steps').eq('id', id).maybeSingle()
+  refuse(error)
+  const r = data as unknown as { id: string; title: string; author: string; steps: unknown; p: { pseudo: string } } | null
+  return r && { ...r, mine: r.author === (await account()) }
+}
+export async function publish(l: { title: string; steps: unknown[] }) {
+  if (!(await account())) throw Error('Connecte-toi d’abord dans Jouer, En ligne. Ta leçon est gardée ici.')
+  refuse((await server!.from('lessons').insert({ title: l.title.trim(), steps: l.steps })).error)
+}
+export const unpublish = async (id: string) => refuse((await server!.from('lessons').delete().eq('id', id)).error)
+export const report = async (id: string) => refuse((await server!.from('lesson_reports').insert({ lesson: id })).error)

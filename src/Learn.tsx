@@ -1,0 +1,244 @@
+import { Chess, type Move, type Square } from 'chess.js'
+import { useEffect, useMemo, useState } from 'react'
+import { Board } from './Board'
+import { Editor } from './Free'
+import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Lesson, type Step } from './lessons'
+import { hasServer } from './lock'
+import { due, memory, OPENINGS, remember, today, type Opening } from './openings'
+import { french } from './rules'
+import type { Settings } from './settings'
+import { play } from './sound'
+import { Steps } from './Steps'
+
+type Try = { from: Square; to: Square; promotion?: string }
+const noise = (s: Settings, san: string) => { if (s.sound) play(/#/.test(san) ? 'end' : /\+/.test(san) ? 'check' : /x/.test(san) ? 'capture' : 'move') }
+const back = <a href="#apprendre">Retour</a>
+const days = (n: number) => (n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`)
+
+export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
+  const [kind, id, n] = at.split('/')
+  const opening = OPENINGS.find((o) => o.id === id)
+  if (kind === 'ouverture' && opening) return opening.lines[+n] ? <Line key={at} s={s} o={opening} n={+n} next={() => { location.hash = `apprendre=ouverture/${id}` }} /> : <Variants o={opening} />
+  if (kind === 'revoir') return <Review s={s} />
+  if (kind === 'creer') return <Maker key={id} s={s} id={id} />
+  if (kind === 'joueur') return <Shared key={id} s={s} id={id} />
+  const lesson = kind === 'lecon' && [...LESSONS, ...mine()].find((l) => l.id === id)
+  return lesson ? <Player s={s} lesson={lesson} /> : <Home />
+}
+
+function Home() {
+  const later = due().length, m = memory(), over = done(), own = mine()
+  return (
+    <main className="page wide">
+      <h1>Apprendre</h1>
+      {later > 0 && <a className="button main big" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
+      <h2>Ouvertures</h2>
+      <div className="cards two">{OPENINGS.map((o) => {
+        const known = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length
+        return <a key={o.id} className="card" href={`#apprendre=ouverture/${o.id}`}><img src={`/pieces/cburnett/${o.side}N.svg`} alt="" /><span><strong>{o.name}</strong><small>Avec les {o.side === 'w' ? 'Blancs' : 'Noirs'}, {known} / {o.lines.length} apprises</small></span></a>
+      })}</div>
+      <h2>Leçons</h2>
+      <div className="cards two">{LESSONS.map((l) => <a key={l.id} className="card slim" href={`#apprendre=lecon/${l.id}`}><span><strong>{l.title}</strong>{over.includes(l.id) && <small>Terminée</small>}</span></a>)}</div>
+      {hasServer && <Community />}
+      <h2>Tes leçons</h2>
+      {own.length > 0 && <div className="cards two">{own.map((l) => <a key={l.id} className="card slim" href={`#apprendre=creer/${l.id}`}><span><strong>{l.title || 'Sans titre'}</strong><small>{l.steps.length} étape{l.steps.length > 1 && 's'}</small></span></a>)}</div>}
+      <a className="button" href={`#apprendre=creer/${Date.now()}`}>Créer une leçon</a>
+    </main>
+  )
+}
+
+function Variants({ o }: { o: Opening }) {
+  const m = memory()
+  return (
+    <main className="page wide">
+      {back}<h1>{o.name}</h1><p>{o.idea}</p>
+      <div className="cards">{o.lines.map((l, i) => {
+        const k = m[`${o.id}/${i}`]
+        return <a key={i} className="card" href={`#apprendre=ouverture/${o.id}/${i}`}><span><strong>{l.name}</strong><small>{k ? `Prochaine révision ${days(k.due - today())}` : 'À découvrir'}</small></span></a>
+      })}</div>
+    </main>
+  )
+}
+
+function Review({ s }: { s: Settings }) {
+  const [list] = useState(due)
+  const [i, setI] = useState(0)
+  const x = list[i]
+  if (x) return <Line key={x.key} s={s} o={x.o} n={+x.key.split('/')[1]} recite left={list.length - i} next={() => setI(i + 1)} />
+  return <main className="page"><h1>{list.length ? 'Révisions terminées' : 'Rien à revoir aujourd’hui'}</h1><p>Tes prochaines variantes reviendront au bon moment.</p>{back}</main>
+}
+
+/** Une variante : d'abord on la découvre, puis on la récite de mémoire. */
+function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening; n: number; recite?: boolean; left?: number; next: () => void }) {
+  const line = o.lines[n]
+  const moves = useMemo(() => { const g = new Chess(); return line.moves.map((m) => g.move(m)) }, [line])
+  const [test, setTest] = useState(recite)
+  const [at, setAt] = useState(0)
+  const [slips, setSlips] = useState(0)
+  const [note, setNote] = useState<{ text: string; show?: boolean }>()
+  const [end, setEnd] = useState<number>()
+  const last = moves[at - 1], want = moves[at], fen = last?.after ?? START, mineToPlay = want?.color === o.side
+  const go = (k: number) => { if (k > at) noise(s, moves[k - 1].san); setAt(k); setNote(undefined) }
+  useEffect(() => {
+    if (!test || end !== undefined) return
+    if (!want) { setEnd(remember(`${o.id}/${n}`, slips === 0).due - today()); return }
+    if (mineToPlay) return
+    const t = setTimeout(() => go(at + 1), 450)
+    return () => clearTimeout(t)
+  }, [test, at, end]) // eslint-disable-line
+  const start = () => { setTest(true); setAt(0); setSlips(0); setNote(undefined); setEnd(undefined) }
+  const onMove = (m: Try) => {
+    const san = new Chess(fen).move(m).san
+    if (san === want.san) return go(at + 1)
+    const path = [...line.moves.slice(0, at), san]
+    if (o.lines.some((l) => path.every((x, i) => l.moves[i] === x))) return setNote({ text: `Bon coup, mais il appartient à une autre variante. Ici, on révise « ${line.name} ».` })
+    setSlips(slips + 1); setNote({ text: `Pas celui-là. Le coup à jouer est ${french(want.san)}.`, show: true })
+  }
+  const said = o.notes.get(line.moves.slice(0, at).join(' '))
+  return (
+    <main className="play nobar">
+      <Board fen={fen} last={last} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
+        arrow={note?.show && want ? { from: want.from, to: want.to, bad: false } : !test && want ? { from: want.from, to: want.to, bad: false } : undefined} />
+      <aside>
+        <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
+        {!test ? <>
+          <p className="story" role="status">{last ? <><strong>{french(last.san)}</strong> {said ?? ''}</> : o.idea}</p>
+          <Steps at={at} end={moves.length} go={go} />
+          <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
+        </> : end === undefined ? <>
+          <p className="story" role="status">{note?.text ?? (mineToPlay ? 'Quel est ton coup ?' : 'L’adversaire joue…')}</p>
+          {mineToPlay && !note?.show && <button onClick={() => { setSlips(slips + 1); setNote({ text: `Le coup est ${french(want.san)}.`, show: true }) }}>Montrer le coup</button>}
+          <button onClick={() => { setTest(false); setNote(undefined) }}>Revoir les explications</button>
+        </> : <>
+          <p className="story" role="status">{slips ? `${slips} hésitation${slips > 1 ? 's' : ''}. C’est normal : ça rentre en répétant.` : 'Parfait, tout de mémoire !'}</p>
+          <p>Prochaine révision {days(end)}.</p>
+          <button className="main big" onClick={next}>Continuer</button>
+          <button onClick={start}>Recommencer</button>
+        </>}
+        <a href={`#apprendre=ouverture/${o.id}`}>Toutes les variantes</a>
+      </aside>
+    </main>
+  )
+}
+
+/** Joue une leçon étape par étape. */
+function Player({ s, lesson, by, extra, quit }: { s: Settings; lesson: Lesson; by?: string; extra?: React.ReactNode; quit?: () => void }) {
+  const [i, setI] = useState(0)
+  const [at, setAt] = useState(0)
+  const [wrong, setWrong] = useState(0)
+  const [show, setShow] = useState(false)
+  const step = lesson.steps[i]
+  const moves = useMemo(() => { const g = new Chess(step.fen); return step.moves.map((m) => g.move(m)) }, [step])
+  const [mate, setMate] = useState<Move>() // un autre mat que celui prévu
+  const last = mate ?? moves[at - 1], want = mate ? undefined : moves[at], turn = step.fen.split(' ')[1], end = i === lesson.steps.length - 1
+  const change = (k: number) => { setI(k); setAt(0); setWrong(0); setShow(false); setMate(undefined) }
+  const advance = () => { noise(s, want!.san); setAt(at + 1); setWrong(0); setShow(false) }
+  useEffect(() => {
+    if (!want || want.color === turn) return
+    const t = setTimeout(advance, 450)
+    return () => clearTimeout(t)
+  }, [at, i]) // eslint-disable-line
+  useEffect(() => { if (end && !want && !quit) finish(lesson.id) }, [end, want]) // eslint-disable-line
+  const onMove = (m: Try) => {
+    const x = new Chess(last?.after ?? step.fen).move(m)
+    if (x.san === want!.san) return advance()
+    if (want!.san.endsWith('#') && x.san.endsWith('#')) { noise(s, x.san); return setMate(x) }
+    setWrong(wrong + 1)
+  }
+  return (
+    <main className="play nobar">
+      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
+      <aside>
+        <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
+        <p className="story pre">{step.text}</p>
+        {step.moves.length > 0 && <p role="status"><strong>{!want ? 'Bravo, c’est ça !' : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
+        {wrong > 1 && want && !show && <button onClick={() => setShow(true)}>Montrer le coup</button>}
+        <div className="row">
+          {i > 0 && <button onClick={() => change(i - 1)}>Étape précédente</button>}
+          {!end ? <button className={want ? '' : 'main'} onClick={() => change(i + 1)}>{want ? 'Passer' : 'Suite'}</button>
+            : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main" href="#apprendre">Terminer</a>}
+        </div>
+        {extra}{!quit && back}
+      </aside>
+    </main>
+  )
+}
+
+const fresh = (): Step => ({ fen: START, text: '', moves: [] })
+
+/** Atelier : une étape, c'est une position, un texte et des coups à trouver. */
+function Maker({ s, id }: { s: Settings; id: string }) {
+  const [l, setL] = useState<Lesson>(() => mine().find((x) => x.id === id) ?? { id, title: '', steps: [fresh()] })
+  const [i, setI] = useState(0)
+  const [view, setView] = useState<'edit' | 'place' | 'try'>('edit')
+  const [sure, setSure] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const step = l.steps[i]
+  const put = (n: Lesson) => { setL(n); store(n); setNote('') }
+  const set = (p: Partial<Step>) => put({ ...l, steps: l.steps.map((x, k) => (k === i ? { ...x, ...p } : x)) })
+  const g = useMemo(() => { const g = new Chess(step.fen); step.moves.forEach((m) => g.move(m)); return g }, [step])
+  const last = g.history({ verbose: true }).at(-1)
+  const missing = l.title.trim().length < 3 ? 'Donne un titre à ta leçon.' : l.steps.some((x) => !x.text.trim()) ? `Écris un texte à l’étape ${l.steps.findIndex((x) => !x.text.trim()) + 1}.` : ''
+  const publish = async () => {
+    if (missing) return setNote(missing)
+    setBusy(true)
+    try { const m = await import('./server'); await m.publish(l); setNote('Publiée : tous les joueurs peuvent la suivre.') } catch (e) { setNote((e as Error).message) }
+    setBusy(false)
+  }
+  if (view === 'try') return <Player s={s} lesson={l} quit={() => setView('edit')} />
+  if (view === 'place') return <Editor s={s} start={step.fen} done={(fen) => { set({ fen, moves: [] }); setView('edit') }} />
+  return (
+    <main className="play nobar">
+      <Board fen={g.fen()} last={last} flipped={step.fen.split(' ')[1] === 'b'} s={s} onMove={g.isGameOver() || step.moves.length >= LIMITS.moves ? undefined : (m) => { const x = new Chess(g.fen()).move(m); noise(s, x.san); set({ moves: [...step.moves, x.san] }) }} />
+      <aside>
+        <label className="field">Titre de la leçon<input value={l.title} maxLength={LIMITS.title} onChange={(e) => put({ ...l, title: e.target.value })} /></label>
+        <div className="row" aria-label="Étapes">
+          {l.steps.map((_, k) => <button key={k} aria-label={`Étape ${k + 1}`} aria-pressed={k === i} onClick={() => setI(k)}>{k + 1}</button>)}
+          {l.steps.length < LIMITS.steps && <button aria-label="Ajouter une étape" title="Ajouter une étape" onClick={() => { put({ ...l, steps: [...l.steps, { ...fresh(), fen: g.isGameOver() ? START : g.fen() }] }); setI(l.steps.length) }}>+</button>}
+        </div>
+        <label className="field">Ton explication<textarea rows={4} maxLength={LIMITS.text} value={step.text} onChange={(e) => set({ text: e.target.value })} /></label>
+        <div><p>{step.moves.length ? step.moves.map(french).join(' ') : 'Joue sur le plateau les coups à trouver, réponses de l’adversaire comprises. Sans coup, l’étape est une simple explication.'}</p></div>
+        <div className="row">
+          <button onClick={() => setView('place')}>Placer les pièces</button>
+          {step.moves.length > 0 && <button onClick={() => set({ moves: step.moves.slice(0, -1) })}>Annuler le coup</button>}
+          {l.steps.length > 1 && <button onClick={() => { put({ ...l, steps: l.steps.filter((_, k) => k !== i) }); setI(Math.max(0, i - 1)) }}>Retirer l’étape</button>}
+        </div>
+        <div className="row">
+          <button className="main" onClick={() => (missing ? setNote(missing) : setView('try'))}>Essayer</button>
+          {hasServer && <button disabled={busy} onClick={publish}>Publier</button>}
+          <button onBlur={() => setSure(false)} onClick={() => { if (!sure) return setSure(true); drop(id); location.hash = 'apprendre' }}>{sure ? 'Vraiment supprimer ?' : 'Supprimer'}</button>
+        </div>
+        {note && <p role="status">{note}</p>}
+        <p className="soft">Ta leçon est enregistrée dans ce navigateur.{!hasServer && ' La publier pour les autres joueurs sera possible quand le jeu en ligne sera activé.'}</p>
+        {back}
+      </aside>
+    </main>
+  )
+}
+
+type Row = { id: string; title: string; author: string; p: { pseudo: string } }
+function Community() {
+  const [rows, setRows] = useState<Row[] | 'anonymous' | 'failed'>()
+  useEffect(() => { import('./server').then((m) => m.lessons()).then((r) => setRows(r ?? 'anonymous'), () => setRows('failed')) }, [])
+  const over = done()
+  return <>
+    <h2>Leçons des joueurs</h2>
+    {rows === 'anonymous' ? <p><a href="#en-ligne">Connecte-toi</a> pour voir et publier des leçons.</p>
+      : rows === 'failed' ? <p role="alert">Impossible de charger les leçons. Vérifie ta connexion.</p>
+      : !rows ? <p className="soft">Chargement…</p> : !rows.length ? <p className="soft">Aucune pour l’instant. Publie la première !</p>
+      : <div className="cards two">{rows.map((r) => <a key={r.id} className="card slim" href={`#apprendre=joueur/${r.id}`}><span><strong>{r.title}</strong><small>Par {r.p.pseudo}{over.includes(r.id) && ', terminée'}</small></span></a>)}</div>}
+  </>
+}
+
+function Shared({ s, id }: { s: Settings; id: string }) {
+  const [x, setX] = useState<{ lesson?: Lesson; by?: string; mine?: boolean }>()
+  const [note, setNote] = useState('')
+  useEffect(() => { import('./server').then((m) => m.lesson(id)).then((r) => setX(r ? { lesson: check(r), by: r.p.pseudo, mine: r.mine } : {}), () => setX({})) }, [id])
+  if (!x) return <main className="page"><p className="soft">Chargement…</p></main>
+  if (!x.lesson) return <main className="page"><h1>Leçon introuvable</h1><p>Elle a peut-être été retirée.</p>{back}</main>
+  const act = async (f: 'unpublish' | 'report') => {
+    try { await (await import('./server'))[f](id); if (f === 'unpublish') location.hash = 'apprendre'; else setNote('Merci, c’est signalé.') } catch (e) { setNote((e as Error).message) }
+  }
+  return <Player s={s} lesson={x.lesson} by={x.by} extra={note ? <p role="status">{note}</p> : x.mine ? <button className="link" onClick={() => act('unpublish')}>Retirer ma leçon du site</button> : <button className="link" onClick={() => act('report')}>Signaler cette leçon</button>} />
+}

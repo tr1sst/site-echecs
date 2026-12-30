@@ -109,7 +109,7 @@ export function problem(fen: string): string | undefined {
 }
 
 /** Échiquier où l'on pose n'importe quelle pièce n'importe où. */
-export function Editor({ s, start }: { s: Settings; start?: string }) {
+export function Editor({ s, start, done }: { s: Settings; start?: string; done?: (fen: string) => void }) {
   const [cells, setCells] = useState<Cells>(() => (start ? read(start) : {}))
   const [turn, setTurn] = useState<Color>(start?.split(' ')[1] === 'b' ? 'b' : 'w')
   const [tool, setTool] = useState<string>('wK')
@@ -156,9 +156,9 @@ export function Editor({ s, start }: { s: Settings; start?: string }) {
         <p className="status">Place tes pièces</p>
         <p className="soft">Choisis une pièce puis touche une case, ou fais-la glisser. Pour en retirer une, sors-la du plateau ou fais un clic droit.</p>
         <div className="palette">{palette('w')}{palette('b')}</div>
-        <div className="row"><button aria-pressed={!tool} onClick={() => setTool('')}>Gomme</button><button onClick={() => setCells({})}>Vider</button><button onClick={() => setCells(read(START))}>Position de départ</button><button onClick={() => setFlip(!flip)}>Retourner</button></div>
+        <div className="row"><button aria-pressed={!tool} onClick={() => setTool('')}>Gomme</button><button onClick={() => { setCells({}); setTurn('w') }}>Vider</button><button onClick={() => { setCells(read(START)); setTurn('w') }}>Position de départ</button><button onClick={() => setFlip(!flip)}>Retourner</button></div>
         <div className="row"><button aria-pressed={turn === 'w'} onClick={() => setTurn('w')}>Aux Blancs</button><button aria-pressed={turn === 'b'} onClick={() => setTurn('b')}>Aux Noirs</button></div>
-        {wrong ? <p role="status">{wrong}</p> : <a className="button main" href={`#libre=${encodeURIComponent(fen)}`}>Analyser cette position</a>}
+        {wrong ? <p role="status">{wrong}</p> : done ? <button className="main" onClick={() => done(fen)}>Utiliser cette position</button> : <a className="button main" href={`#libre=${encodeURIComponent(fen)}`}>Analyser cette position</a>}
       </aside>
     </main>
   )
