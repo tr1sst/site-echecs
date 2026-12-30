@@ -8,7 +8,7 @@ import { Engine } from './engine'
 import { Tile } from './Tile'
 import { Art } from './Art'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
-import { Says } from './Coach'
+import { Says, Talk } from './Coach'
 import { hasServer } from './lock'
 import { Mini } from './Mini'
 import { again, due, memory, OPENINGS, remember, today, type Opening } from './openings'
@@ -133,7 +133,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
       <aside>
         <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
         {!test ? <>
-          <p className="story" role="status">{last ? <><strong>{french(last.san)}</strong> {said ?? ''}</> : o.idea}</p>
+          <p className="story" role="status">{last ? <><strong>{french(last.san)}</strong><br />{said ?? ''}</> : o.idea}</p>
           <Steps at={at} end={moves.length} go={go} />
           {at === moves.length && PLANS[o.id] && <div className="lesson"><strong>Et maintenant ?</strong> {PLANS[o.id].goal}<ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></div>}
           <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
@@ -183,7 +183,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
       <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
-        <p className="story pre">{step.text}</p>
+        <div className="story"><Talk keep={3}>{step.text}</Talk></div>
         {step.moves.length > 0 && <p role="status"><strong>{!want ? 'Bravo, c’est ça !' : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
         {wrong > 1 && want && !show && <button onClick={() => { setShow(true); setMisses(new Set(misses).add(i)) }}>Montrer le coup</button>}
         <div className="row">

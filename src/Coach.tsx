@@ -5,7 +5,7 @@ import { coach } from './coachs'
 export type Mood = 'calm' | 'happy' | 'wow' | 'worry' | 'think'
 export const moodOf = (c?: Cat): Mood => (!c ? 'think' : c === 'brilliant' || c === 'great' ? 'wow' : c === 'mistake' || c === 'blunder' || c === 'missed' ? 'worry' : c === 'inaccuracy' ? 'calm' : 'happy')
 
-const O = { stroke: '#2a2340', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const, N = { ...O, fill: 'none' } as const
+const O = { strokeLinejoin: 'round', strokeLinecap: 'round' } as const, N = { ...O, fill: 'none', stroke: '#3a2f4a', strokeWidth: 3 } as const
 const MOUTH: Record<Mood, ReactNode> = {
   calm: <path {...N} d="M-8 0q8 6 16 0" />, happy: <path {...O} fill="#a53a4a" d="M-10-2q10 3 20 0-2 13-10 13T-10-2z" />, wow: <ellipse {...O} fill="#a53a4a" cy="4" rx="6" ry="8" />,
   worry: <path {...N} d="M-8 5q8-8 16 0" />, think: <path {...N} d="M-6 2q7-2 12 1" />,
@@ -16,7 +16,7 @@ type Look = { bg: string; coat: string; back?: ReactNode; head: ReactNode; front
 const LOOK: Record<string, Look> = {
   gaston: { bg: '#8fb8ff', coat: '#e9efff', mouth: [87, .7],
     head: <><circle {...O} cx="60" cy="58" r="34" fill="#f8e6c4" /><circle cx="33" cy="68" r="6" fill="#f5a98f" /><circle cx="87" cy="68" r="6" fill="#f5a98f" /></>,
-    front: <><path {...O} fill="#d9443f" d="M24 36C24 10 62 6 86 14c18 6 16 22 8 24-22-8-50-8-70-2z" /><path {...O} d="m62 9 3-8" strokeWidth="5" /><path {...O} fill="#7a4a2b" d="M60 72c-8-6-14 0-20 0-4 0-6-2-8-4 0 12 18 18 28 10 10 8 28 2 28-10-2 2-4 4-8 4-6 0-12-6-20 0z" /><path fill="none" stroke="#3565d6" strokeWidth="6" d="M22 112h76M26 124h68" /><path {...O} fill="#d9443f" d="M34 92q26 12 52 0l3 11q-29 12-58 0z" /></> },
+    front: <><path {...O} fill="#d9443f" d="M24 36C24 10 62 6 86 14c18 6 16 22 8 24-22-8-50-8-70-2z" /><path {...N} stroke="#b8322f" d="m62 10 3-8" strokeWidth="5" /><path {...O} fill="#7a4a2b" d="M60 72c-8-6-14 0-20 0-4 0-6-2-8-4 0 12 18 18 28 10 10 8 28 2 28-10-2 2-4 4-8 4-6 0-12-6-20 0z" /><path fill="none" stroke="#3565d6" strokeWidth="6" d="M22 112h76M26 124h68" /><path {...O} fill="#d9443f" d="M34 92q26 12 52 0l3 11q-29 12-58 0z" /></> },
   filou: { bg: '#5fd0c5', coat: '#e8762b', mouth: [86, .7], iris: '#2f9e5f',
     back: <><path {...O} fill="#f0802f" d="M25 50 20 4l34 22zM95 50l5-46-34 22z" /><path fill="#3a2a3f" d="m29 32-4-19 15 11zM91 32l4-19-15 11z" /></>,
     head: <><path {...O} fill="#f0802f" d="M22 46c10-28 66-28 76 0 6 22-18 48-38 50C40 94 16 68 22 46z" /><path fill="#fff" d="M23 56c18-2 30 6 37 20 7-14 19-22 37-20-2 22-22 38-37 38S25 78 23 56z" /><ellipse {...O} cx="60" cy="77" rx="6" ry="4.500" fill="#2a2340" /></>,
@@ -31,7 +31,7 @@ const LOOK: Record<string, Look> = {
     front: <><path {...O} fill="#f3d9b2" d="M44 104h32v26H44z" /><circle {...O} cx="37" cy="104" r="4" fill="#ffe37a" /><circle {...O} cx="83" cy="104" r="4" fill="#ffe37a" /></> },
   zip: { bg: '#ff8fae', coat: '#43b581', mouth: [84, .8], iris: '#5b8cff',
     back: <><g transform="rotate(-10 42 20)"><ellipse {...O} cx="42" cy="10" rx="11" ry="30" fill="#fbf4ec" /><ellipse cx="42" cy="12" rx="5" ry="20" fill="#ffb3c6" /></g><g transform="rotate(14 78 20)"><ellipse {...O} cx="78" cy="10" rx="11" ry="30" fill="#fbf4ec" /><ellipse cx="78" cy="12" rx="5" ry="20" fill="#ffb3c6" /></g></>,
-    head: <><circle {...O} cx="60" cy="62" r="35" fill="#fbf4ec" /><circle cx="35" cy="76" r="7" fill="#ffc2d1" /><circle cx="85" cy="76" r="7" fill="#ffc2d1" /><path {...O} fill="#ff7d9c" d="M55 72h10l-5 6z" /><path {...O} strokeWidth="2" fill="#fff" d="M54 88h12v9H54z" /></>,
+    head: <><circle {...O} cx="60" cy="62" r="35" fill="#fbf4ec" /><circle cx="35" cy="76" r="7" fill="#ffc2d1" /><circle cx="85" cy="76" r="7" fill="#ffc2d1" /><path {...O} fill="#ff7d9c" d="M55 72h10l-5 6z" /></>,
     front: <><path {...O} fill="#ffcf3f" d="M28 47q32-18 64 0v-10q-32-20-64 0z" /><path {...O} fill="#ffcf3f" d="m92 40 16-6-4 12-12 1z" /><path fill="none" stroke="#fff" strokeWidth="5" d="M38 104v22M82 104v22" /></> },
   mina: { bg: '#8edb7d', coat: '#7f86a3', mouth: [83, .7], iris: '#8bd450',
     back: <><path {...O} fill="#8f96b3" d="M24 50 22 6l32 22zM96 50l2-44-32 22z" /><path fill="#ffb3c6" d="m29 33-1-16 14 11zM91 33l1-16-14 11z" /></>,
@@ -48,24 +48,41 @@ const LOOK: Record<string, Look> = {
 }
 /** Le coach : il cligne des yeux, regarde le plateau et réagit à tes coups. */
 export const Face = ({ mood = 'calm', who = coach().id }: { mood?: Mood; who?: string }) => {
-  const c = LOOK[who], [y, k] = c.mouth ?? [0, 0], big = who === 'hector' ? 1.150 : 1
+  const c = LOOK[who], [y, k] = c.mouth ?? [0, 0]
   return (
     <svg key={who + mood} className={'face ' + mood} viewBox="0 0 120 120" aria-hidden>
-      <circle cx="60" cy="60" r="60" fill={c.bg} />
+      <circle cx="60" cy="60" r="60" fill={`color-mix(in srgb, ${c.bg} 62%, #fff)`} />
       <clipPath id={'rond-' + who}><path d="M-10-20h140v80a60 60 0 0 1-140 0z" transform="translate(8.400 8.400) scale(.86)" /><path d="M0-10h120v70a60 60 0 0 1-120 0z" /></clipPath>
       <g clipPath={`url(#rond-${who})`}><g transform="translate(9 15) scale(.85)">
         {c.back}
         <path {...O} fill={c.coat} d="M14 140c0-30 14-44 46-44s46 14 46 44z" />
+        <ellipse cx="60" cy="97" rx="27" ry="9" fill="#2a2340" opacity=".18" />
         {c.head}
         {k > 0 && <g transform={`translate(60 ${y}) scale(${k})`}>{MOUTH[mood]}</g>}
         {c.front}
-        <g className="eyes">{[43, 77].map((x) => <g key={x}>
-          <ellipse {...O} strokeWidth="2.500" cx={x} cy="57" rx={9 * big} ry={(mood === 'wow' ? 12 : 10) * big} fill={who === 'hector' ? '#ffd84d' : '#fff'} />
-          <g className="look"><circle cx={x} cy="58" r="6" fill={c.iris && who !== 'hector' ? c.iris : '#2a2340'} /><circle cx={x} cy="58" r="3.500" fill="#2a2340" /><circle cx={x + 2} cy="55" r="2" fill="#fff" /></g>
+        <g className="eyes">{[44, 76].map((x) => <g key={x} className="look">
+          {who === 'hector' && <circle cx={x - 1 + (x > 60 ? 2 : 0)} cy="57" r="11" fill="#ffd84d" />}
+          <ellipse cx={x} cy="57" rx={mood === 'wow' ? 6 : 5} ry={mood === 'wow' ? 7.500 : 6} fill="#2a2340" /><circle cx={x + 1.800} cy="54.500" r="1.700" fill="#fff" />
         </g>)}</g>
-        {who !== 'gaston' && <path {...N} d={BROW[mood]} />}
+        {who !== 'gaston' && mood !== 'calm' && mood !== 'happy' && <path {...N} d={BROW[mood]} />}
       </g></g>
     </svg>
   )
 }
 export const Says = ({ mood, children }: { mood?: Mood; children: ReactNode }) => <div className="says"><Face mood={mood} /><div className="bubble">{children}</div></div>
+export const tint = (who: string) => `color-mix(in srgb, ${LOOK[who].bg} 45%, #fff)`
+
+const KEY = /((?:[RDTFC][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|(?<![a-zà-ÿ])[a-h][1-8])(?:=[DTFC])?[+#]?(?![a-z0-9])|O-O(?:-O)?|mat forcé(?: en \d+ coups)?|échec et mat|tu (?:perds|gagnes) [^.,:;]+)/g
+const strong = (t: string) => t.split(KEY).map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))
+/** Un texte à trois niveaux : l'essentiel en gras, la suite en plus petit, le reste à la demande. */
+export function Talk({ children, small, keep = 1 }: { children: string; small?: string; keep?: number }) {
+  const all = (children.match(/[^]+?(?:[.!?…]+(?=\s+[A-ZÀ-ÝŒ«])|$)/g) ?? [children]).map((x) => x.trim()).filter(Boolean), [lead, ...rest] = all, more = rest.slice(keep)
+  return (
+    <div className="talk">
+      {small && <small>{small}</small>}
+      <p className={lead.length > 95 ? 'lead long' : 'lead'}>{lead.length > 95 ? strong(lead) : lead}</p>
+      {rest.length > 0 && <p>{strong(rest.slice(0, keep).join(' '))}</p>}
+      {more.length > 0 && <details key={children}><summary>En savoir plus</summary><p>{strong(more.join(' '))}</p></details>}
+    </div>
+  )
+}

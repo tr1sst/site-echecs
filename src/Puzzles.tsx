@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
 import { ended, explain, judge, type Explanation } from './coach'
 import { Engine } from './engine'
-import { Says } from './Coach'
+import { Says, Talk } from './Coach'
 import { clue, describe, reason } from './facts'
 import { Free } from './Free'
 import { french } from './rules'
@@ -180,7 +180,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
             </p>
             {wrong && !solved && (
               <>
-                <p aria-live="polite">{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</p>
+                <div aria-live="polite"><Talk>{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</Talk></div>
                 {track && track.moves.length > 0 && (
                   <div className="row">
                     <Steps at={wrong.step} end={track.moves.length} go={(n) => setWrong({ ...wrong, step: n })} />
@@ -189,17 +189,17 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
                 )}
               </>
             )}
-            {target && <p className="care">{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</p>}
+            {target && <div className="care"><Talk>{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</Talk></div>}
             {solved && (
               <>
-                <Says mood={reveal ? 'calm' : 'happy'}><p aria-live="polite">{word}</p></Says>
+                <Says mood={reveal ? 'calm' : 'happy'}><Talk>{word}</Talk></Says>
                 <Steps at={seen!} end={path.length} go={setLook} />
-                {[...cur.themes].map((t) => <p key={t} className="lesson"><strong>{THEMES[t].name}.</strong> {THEMES[t].text}</p>)}
+                {[...cur.themes].map((t) => <details key={t} className="keep"><summary>{THEMES[t].name}</summary><p>{THEMES[t].text}</p></details>)}
               </>
             )}
             {solved && day && <p>Le prochain problème du jour arrive demain.</p>}
             {solved && gain !== 0 && first === 'clean' && <p className="news">Score +{gain}</p>}
-            {(wrong || (solved && !new Chess(board.fen).isGameOver())) && <p className="soft">{new Chess(board.fen).turn() === 'w' ? 'Les Blancs' : 'Les Noirs'} peuvent jouer : bouge une pièce pour continuer la position.</p>}
+            {(wrong || (solved && !new Chess(board.fen).isGameOver())) && <p className="fine">{new Chess(board.fen).turn() === 'w' ? 'Les Blancs' : 'Les Noirs'} peuvent jouer : bouge une pièce pour continuer.</p>}
             <div className="row">
               {solved ? day ? <a className="button main" href="#problemes">Continuer avec d’autres problèmes</a> : <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
                 : wrong ? <button className="main" onClick={() => { cancel.current?.(); setWrong(undefined) }}>Réessayer</button>

@@ -1,7 +1,7 @@
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board } from './Board'
-import { Says, moodOf } from './Coach'
+import { Says, Talk, moodOf } from './Coach'
 import { CATS, ended, explain, isError, judge } from './coach'
 import { Badge } from './CoachPanel'
 import { describe } from './facts'
@@ -99,7 +99,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
         {verdict && last && !explore && (
           <section className="coach" aria-live="polite">
             <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>
-            {why && <Says mood={moodOf(verdict.cat)}><p>{/^(Tu|L’)/.test(why.text) ? `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'}, ${why.text[0].toLowerCase()}${why.text.slice(1)}` : `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'} : ${why.text.replace(/^Mais (.)/, (_, c) => c)}`}</p>{why.reply && <p>{why.reply}</p>}</Says>}
+            {why && <Says mood={moodOf(verdict.cat)}><Talk>{/^(Tu|L’)/.test(why.text) ? `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'}, ${why.text[0].toLowerCase()}${why.text.slice(1)}` : `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'} : ${why.text.replace(/^Mais (.)/, (_, c) => c)}`}</Talk>{why.reply && <p className="fine">{why.reply}</p>}</Says>}
             {should && <button onClick={() => setPly(ply - 1)}>Voir le meilleur coup : {french(should)}</button>}
           </section>
         )}

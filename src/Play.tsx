@@ -10,7 +10,9 @@ import { EvalBar, Factors, type Eval } from './EvalBar'
 import { Clocks, PACES, type Pace } from './Clocks'
 import { End } from './End'
 import { coach, COACHS, habit } from './coachs'
-import { Face } from './Coach'
+import { Face, Talk, tint } from './Coach'
+import { Icon } from './Icon'
+import { OPENINGS } from './openings'
 import { Free } from './Free'
 import { answer } from './rival'
 import { clue, describe, remind } from './facts'
@@ -278,8 +280,8 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
                 streak={streaks(judged.slice(0, mineAt).filter((x) => x.move.color === seen.move.color)).now}
                 onExplain={() => { if (why) { setShown({ x: why, track: 'punish', step: 0 }); scrollTo({ top: 0, behavior: 'smooth' }) } }} />
             )}
-            {care && !tip && <p className="care">{care.text}</p>}
-            {tip && hints < 3 && <p className="care">{clue(new Chess(fen).move(tip), hints)}</p>}
+            {care && !why && !tip && <div className="care"><Talk>{care.text}</Talk></div>}
+            {tip && hints < 3 && <div className="care"><Talk>{clue(new Chess(fen).move(tip), hints)}</Talk></div>}
             {tip && hints > 2 && <p className="care">{describe(new Chess(fen).move(tip), game.me).text.replace('Tu joues', 'Je jouerais')}</p>}
             {sans.length > 0 && (
               <>
@@ -295,18 +297,18 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
             )}
             <div className="acts">
             {sans.length > 0 && <Steps at={ply} end={sans.length} go={setPly} />}
-            <div className="row">
+            <div className="tools">
               {!review && !live && <button className="main" onClick={() => cut(ply)}>Reprendre d’ici</button>}
-              {!review && !game.lost && sans.length > (vs && game.me === 'b' ? 1 : 0) && live && <button onClick={undo}>Annuler le coup</button>}
+              {!review && !game.lost && sans.length > (vs && game.me === 'b' ? 1 : 0) && live && <button onClick={undo} aria-label="Annuler le coup"><Icon name="undo" />Annuler</button>}
               {vs && live && !st.over && !thinking && hints < 3 && (
-                <button onClick={() => { setHint({ key: fen, n: hints + 1 }); setGame({ ...game, helped: true }) }}>{['Indice', 'Deuxième indice', 'Voir le coup'][hints]}</button>
+                <button onClick={() => { setHint({ key: fen, n: hints + 1 }); setGame({ ...game, helped: true }) }}><Icon name="bulb" />{['Indice', 'Deuxième indice', 'Voir le coup'][hints]}</button>
               )}
-              {(vs || review) && sans.length > 0 && !st.over && !thinking && <button onClick={() => attempt(fen)}>Tester une suite</button>}
-              <button onClick={() => (vs || review ? setGame({ ...game, flip: !game.flip }) : set({ side: flipped ? 'w' : 'b' }))}>Retourner</button>
-              {st.over && sans.length > 0 && <a className="button" href={`#libre=${encodeURIComponent(fen)}`}>Explorer cette position</a>}
+              {(vs || review) && sans.length > 0 && !st.over && !thinking && <button onClick={() => attempt(fen)} aria-label="Tester une suite"><Icon name="fork" />Tester</button>}
+              <button onClick={() => (vs || review ? setGame({ ...game, flip: !game.flip }) : set({ side: flipped ? 'w' : 'b' }))}><Icon name="flip" />Tourner</button>
+              {st.over && sans.length > 0 && <a className="button" href={`#libre=${encodeURIComponent(fen)}`}><Icon name="search" />Explorer</a>}
               {review ? <button onClick={onClose}>Autres parties</button> : <button className={sure || st.over ? 'main' : ''} onBlur={() => setSure(false)}
                 onClick={() => (sure || st.over || !sans.length ? (!st.over && sans.length > 3 && keep({ id: game.id ?? 0, sans, me: vs ? game.me : undefined, level: game.level, result: 'Partie arrêtée en cours de route.' }), cut(0), setGame(null)) : setSure(true))}>
-                {sure ? 'Effacer cette partie ?' : 'Nouvelle partie'}
+                <Icon name="plus" />{sure ? 'Effacer ?' : 'Nouvelle'}
               </button>}
             </div>
             </div>
@@ -361,18 +363,21 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
       <a href="#jouer">Plutôt contre le coach</a>
     </div>
   )
+  const mine_ = mine?.elo ?? 500, near = (d: number) => Math.max(MIN, Math.min(MAX, Math.round((mine_ + d) / 50) * 50))
+  const pool = OPENINGS.filter((o) => who.plays.includes(o.id)).slice(0, 3).map((o) => o.name)
   return (
     <div className="setup wide">
-      <div className="gallery">
-        <h1>Ton coach</h1>
-        {resume && <div className="banner"><span>Tu as une partie en cours.</span><button className="main" onClick={resume}>Reprendre</button></div>}
-        <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} mood={c.id === guide ? 'happy' : 'calm'} /><strong>{c.name}</strong><small>{c.trait.split(',')[0]}</small></button>)}</div>
-      </div>
-      <div className="setup">
-        <div className="says meet"><Face who={who.id} mood="happy" /><div className="bubble"><strong>{who.name}, {['Mina', 'Tao'].includes(who.name) ? 'ta' : 'ton'} coach</strong><p>{who.hello}</p><p className="soft">{who.trait}.</p></div></div>
+      <section className="stage" style={{ background: tint(who.id) }}>
+        <Face who={who.id} mood="happy" />
+        <div><h1>{who.name}</h1><p className="role">{who.trait}</p><blockquote>{who.hello}</blockquote>
+          <dl><div><dt>Style</dt><dd>{STYLE[who.taste]}</dd></div><div><dt>Ses ouvertures</dt><dd>{pool.join(', ')}</dd></div></dl></div>
+        <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} />{c.name}</button>)}</div>
+      </section>
+      <section className="setup form">
+        {resume && <div className="banner"><span>Partie en cours</span><button className="main" onClick={resume}>Reprendre</button></div>}
         <fieldset>
-          <legend>Sa force</legend>
-          <p className="force"><b>{elo}</b> Elo{elo >= MAX ? ', sa force maximale' : ''} <span className="soft">{!mine ? '' : Math.abs(elo - mine.elo) <= 75 ? 'Ton niveau' : elo > mine.elo ? `${elo - mine.elo} de plus que toi` : `${mine.elo - elo} de moins que toi`}</span></p>
+          <legend>Difficulté <span className="soft">{elo} Elo{elo >= MAX ? ', force maximale' : ''}</span></legend>
+          <div className="row three">{([[-200, 'Facile'], [0, 'Mon niveau'], [200, 'Difficile']] as const).map(([d, n]) => <button key={n} aria-pressed={elo === near(d)} onClick={() => setElo(near(d))}>{n}</button>)}</div>
           <input type="range" min={MIN} max={MAX} step={50} value={elo} aria-label="Elo du coach" onChange={(e) => setElo(+e.target.value)} />
         </fieldset>
         <fieldset>
@@ -381,11 +386,14 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
             {([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}
           </div>
         </fieldset>
-        {paces}
-        <button className="main big" onClick={start}>{resume ? 'Commencer une nouvelle partie' : `Jouer contre ${who.name}`}</button>
-        {mine && <p className="soft">Une partie avec un indice ne compte pas dans ton classement.</p>}
+        <fieldset>
+          <legend>Temps <span className="soft">minutes + secondes par coup</span></legend>
+          <div className="row three six">{PACES.map(([n], i) => <button key={n} aria-pressed={time === i} onClick={() => setTime(i)}>{n}</button>)}</div>
+        </fieldset>
+        <button className="main big" onClick={start}>{resume ? 'Nouvelle partie' : `Jouer contre ${who.name}`}</button>
         {coach && <Goal />}
-      </div>
+      </section>
     </div>
   )
 }
+const STYLE = { attack: 'Attaquant', solid: 'Solide', trade: 'Simplifie la position', pawns: 'Avance ses pions', none: 'Équilibré' }

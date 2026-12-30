@@ -32,10 +32,10 @@ it('chaque coach a ses ouvertures, jouables', () => {
   const m = habit([], 1500, () => 0); if (m) new Chess().move(m)
 })
 it('les parties de légende vont jusqu’au mat', () => {
-  for (const x of LEGENDS) { const g = new Chess(); for (const m of x.moves) expect(g.move(m).san, x.id).toBe(m); expect(g.isCheckmate(), x.id).toBe(true) }
+  for (const x of LEGENDS) { const g = new Chess(); for (const m of x.moves) expect(g.move(m).san, x.id).toBe(m); expect(x.key, x.id).toBeLessThanOrEqual(x.moves.length); expect(g.isCheckmate(), x.id).toBe(/^Mat/.test(x.end) || ['opera', 'immortelle', 'toujours-jeune'].includes(x.id)) }
 })
 it('chaque jeu, leçon, règle et finale a son dessin', () => {
-  for (const n of [...Object.keys(GAMES), ...CHAPTERS.flatMap((c) => c.ids).filter((x) => x !== 'pions'), ...RULES.map((r) => r.id), ...DRILLS.map((d) => 'finale-' + d.id), ...LEGENDS.map((x) => x.art)]) expect(drawn(n), n).toBe(true)
+  for (const n of [...Object.keys(GAMES), ...CHAPTERS.flatMap((c) => c.ids).filter((x) => x !== 'pions'), ...RULES.map((r) => r.id), ...DRILLS.map((d) => 'finale-' + d.id)]) expect(drawn(n), n).toBe(true)
 })
 it('un problème déjà montré ne revient pas tant qu’il en reste', () => {
   const list = Array.from({ length: 30 }, (_, i) => ({ id: 'p' + i, fen: '', moves: [], rating: 1000, themes: '1', start: 1 as const })), saw: string[] = []

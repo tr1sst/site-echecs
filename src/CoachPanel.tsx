@@ -10,7 +10,7 @@ import { weak, weakest } from './player'
 import { Steps } from './Steps'
 import { Mini } from './Mini'
 import { moments } from './judge'
-import { moodOf, Says } from './Coach'
+import { moodOf, Says, Talk } from './Coach'
 import { coach, quip } from './coachs'
 import { goal, streaks, type Judged } from './progress'
 
@@ -39,12 +39,12 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain, onBest
       {verdict ? (
         <div key={n} className="said">
           <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
-          <Says mood={moodOf(verdict.cat)}><p>{quip(moodOf(verdict.cat), n)}{x?.why || say(verdict.cat, move, n)}</p>{why && <p>{why}</p>}</Says>
+          <Says mood={moodOf(verdict.cat)}><Talk small={quip(moodOf(verdict.cat), n)}>{`${x?.why.replace(/^Mais (.)/, (_, c) => c.toUpperCase()) || say(verdict.cat, move, n)} ${why || ''}`.trim()}</Talk></Says>
           {x && (
             <>
-              <p>{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
-              {x.cause !== 'unclear' && <p className="lesson"><strong>{MECH[x.tactic ?? x.cause].name}.</strong> {again > 2 ? `C’est la ${again}e fois que ça t’arrive, on va travailler ça. ` : ''}{LESSON[x.cause]}</p>}
+              <p className="fine">{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
               <button className="main" onClick={onExplain}>Montre-moi</button>
+              {x.cause !== 'unclear' && <details className="keep"><summary>À retenir : {MECH[x.tactic ?? x.cause].name.toLowerCase()}</summary><p>{again > 2 ? `C’est la ${again}e fois que ça t’arrive, on va travailler ça. ` : ''}{LESSON[x.cause]}</p></details>}
             </>
           )}
           {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}
@@ -81,7 +81,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
     <section className="explain">
       <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ ...shown, track: k, step: 0 }) }}>{n}</button>)}</div>
       {track === 'mech' && <h2>{m.name}</h2>}
-      <p className="story" aria-live="polite">{t.texts[step]}</p>
+      <div className="story" aria-live="polite"><Talk keep={2}>{t.texts[step]}</Talk></div>
       {end > 0 && (
         <div className="row">
           <Steps at={step} end={end} go={go} />
@@ -89,8 +89,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
           <span className="soft">{step} / {end}</span>
         </div>
       )}
-      {!shown.mild && <p className="lesson"><strong>{track === 'mech' ? 'Où regarder.' : 'À retenir.'}</strong> {track === 'mech' ? m.look : LESSON[x.cause]}</p>}
-      {track !== 'mech' && <p className="soft">Et si on jouait autre chose ? Joue directement sur l’échiquier, pour les deux camps.</p>}
+      {!shown.mild && <details className="keep"><summary>{track === 'mech' ? 'Où regarder' : 'À retenir'}</summary><p>{track === 'mech' ? m.look : LESSON[x.cause]}</p></details>}
       <div className="row">
         {track !== 'mech' && <button onClick={onTry}>Tester ma suite</button>}
         {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
@@ -106,8 +105,8 @@ export function Welcome({ elo, streak }: { elo: number; streak: number }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
   return (
     <section className="coach">
-      <Says mood="happy"><p>{who ? `Salut ${who} !` : 'Salut !'} {coach().hello} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p></Says>
-      <p>{w ? <>Ces derniers temps, ton point à travailler, ce sont {MECH[w].weak}. {MECH[w].look}</> : 'Joue tranquillement : je commente chacun de tes coups, et je t’explique quand quelque chose cloche.'}</p>
+      <Says mood="happy"><Talk small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${coach().hello.replace(/ ([A-ZÀ-Ý])/g, (x) => x)}`}</Talk></Says>
+      <p className="fine">{w ? <>À travailler en ce moment : <b>{MECH[w].weak}</b>.</> : 'Je commente chacun de tes coups.'}{streak > 1 && ` ${streak}e jour de suite.`}</p>
     </section>
   )
 }

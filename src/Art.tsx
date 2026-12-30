@@ -7,11 +7,11 @@ const put = (l: string) => l.split(',').filter(Boolean).map((t, i) => {
   const [k, x, y, s, r = 0] = t.trim().split(' ')
   return <image key={i} href={`/pieces/lisse/${k}.svg`} x={+x - +s / 2} y={+y - +s / 2} width={s} height={s} transform={`rotate(${r} ${x} ${y})`} />
 })
-const Star = ({ x, y, r = 8, f = '#fff' }: { x: number; y: number; r?: number; f?: string }) => <path fill={f} d={`M${x} ${y - r}q${r * .2} ${r * .8} ${r} ${r}q${-r * .8} ${r * .2} ${-r} ${r}q${-r * .2} ${-r * .8} ${-r} ${-r}q${r * .8} ${-r * .2} ${r} ${-r}z`} />
-const Go = ({ d }: { d: string }) => <><path d={d} fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="1 9" /></>
-const Hit = ({ x, y, r = 15, f = '#fff' }: { x: number; y: number; r?: number; f?: string }) => <path fill={f} d={[...Array(16)].map((_, i) => { const a = (i * Math.PI) / 8, k = i % 2 ? r * .55 : r; return `${i ? 'L' : 'M'}${(x + k * Math.sin(a)).toFixed(1)} ${(y - k * Math.cos(a)).toFixed(1)}` }).join('') + 'z'} />
-const Ring = ({ x, y, r = 19 }: { x: number; y: number; r?: number }) => <circle cx={x} cy={y} r={r} fill="none" stroke="#fff" strokeWidth="5" />
-const Bar = ({ d }: { d: string }) => <path d={d} fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+const Star = ({ x, y, r = 8, f = 'currentColor' }: { x: number; y: number; r?: number; f?: string }) => <path fill={f} d={`M${x} ${y - r}q${r * .2} ${r * .8} ${r} ${r}q${-r * .8} ${r * .2} ${-r} ${r}q${-r * .2} ${-r * .8} ${-r} ${-r}q${r * .8} ${-r * .2} ${r} ${-r}z`} />
+const Go = ({ d }: { d: string }) => <><path d={d} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray="1 9" /></>
+const Hit = ({ x, y, r = 15, f = 'currentColor' }: { x: number; y: number; r?: number; f?: string }) => <path fill={f} d={[...Array(16)].map((_, i) => { const a = (i * Math.PI) / 8, k = i % 2 ? r * .55 : r; return `${i ? 'L' : 'M'}${(x + k * Math.sin(a)).toFixed(1)} ${(y - k * Math.cos(a)).toFixed(1)}` }).join('') + 'z'} />
+const Ring = ({ x, y, r = 19 }: { x: number; y: number; r?: number }) => <circle cx={x} cy={y} r={r} fill="none" stroke="currentColor" strokeWidth="5" />
+const Bar = ({ d }: { d: string }) => <path d={d} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
 const Say = ({ x, y, t, w = 34 }: { x: number; y: number; t: string; w?: number }) => <g><path fill="#fff" {...solid} d={`M${x - w / 2} ${y - 12}h${w}v24h${-w / 2 + 4}l-8 8v-8h${-w / 2 + 4}z`} /><text x={x} y={y + 7} textAnchor="middle" fontSize="19" fontWeight="800" fill={INK}>{t}</text></g>
 const Heart = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} fill="#ff4d6d" {...solid} d="M0 14C-18 2-16-12-7-12c4 0 6 2 7 6 1-4 3-6 7-6 9 0 11 14-7 26z" />
 const Watch = ({ x, y }: { x: number; y: number }) => <g {...solid}><path fill="#ffd84d" d={`M${x - 5} ${y - 32}h10v9h-10z`} /><circle cx={x} cy={y} r="23" fill="#fff" /><path d={`M${x} ${y}V${y - 13}M${x} ${y}l9 6`} strokeLinecap="round" /></g>
@@ -29,18 +29,18 @@ const ART: Record<string, [string, string, ReactNode?]> = {
   regles: [C.teal, 'wK 48 54 70 -5,wP 88 64 52,wR 124 60 58 6', <Star x={84} y={22} />],
   problemes: [C.violet, 'bK 118 58 68 8', <g {...solid}><path fill="#ffe37a" d="M52 10c-30 0-34 32-14 44v10h28V54c20-12 16-44-14-44z" /><path fill="#fff" d="M39 66h26v10H39zM44 78h16v7H44z" /><path fill="none" d="m44 38 8 8 8-8" /></g>],
   explorer: [C.amber, 'wB 128 60 62 8', <g {...solid}><circle cx="62" cy="50" r="37" fill="#fff" /><path fill="#ff6b5c" d="m62 20 9 30H53z" /><path fill="#cfd8ea" d="m62 80 9-30H53z" /><circle cx="62" cy="50" r="4" fill={INK} /></g>],
-  encore: [C.coral, 'bQ 116 56 66 8', <g {...line} stroke="#fff" strokeWidth="8"><path d="M76 34a30 30 0 1 0 6 26" /><path d="M80 14v22H58" /></g>],
+  encore: [C.coral, 'bQ 116 56 66 8', <g {...line} stroke="currentColor" strokeWidth="8"><path d="M76 34a30 30 0 1 0 6 26" /><path d="M80 14v22H58" /></g>],
   // Jeux
   sprint: [C.coral, 'wN 62 54 76 12', <><Bar d="M6 34h22M2 54h20M8 74h18" /><Watch x={124} y={56} /></>],
   mat: [C.violet, 'bK 80 62 72 72', <><Ring x={80} y={50} r={40} /><Bar d="M80 2v16M80 82v16M32 50h16M112 50h16" /></>],
-  echec: [C.amber, 'bK 112 56 74,wB 34 66 58 -10', <><Hit x={72} y={30} r={24} /><text x="72" y="41" textAnchor="middle" fontSize="30" fontWeight="800" fill="#e0482f">!</text></>],
+  echec: [C.amber, 'bK 112 56 74,wB 34 66 58 -10', <><Hit x={72} y={30} r={24} /><text x="72" y="41" textAnchor="middle" fontSize="30" fontWeight="800" fill={INK}>!</text></>],
   lynx: [C.teal, 'bP 80 82 34', <g {...solid}><path fill="#e08a3c" d="M34 60 30 8l28 18h44l28-18-4 52c-10 18-82 18-92 0z" /><path fill="#fff4b0" d="M44 44c8-12 22-10 28 2-8 10-22 8-28-2zM116 44c-8-12-22-10-28 2 8 10 22 8 28-2z" /><path strokeWidth="6" strokeLinecap="round" d="M58 39v12M102 39v12" /></g>],
   balance: [C.blue, 'wQ 36 40 48,bR 114 54 38,bN 138 54 36', <g {...line} strokeWidth="5"><path d="M80 18v70M58 90h44M34 24l92 14" /><path fill="#ffe37a" d="M10 62h52c-4 18-48 18-52 0zM98 74h54c-4 18-50 18-54 0z" strokeWidth="3" /></g>],
-  memoire: [C.pink, 'wQ 80 52 44', <g {...solid}><path fill="#7a5be0" d="m10 26 34-7 10 54-34 7zM150 26l-34-7-10 54 34 7z" /><path fill="none" stroke="#fff" strokeWidth="4" d="M60 18h40v66H60z" /><text x="33" y="58" fontSize="28" fontWeight="800" fill="#fff" stroke="none" textAnchor="middle">?</text><text x="127" y="58" fontSize="28" fontWeight="800" fill="#fff" stroke="none" textAnchor="middle">?</text></g>],
+  memoire: [C.pink, 'wQ 80 52 44', <g {...solid}><path fill="#7a5be0" d="m10 26 34-7 10 54-34 7zM150 26l-34-7-10 54 34 7z" /><path fill="none" stroke="currentColor" strokeWidth="4" d="M60 18h40v66H60z" /><text x="33" y="58" fontSize="28" fontWeight="800" fill="#fff" stroke="none" textAnchor="middle">?</text><text x="127" y="58" fontSize="28" fontWeight="800" fill="#fff" stroke="none" textAnchor="middle">?</text></g>],
   cases: [C.green, '', <g {...solid}><path fill="#fff" d="m80 44 58 24-58 26-58-26z" /><path fill="#2f7f5c" d="m80 44 29 12-29 13-29-13zM51 81l29-12 29 12-29 13z" /><path fill="#ff5b4d" d="M80 68C62 48 58 40 58 28a22 22 0 0 1 44 0c0 12-4 20-22 40z" /><circle cx="80" cy="28" r="8" fill="#fff" /></g>],
   survie: [C.violet, 'wK 80 66 62', <><Heart x={34} y={36} s={1.200} /><Heart x={80} y={18} s={1.200} /><Heart x={126} y={36} s={1.200} /></>],
   pions: [C.green, 'wP 22 72 44,wP 48 66 48,bP 138 72 44,bP 112 66 48', <g {...solid}><path strokeWidth="5" strokeLinecap="round" d="M80 92V12" /><path fill="#ffe37a" d="M80 12c14-8 20 8 34 0v26c-14 8-20-8-34 0z" /></g>],
-  cavalerie: [C.brown, 'wN 34 62 58 -4,wN 80 52 72 -8,wN 128 62 58 -4', <g fill="#fff" opacity=".7"><circle cx="16" cy="90" r="9" /><circle cx="58" cy="93" r="7" /><circle cx="104" cy="92" r="9" /><circle cx="148" cy="91" r="7" /></g>],
+  cavalerie: [C.brown, 'wN 34 62 58 -4,wN 80 52 72 -8,wN 128 62 58 -4', <g fill="currentColor" opacity=".5"><circle cx="16" cy="90" r="9" /><circle cx="58" cy="93" r="7" /><circle cx="104" cy="92" r="9" /><circle cx="148" cy="91" r="7" /></g>],
   melange: [C.teal, 'wQ 34 34 44 -24,bN 74 66 48 18,wR 112 32 42 30,bB 134 72 42 -20', <><Star x={76} y={22} /><Star x={36} y={80} r={7} /></>],
   sansdame: [C.pink, 'bQ 80 32 52 10', <g {...solid}><path fill="#ffe37a" d="M44 58h72v36H44z" /><path fill="#ff6b5c" d="M72 58h16v36H72zM38 48h84v13H38z" /></g>],
   tour: [C.blue, 'wN 34 40 60', <><Go d="M62 58c20 34 36-40 54-14 12 18-4 30 18 36" /><Star x={136} y={76} r={13} f="#ffe37a" /></>],
@@ -61,13 +61,13 @@ const ART: Record<string, [string, string, ReactNode?]> = {
   defenseur: [C.brown, 'bN 46 56 58,wB 86 60 52 -10,bP 132 62 46', <Hit x={66} y={28} />],
   plan: [C.blue, 'wK 128 56 58', <g {...solid}><path fill="#fff" d="m12 24 26-8 28 8 26-8v62l-26 8-28-8-26 8z" /><path fill="none" stroke="#ff5b4d" strokeDasharray="6 6" d="M22 70c12-26 28 6 38-18 4-10 10-14 22-16" /></g>],
   'avant-poste': [C.green, 'wN 80 38 58,wP 48 78 40,wP 112 78 40', <Bar d="M62 70h36" />],
-  colonne: [C.amber, 'wR 80 70 54', <><path fill="#fff" opacity=".45" d="M58 0h44v100H58z" /><Bar d="M80 38V10M70 20l10-11 10 11" /></>],
+  colonne: [C.amber, 'wR 80 70 54', <><path fill="currentColor" opacity=".35" d="M58 0h44v100H58z" /><Bar d="M80 38V10M70 20l10-11 10 11" /></>],
   fou: [C.violet, 'wB 46 56 66,bB 114 56 66', <Say x={80} y={22} t="?" w={28} />],
   echanger: [C.teal, 'wN 36 56 60,bB 124 56 60', <Bar d="M66 42h26l-7-7M94 66H68l7 7" />],
   'mat-dame': [C.coral, 'wQ 50 54 72,bK 116 62 56', <Star x={86} y={22} f="#ffe37a" />],
   'mat-tour': [C.blue, 'wR 44 56 62,bK 122 60 56', <Bar d="M82 10v80" />],
   opposition: [C.green, 'wK 38 54 66,bK 122 54 66', <Bar d="M74 54h12" />],
-  carre: [C.amber, 'wP 32 70 42,bK 126 40 54', <path d="M54 14h44v72H54z" fill="none" stroke="#fff" strokeWidth="5" strokeDasharray="10 8" />],
+  carre: [C.amber, 'wP 32 70 42,bK 126 40 54', <path d="M54 14h44v72H54z" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray="10 8" />],
   lucena: [C.brown, 'wK 40 34 46,wR 124 38 46', <path {...solid} fill="#fff" d="M8 62h144v12h-14c0-14-24-14-24 14H92c0-20-24-20-24 0H46c0-28-24-28-24-14H8z" />],
   philidor: [C.pink, 'bR 80 40 52,bK 128 60 50', <><Bar d="M8 74h144" /><path {...solid} fill="#ffe37a" d="M14 22h36v24c0 16-18 22-18 22S14 62 14 46z" /></>],
   'deux-tours': [C.violet, 'wR 36 40 54,wR 74 64 54,bK 130 52 54'],
@@ -82,7 +82,7 @@ const ART: Record<string, [string, string, ReactNode?]> = {
   rdame: [C.pink, 'wQ 80 50 56', <Bar d="M46 50H18M114 50h28M52 28 36 12M108 28l16-16M52 74 36 90M108 74l16 16" />],
   rcavalier: [C.green, 'wN 40 62 60', <><Bar d="M74 80h44V34M106 46l12-13 12 13" /><Star x={136} y={18} /></>],
   roi: [C.teal, 'wK 80 50 50', <Ring x={80} y={50} r={40} />],
-  defense: [C.brown, 'wN 58 54 54,wP 104 64 48', <path fill="none" stroke="#fff" strokeWidth="6" d="M28 12h104v34c0 30-52 46-52 46S28 76 28 46z" />],
+  defense: [C.brown, 'wN 58 54 54,wP 104 64 48', <path fill="none" stroke="currentColor" strokeWidth="6" d="M28 12h104v34c0 30-52 46-52 46S28 76 28 46z" />],
   roque: [C.blue, 'wK 58 56 62,wR 108 60 56', <Bar d="M40 16c26-12 60-12 82 0M110 8l13 8-13 7M52 24l-13-8 13-7" />],
   pat: [C.pink, 'bK 80 60 60', <><Say x={122} y={26} t="0" w={28} /><Bar d="M44 36v44M116 50v30" /></>],
   promotion: [C.amber, 'wP 34 66 46,wQ 118 48 70', <><Bar d="M58 58h20l-8-8M78 58l-8 8" /><Star x={76} y={24} /></>],
@@ -98,5 +98,5 @@ export function Art({ name }: { name: string }) {
   const [color, pieces, extra] = ART[ALIAS[name] ?? name]
   // Les décors passent derrière les pièces, sauf ceux qui les tiennent.
   const over = ['sansdame', 'balance', 'regles'].includes(name)
-  return <svg className="art" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden><path fill={color} d="M0 0h160v100H0z" /><circle cx="80" cy="56" r="62" fill="#fff" opacity=".2" />{!over && extra}{put(pieces)}{over && extra}</svg>
+  return <svg className="art" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" style={{ color, background: `color-mix(in srgb, ${color} 26%, #fff)` }} aria-hidden>{!over && extra}{put(pieces)}{over && extra}</svg>
 }

@@ -1,18 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { Chess } from 'chess.js'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
 import { signedIn } from './games'
 import { clearOver, running } from './history'
 import { Icon } from './Icon'
 import { hasServer } from './lock'
-import { Cell } from './Mini'
+import { Cell, Mini } from './Mini'
 import { due } from './openings'
-import { Face } from './Coach'
+import { Face, tint } from './Coach'
 import { coach } from './coachs'
 import { Art } from './Art'
 import { Tile } from './Tile'
-import { daySteps, enter, flame, player, solvedToday, STARTS, today } from './player'
+import { daily, daySteps, enter, flame, player, solvedToday, STARTS, today } from './player'
 import { goal } from './progress'
-import { slips } from './puzzles'
+import { fetchAll, slips, type Puzzle } from './puzzles'
 import { load, save } from './settings'
 
 export const Way = ({ href, k, dark, title, sub, onClick }: { href: string; k: string; dark?: boolean; title: string; sub: ReactNode; onClick?: () => void }) => (
@@ -25,15 +26,25 @@ function Week() {
   const f = flame(), monday = (new Date().getDay() + 6) % 7
   return (
     <div className="week">
-      <p><b>{f.n}</b> jour{f.n > 1 && 's'} de suite{f.best > f.n && <span className="soft">, record {f.best}</span>}</p>
+      <p><Fire /><b>{f.n}</b> jour{f.n > 1 && 's'}</p>
       <ol aria-hidden>{'LMMJVSD'.split('').map((d, i) => <li key={i} className={(i % 2 ? 'dark' : '') + (i === monday ? ' now' : '')}>{i <= monday && monday - i < f.n ? <Fire /> : d}</li>)}</ol>
     </div>
   )
 }
 
-/** Le portrait du coach sur un fond de couleur. */
-const Portrait = () => <span className="art portrait"><Face mood="happy" /></span>
-const Daily = () => <Tile href="#problemes=jour" art={<Art name="jour" />} title="Problème du jour" sub={solvedToday() ? 'Résolu, bravo' : 'Un nouveau chaque jour'} />
+/** La vraie position du jour. */
+function Daily() {
+  const [p, setP] = useState<Puzzle>()
+  useEffect(() => { fetchAll().then((l) => setP(daily(l)), () => {}) }, [])
+  const at = p && new Chess(p.fen)
+  if (at) at.move(p!.moves[0])
+  return (
+    <a className="daily" href="#problemes=jour">
+      {at ? <Mini fen={at.fen()} flipped={at.turn() === 'b'} /> : <span className="mini" />}
+      <span><strong>Problème du jour</strong><small>{solvedToday() ? 'Résolu, bravo' : at ? `Aux ${at.turn() === 'w' ? 'Blancs' : 'Noirs'} de jouer` : ' '}</small></span>
+    </a>
+  )
+}
 
 /** Trois petites choses à faire aujourd'hui. */
 function Today({ lesson }: { lesson: string }) {
@@ -50,7 +61,7 @@ function Again() {
   const x = slips().at(-1)
   if (!x) return null
   const black = x.fen.split(' ')[1] === 'b'
-  return <a className="way again" href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}><Art name="encore" /><span><strong>Refais l’histoire</strong><small>Tu as eu cette position, avec les {black ? 'Noirs' : 'Blancs'}. Trouve mieux que la dernière fois.</small></span></a>
+  return <a className="way again" href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}><Art name="encore" /><span><strong>Refais l’histoire</strong><small>Une de tes erreurs, avec les {black ? 'Noirs' : 'Blancs'}</small></span></a>
 }
 
 export function Home() {
@@ -61,28 +72,31 @@ export function Home() {
     <main className="home">
       <header>
         <h1>{h < 5 || h > 17 ? 'Bonsoir' : 'Bonjour'}{who && ` ${who}`}</h1>
+        <Week />
         <a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a>
       </header>
-      <div className="tiles hub">
-        {game && <Tile href="#jouer" art={game.vs ? <Portrait /> : <Art name="deux" />} title="Reprendre ta partie" sub={`Coup ${game.n}, ${game.vs ? `contre ${coach().name}` : 'à deux'}`} />}
-        {!game && <Tile href="#coach" art={<Portrait />} title={`Jouer contre ${coach().name}`} sub="Ton coach s’adapte à ton niveau" onClick={clearOver} />}
-        <Tile href="#en-ligne" art={<Art name="enligne" />} title="Jouer en ligne" sub={hasServer ? 'Choisis ton temps' : 'Pas encore activé'} />
-        <Tile href="#amis" art={<Art name="ami" />} title="Inviter un ami" sub={hasServer ? 'Par pseudo ou par lien' : 'Pas encore activé'} />
-        <Daily />
-        <Tile href="#jeux" art={<Art name="jeux" />} title="Jeux" sub="Rapides ou plus longs" />
-        <Tile href={later ? '#apprendre=revoir' : '#apprendre'} art={<Art name="apprendre" />} title="Apprendre" sub={later ? `${later} variante${later > 1 ? 's' : ''} à revoir` : 'Une leçon courte'} />
-        <Tile href="#tournois" art={<Art name="tournois" />} title="Tournois" sub={hasServer ? 'Tous les soirs dès 19 h' : 'Pas encore activé'} />
-        <Tile href="#regarder" art={<Art name="regarder" />} title="Regarder" sub="Les parties des autres" />
-        {!game && <Tile href="#jouer=deux" art={<Art name="deux" />} title="À deux ici" sub="Chacun son tour" onClick={clearOver} />}
-        {game && <Tile href="#analyse" art={<Art name="explorer" />} title="Analyse" sub="Une position à tester" />}
-      </div>
-      <div className="trio">
-        <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
-        <section>
-          <Week />
-          <p className="dare">{g.achieved ? 'Défi du jour réussi. Le prochain arrive demain.' : <><strong>Défi du jour.</strong> {g.text}</>}</p>
-          {me.start < 500 && !load<string[]>('leconsfinies', []).includes('regles-defi') && <a href="#regles">Continuer les règles</a>}
-        </section>
+      <div className="board-home">
+        <div className="main-col">
+          <a className="hero" href={game ? '#jouer' : '#coach'} onClick={game ? undefined : clearOver} style={{ background: tint(coach().id) }}>
+            <Face mood="happy" />
+            <span><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${coach().name}` : 'à deux'}` : `${me.elo} Elo`}</small><strong>{game ? 'Ta partie t’attend' : `Jouer contre ${coach().name}`}</strong><em>{game ? 'Reprendre' : 'Jouer'}</em></span>
+          </a>
+          <div className="tiles">
+            <Tile href="#en-ligne" art={<Art name="enligne" />} title="En ligne" sub={hasServer ? 'Choisis ton temps' : 'Pas encore activé'} />
+            <Tile href="#amis" art={<Art name="ami" />} title="Un ami" sub={hasServer ? 'Pseudo ou lien' : 'Pas encore activé'} />
+            <Tile href="#jeux" art={<Art name="jeux" />} title="Jeux" sub="Rapides ou longs" />
+            <Tile href={later ? '#apprendre=revoir' : '#apprendre'} art={<Art name="apprendre" />} title="Apprendre" sub={later ? `${later} à revoir` : 'Une leçon courte'} />
+            <Tile href="#tournois" art={<Art name="tournois" />} title="Tournois" sub={hasServer ? 'Dès 19 h' : 'Pas encore activé'} />
+            <Tile href="#regarder" art={<Art name="regarder" />} title="Regarder" sub="Direct et légendes" />
+            {!game && <Tile href="#jouer=deux" art={<Art name="deux" />} title="À deux ici" sub="Sur cet écran" onClick={clearOver} />}
+            <Tile href="#analyse" art={<Art name="explorer" />} title="Analyse" sub="Tester une position" />
+          </div>
+        </div>
+        <div className="side-col">
+          <Daily />
+          <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
+          <p className="dare"><small>Défi du jour</small>{g.achieved ? 'Réussi ! Le prochain arrive demain.' : g.text}</p>
+        </div>
       </div>
       <Again />
       <Games key={today() + String(signedIn())} />
