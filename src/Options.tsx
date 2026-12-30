@@ -56,7 +56,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
         <details>
           <summary>À propos</summary>
-          <p>Site libre, sous licence GPL-3.0. Les règles utilisent chess.js (BSD-2-Clause). Police Red Hat Display (OFL).</p>
+          <p>Site libre, sous licence GPL-3.0 : <a href="https://github.com/tr1sst/site-echecs">voir son code source</a>. Les règles utilisent chess.js (BSD-2-Clause). Police Red Hat Display (OFL).</p>
           <p>L’ordinateur et l’évaluation utilisent <a href="https://stockfishchess.org">Stockfish 19</a>, sous licence <a href="/engine/LICENSE.txt">GPL-3.0</a>, dans sa version web <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a> 19.0.2 (code source sur cette page).</p>
           <p>Tes données : réglages, progrès et parties contre l’ordinateur restent dans ce navigateur, comme tes révisions et tes brouillons de leçons. Un compte en ligne enregistre ton e-mail, ton pseudo, ton pays, tes parties tes amis et les leçons que tu publies. Tu peux le supprimer depuis la page En ligne.</p>
           <p>Drapeaux : <a href="https://github.com/lipis/flag-icons">flag-icons</a> (MIT). Jeu en ligne : supabase-js (MIT).</p>
