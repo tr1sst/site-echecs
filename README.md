@@ -1,6 +1,6 @@
 # Échecs
 
-Site d'échecs libre, en français. Étape 3 : partie contre l’ordinateur ou à deux, barre d’évaluation, coach et explication des erreurs.
+Site d'échecs libre, en français. Étape 4 : partie contre l’ordinateur ou à deux, barre d’évaluation, coach, indices et problèmes.
 
 ## Lancer le site chez soi
 
@@ -15,4 +15,5 @@ Site d'échecs libre, en français. Étape 3 : partie contre l’ordinateur ou �
 ## Licence
 
 GPL-3.0 (voir `LICENSE`). Le moteur est Stockfish 19 (GPL-3.0), version stockfish.js 19.0.2 : https://github.com/nmrugg/stockfish.js
+Les problèmes viennent de la base de Lichess (CC0) : https://database.lichess.org/#puzzles
 Les pièces ont leurs propres licences, listées dans Paramètres, À propos.

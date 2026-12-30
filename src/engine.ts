@@ -1,6 +1,6 @@
 import { parseInfo, type Line } from './levels'
 
-type Job = { moves: string[]; go: string; options: string[]; info?: (l: Line) => void; done?: (best: string, lines: Line[]) => void }
+type Job = { fen?: string; moves: string[]; go: string; options: string[]; info?: (l: Line) => void; done?: (best: string, lines: Line[]) => void }
 
 /** Un Stockfish dans son propre Web Worker. Une nouvelle demande remplace la précédente. */
 export class Engine {
@@ -32,7 +32,7 @@ export class Engine {
     this.lines = []
     if (!j) return
     for (const o of j.options) this.w.postMessage(o)
-    this.w.postMessage('position startpos' + (j.moves.length ? ' moves ' + j.moves.join(' ') : ''))
+    this.w.postMessage('position ' + (j.fen ? 'fen ' + j.fen : 'startpos') + (j.moves.length ? ' moves ' + j.moves.join(' ') : ''))
     this.w.postMessage('go ' + j.go)
   }
   private read(l: string) {

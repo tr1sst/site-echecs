@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Options } from './Options'
 import { Play } from './Play'
+import { Puzzles } from './Puzzles'
 import { useSettings } from './settings'
 import './style.css'
 
@@ -14,14 +15,15 @@ function App() {
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
-  const options = page === '#parametres'
+  const here = ['#problemes', '#parametres'].includes(page) ? page : '#jouer'
   return (
     <>
       <nav>
-        <a href="#jouer" aria-current={options ? undefined : 'page'}>Jouer</a>
-        <a href="#parametres" aria-current={options ? 'page' : undefined}>Paramètres</a>
+        {[['#jouer', 'Jouer'], ['#problemes', 'Problèmes'], ['#parametres', 'Paramètres']].map(([h, n]) => (
+          <a key={h} href={h} aria-current={here === h ? 'page' : undefined}>{n}</a>
+        ))}
       </nav>
-      {options ? <Options s={s} set={set} /> : <Play s={s} set={set} />}
+      {here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles s={s} /> : <Play s={s} set={set} />}
     </>
   )
 }

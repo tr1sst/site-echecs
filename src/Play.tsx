@@ -1,4 +1,4 @@
-import { Chess, type Move } from 'chess.js'
+import { Chess, type Move, type Square } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
 import { CATS, ended, explain, isError, judge, type Verdict } from './coach'
@@ -6,6 +6,7 @@ import { CoachCard, Explain, Goal, Summary, type Shown } from './CoachPanel'
 import { Engine } from './engine'
 import { EvalBar, type Eval } from './EvalBar'
 import { choose, LEVELS, negate, options, type Line } from './levels'
+import type { Slip } from './puzzles'
 import { record, streaks, type Judged } from './progress'
 import { french, replay, status } from './rules'
 import { load, save, type Settings } from './settings'
@@ -15,8 +16,6 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 /** `level` absent : partie à deux sur le même écran. */
 type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean }
 type Notes = Record<string, Line[]>
-/** Les erreurs du joueur, gardées pour les lui reproposer en problèmes. */
-type Slip = { fen: string; played: string; best: string }
 
 const savedMoves = () => {
   const m = load<string[]>('partie', [])
@@ -32,6 +31,7 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
   const [stream, setStream] = useState<Eval>()
   const [book, setBook] = useState<Set<string>>()
   const [shown, setShown] = useState<Shown>()
+  const [hint, setHint] = useState({ key: '', n: 0 })
   const [news, setNews] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const engines = useRef<{ judge?: Engine; rival?: Engine }>({})
@@ -72,7 +72,8 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
 
   // Analyse : d'abord la position affichée, puis celles qui manquent encore au coach.
   const keys = useMemo(() => [''].concat(moves.map((_, i) => moves.slice(0, i + 1).map((m) => m.lan).join(' '))), [moves])
-  const wanted = !game || (s.bar === 'off' && !s.coach) ? -1
+  const hints = hint.key === fen ? hint.n : 0
+  const wanted = !game || (s.bar === 'off' && !s.coach && !hints) ? -1
     : !notes[keys[ply]] ? ply : s.coach ? keys.findLastIndex((k) => !notes[k]) : -1
   const target = wanted < 0 ? undefined : keys[wanted]
   useEffect(() => {
@@ -157,6 +158,7 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
   const over = live && st.over
   const track = shown?.x[shown.track]
   const next = track?.moves[shown!.step]
+  const tip = vs && live && !st.over && !thinking && hints ? notes[keys[ply]]?.[0].move : undefined
   const flipped = vs ? (game.me === 'b') !== game.flip : s.side === 'turn' ? turn === 'b' : s.side === 'b'
   const text = !live ? `Coup ${ply} sur ${sans.length}` : vs && !st.over ? (thinking ? 'L’ordinateur réfléchit' : `À toi de jouer${g.isCheck() ? ' : échec au roi' : ''}`) : st.text
 
@@ -169,6 +171,8 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
           arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' }} />
       ) : (
         <Board fen={fen} last={last} flipped={flipped} s={s} onMove={game && live && !st.over && !thinking ? add : undefined}
+          hint={tip?.slice(0, 2) as Square | undefined}
+          arrow={tip && hints > 1 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
           badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
       )}
       <aside>
@@ -208,6 +212,9 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
             )}
             <div className="row">
               {sans.length > (vs && game.me === 'b' ? 1 : 0) && live && <button onClick={undo}>Annuler le coup</button>}
+              {vs && live && !st.over && !thinking && hints < 2 && (
+                <button onClick={() => { setHint({ key: fen, n: hints + 1 }); setGame({ ...game, helped: true }) }}>Indice</button>
+              )}
               <button onClick={() => (vs ? setGame({ ...game, flip: !game.flip }) : set({ side: flipped ? 'w' : 'b' }))}>Retourner</button>
               <button className={sure || st.over ? 'main' : ''} onBlur={() => setSure(false)}
                 onClick={() => (sure || st.over || !sans.length ? (cut(0), setGame(null)) : setSure(true))}>

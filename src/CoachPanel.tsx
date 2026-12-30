@@ -2,6 +2,8 @@ import type { Move } from 'chess.js'
 import { useEffect, useState } from 'react'
 import { accuracy, CATS, explain, isError, LESSON, say, type Cat, type Cause, type Explanation, type Verdict } from './coach'
 import type { Line } from './levels'
+import { save } from './settings'
+import { slips } from './puzzles'
 import { goal, streaks, type Judged } from './progress'
 
 export const Badge = ({ cat }: { cat: Cat }) => <span className="badge" style={{ background: CATS[cat].color }} aria-hidden>{CATS[cat].icon}</span>
@@ -103,7 +105,8 @@ export function Summary({ all, lines, me, names, news, helped }: {
         <>
           <p><strong>Point fort.</strong> {strength(mine.map((x) => x.verdict!), streaks(mine).top)}</p>
           <p><strong>Ton objectif.</strong> {worst ? LESSON[worst[0]] : NEXT}</p>
-          {helped && <p className="soft">Partie avec des coups repris : elle ne compte pas pour les records.</p>}
+          {slips().length > 0 && <a href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}>Prendre ma revanche sur mes erreurs</a>}
+          {helped && <p className="soft">Partie avec un indice ou un coup repris : elle ne compte pas pour les records.</p>}
         </>
       )}
       <p className="soft">Choisis un coup dans la liste pour le revoir.</p>

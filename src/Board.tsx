@@ -27,9 +27,9 @@ function track(old: Piece[], g: Chess, last: Last) {
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ fen, last, flipped, s, onMove, badge, arrow }: {
+export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
   fen: string; last?: Last; flipped: boolean; s: Settings
-  badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }
+  badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }; hint?: Square
   onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
 }) {
   const g = useMemo(() => new Chess(fen), [fen])
@@ -112,6 +112,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow }: {
         if (q === last?.from || q === last?.to || q === sel) c.push('hl')
         if (targets.has(q)) c.push(targets.get(q)!.captured ? 'take' : 'dot')
         if (q === hover && targets.has(q)) c.push('over')
+        if (q === hint) c.push('hint')
         if (q === king) c.push('check')
         if (x === cur.x && y === cur.y) c.push('cur')
         return (

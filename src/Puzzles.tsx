@@ -1,0 +1,189 @@
+import { Chess, type Move, type Square } from 'chess.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Board } from './Board'
+import { ended, explain, judge, type Explanation } from './coach'
+import { Engine } from './engine'
+import { describe } from './facts'
+import type { Line } from './levels'
+import { choose, fetchAll, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
+import { load, save, type Settings } from './settings'
+import { play } from './sound'
+
+type Wrong = { move: Move; text?: string; x?: Explanation; step: number }
+const BRAVO = ['Bravo, bien trouvé !', 'Exactement !', 'Superbe.', 'Bien vu !', 'Tu l’as trouvé.']
+const line = (fen: string, moves: string[]) => { const g = new Chess(fen); return moves.map((m) => g.move(m)) }
+
+export function Puzzles({ s }: { s: Settings }) {
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = load<Filter>('filtre', { theme: 'all', level: 'mine' })
+    return f.theme === 'revanche' && !slips().length ? { ...f, theme: 'all' } : f
+  })
+  const [list, setList] = useState<Puzzle[]>()
+  const [failed, setFailed] = useState(false)
+  const [score, setScore] = useState(results)
+  const [cur, setCur] = useState<Puzzle>()
+  const [step, setStep] = useState(0)
+  const [first, setFirst] = useState<'clean' | 'helped' | 'miss'>('clean')
+  const [hint, setHint] = useState(0)
+  const [wrong, setWrong] = useState<Wrong>()
+  const [reveal, setReveal] = useState(false)
+  const [other, setOther] = useState<Move>() // autre coup accepté à la place de la solution
+  const [gain, setGain] = useState(0)
+  const [demo, setDemo] = useState<number>()
+  const engine = useRef<Engine>(undefined)
+  const cancel = useRef<() => void>(undefined)
+
+  const next = (from = list, f = filter) => {
+    cancel.current?.()
+    setCur(from && choose(from, f, results(), cur?.id))
+    setStep(0); setFirst('clean'); setHint(0); setWrong(undefined); setReveal(false); setOther(undefined); setGain(0); setDemo(undefined)
+  }
+  useEffect(() => {
+    let on = true
+    fetchAll().then((l) => { if (on) { setList(l); next(l) } }, () => on && setFailed(true))
+    return () => { on = false; engine.current?.quit(); engine.current = undefined }
+  }, []) // eslint-disable-line
+
+  const all = useMemo(() => (cur ? line(cur.fen, cur.moves) : []), [cur])
+  const theme = THEMES[filter.theme]
+  const shownDemo = useMemo(() => (theme ? line(theme.fen, theme.moves.split(' ')) : []), [theme])
+  const last = other ?? all[step - 1]
+  const fen = last?.after ?? cur?.fen
+  const solved = !!cur && (!!other || step === all.length)
+  const mine = !!cur && !solved && step % 2 === cur.start
+  const me = cur ? (all[cur.start].color) : 'w'
+  const noise = (m: Move) => s.sound && play(/[+#]/.test(m.san) ? 'check' : m.captured ? 'capture' : 'move')
+
+  // Coups de l'adversaire, et solution montrée à la demande.
+  useEffect(() => {
+    if (!cur || solved || wrong || demo !== undefined || (mine && !reveal)) return
+    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, reveal ? 1100 : step ? 450 : 800)
+    return () => clearTimeout(id)
+  }, [cur, step, solved, mine, reveal, wrong, demo]) // eslint-disable-line
+  // Exemple animé d'un thème.
+  useEffect(() => {
+    if (demo === undefined || demo >= shownDemo.length) return
+    const id = setTimeout(() => { noise(shownDemo[demo]); setDemo(demo + 1) }, demo ? 2600 : 1200)
+    return () => clearTimeout(id)
+  }, [demo, shownDemo]) // eslint-disable-line
+
+  const finish = (how: 'win' | 'helped' | 'miss') => {
+    if (!cur!.rating) return
+    const r = settle(results(), cur!, how)
+    save('problemes', r)
+    setGain(r.score - score.score)
+    setScore(r)
+  }
+  const succeed = () => {
+    if (first === 'clean') finish('win')
+    else if (first === 'helped') finish('helped')
+    if (!cur!.rating) forget(cur!.fen)
+  }
+
+  const tryMove = (m: { from: Square; to: Square; promotion?: string }) => {
+    const done = new Chess(fen!).move(m), want = all[step]
+    noise(done)
+    setHint(0)
+    if (done.lan === want.lan) {
+      setStep(step + 1)
+      if (step + 1 === all.length) succeed()
+      return
+    }
+    if (done.san.endsWith('#')) { setOther(done); return succeed() }
+    setWrong({ move: done, step: 0 })
+    const miss = () => { if (first === 'clean') { setFirst('miss'); finish('miss') } }
+    if (cur!.rating) miss()
+    // Stockfish compare la position avant et après, pour montrer pourquoi le coup échoue.
+    const e = (engine.current ??= new Engine(() => setWrong((w) => w && { ...w, text: 'Ce n’est pas le bon coup. Stockfish n’a pas pu démarrer pour expliquer pourquoi.' })))
+    const ask = (at: string, then: (l: Line[]) => void) => {
+      const g = new Chess(at)
+      if (g.isGameOver()) return then(ended(g))
+      cancel.current = e.ask({ fen: at, moves: [], go: 'depth 16 movetime 700', options: ['setoption name MultiPV value 1'], done: (_, l) => then(l) })
+    }
+    ask(done.before, (pre) => ask(done.after, (post) => {
+      const v = judge(done, pre, post, undefined, false)
+      if (!cur!.rating && v.loss <= 0.02) { setWrong(undefined); setOther(done); return succeed() }
+      if (!cur!.rating) miss()
+      if (v.loss <= 0.05) return setWrong({ move: done, step: 0, text: 'Ton coup tient la route, mais il y a nettement plus fort. Cherche encore.' })
+      setWrong({ move: done, step: 0, x: explain(done, pre, post, v) })
+    }))
+  }
+
+  const change = (f: Filter) => { setFilter(f); save('filtre', f); next(list, f) }
+  const mistakes = slips().length
+  const track = wrong?.x?.punish
+  const shownMove = track && track.moves[wrong!.step]
+  const board = demo !== undefined
+    ? { fen: demo ? shownDemo[demo - 1].after : theme.fen, last: shownDemo[demo - 1], flipped: false }
+    : { fen: wrong ? (wrong.step ? track!.moves[wrong.step - 1].after : wrong.move.after) : fen ?? new Chess().fen(), last: wrong ? (wrong.step ? track!.moves[wrong.step - 1] : wrong.move) : last, flipped: me === 'b' }
+  const target = mine && hint ? all[step] : undefined
+  const names = cur ? [...cur.themes].map((t) => THEMES[t].name).join(', ') : ''
+
+  return (
+    <main className="play nobar">
+      <Board {...board} s={s} onMove={mine && !wrong && !reveal && demo === undefined ? tryMove : undefined}
+        hint={target?.from}
+        arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 1 ? { from: target.from, to: target.to, bad: false } : undefined} />
+      <aside>
+        <div className="filters">
+          <label>Thème
+            <select value={filter.theme} onChange={(e) => change({ ...filter, theme: e.target.value })}>
+              <option value="all">Tous</option>
+              {(mistakes > 0 || filter.theme === 'revanche') && <option value="revanche">Revanche : mes erreurs</option>}
+              {Object.entries(THEMES).sort(([a], [b]) => +/\d/.test(b) - +/\d/.test(a)).map(([k, t]) => <option key={k} value={k}>{t.name}</option>)}
+            </select>
+          </label>
+          {filter.theme !== 'revanche' && (
+            <label>Difficulté
+              <select value={filter.level} onChange={(e) => change({ ...filter, level: e.target.value as Filter['level'] })}>
+                {Object.entries(LEVELS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {theme && <p className="soft">{theme.text}</p>}
+        {failed ? <p role="alert">Les problèmes n’ont pas pu être chargés. Recharge la page.</p> : demo !== undefined ? (
+          <section className="coach">
+            <p className="story" aria-live="polite">{demo ? describe(shownDemo[demo - 1], 'w', shownDemo[demo - 2]).text : 'Exemple : tu as les Blancs.'}</p>
+            <div className="row">
+              <button className="main" onClick={() => setDemo(undefined)}>Revenir au problème</button>
+              {demo === shownDemo.length && <button onClick={() => setDemo(0)}>Revoir</button>}
+            </div>
+          </section>
+        ) : !list ? null : !cur ? (
+          <p className="status">{filter.theme === 'revanche' ? 'Toutes tes erreurs sont corrigées. Bravo !' : 'Aucun problème pour ces filtres.'}</p>
+        ) : (
+          <section className="coach">
+            <p className="status" role="status">
+              {solved ? (reveal ? 'Voilà la solution.' : BRAVO[cur.id.charCodeAt(1) % BRAVO.length])
+                : wrong ? 'Pas celui-là.' : reveal ? 'Regarde bien.' : mine && step > cur.start ? 'Oui ! Et maintenant ?'
+                : `Trouve le meilleur coup des ${me === 'w' ? 'Blancs' : 'Noirs'}.`}
+            </p>
+            {wrong && !solved && (
+              <>
+                <p aria-live="polite">{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</p>
+                {track && track.moves.length > 0 && (
+                  <div className="row">
+                    <button aria-label="Précédent" disabled={!wrong.step} onClick={() => setWrong({ ...wrong, step: wrong.step - 1 })}>←</button>
+                    <button aria-label="Suivant" disabled={wrong.step >= track.moves.length} onClick={() => setWrong({ ...wrong, step: wrong.step + 1 })}>→</button>
+                    <span className="soft">{wrong.step} / {track.moves.length}</span>
+                  </div>
+                )}
+              </>
+            )}
+            {solved && names && <p>{names}</p>}
+            {solved && gain !== 0 && first === 'clean' && <p className="news">Score +{gain}</p>}
+            <div className="row">
+              {solved ? <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
+                : wrong ? <button className="main" onClick={() => { cancel.current?.(); setWrong(undefined) }}>Réessayer</button>
+                : mine && !reveal && hint < 2 && <button onClick={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}>Indice</button>}
+              {!solved && !reveal && first !== 'clean' && <button onClick={() => { cancel.current?.(); setWrong(undefined); setHint(0); setReveal(true) }}>Voir la solution</button>}
+              {!solved && !wrong && theme && <button onClick={() => setDemo(0)}>Voir un exemple</button>}
+            </div>
+          </section>
+        )}
+        <p className="soft score">Ton score : <strong>{score.score}</strong>{score.streak > 1 ? ` · Série : ${score.streak}` : ''}{score.best > 1 ? ` · Record : ${score.best}` : ''}</p>
+      </aside>
+    </main>
+  )
+}

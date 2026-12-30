@@ -58,6 +58,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           <summary>À propos</summary>
           <p>Site libre, sous licence GPL-3.0. Les règles utilisent chess.js (BSD-2-Clause). Police Red Hat Display (OFL).</p>
           <p>L’ordinateur et l’évaluation utilisent <a href="https://stockfishchess.org">Stockfish 19</a>, sous licence <a href="/engine/LICENSE.txt">GPL-3.0</a>, dans sa version web <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a> 19.0.2 (code source sur cette page).</p>
+          <p>Problèmes : sélection de la <a href="https://database.lichess.org/#puzzles">base de Lichess</a> (CC0, domaine public). Le thème « surcharge » est repéré par nos soins.</p>
           <p>Ouvertures connues : base <a href="https://github.com/lichess-org/chess-openings">chess-openings</a> de Lichess (domaine public).</p>
           <p>Pièces :</p>
           <ul>{PIECES.map((p) => <li key={p.id}>{p.credit}</li>)}</ul>

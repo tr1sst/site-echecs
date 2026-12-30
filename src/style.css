@@ -80,6 +80,10 @@ thead th { text-align: center; color: var(--soft); font-size: 14px }
 .pc.mark { z-index: 3; transition: none; animation: pop 200ms ease-out }
 .pc.mark .badge { position: absolute; top: 2%; right: 2%; width: 38%; height: 38%; font-size: max(9px, 2.3cqw); box-shadow: 0 0 0 1px #fff }
 @keyframes pop { from { opacity: 0 } }
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.filters label { display: grid; gap: 4px; margin: 0; color: var(--soft); font-size: 14px }
+select { font: 500 15px 'Red Hat Display Variable', sans-serif; color: var(--text); background: var(--fill); border: 0; border-radius: 8px; height: 42px; padding: 0 8px; width: 100%; min-width: 0; text-overflow: ellipsis }
+.score strong { color: var(--text) }
 .arrow { position: absolute; inset: 0; z-index: 4; pointer-events: none; fill: #1c8a71; opacity: .8 }
 .arrow.bad { fill: #cf4437 }
 
@@ -103,6 +107,7 @@ details p, details ul { margin-top: 12px }
 .sq { position: relative; --bgc: var(--sl); --ink: var(--sd); background: var(--bgc) }
 .sq.d { --bgc: var(--sd); --ink: var(--sl) }
 .sq.hl { background: color-mix(in srgb, var(--bgc) 55%, #f2c53d) }
+.sq.hint { background: color-mix(in srgb, var(--bgc) 30%, #35c29a) }
 .sq::after { content: ''; position: absolute; inset: 0; pointer-events: none }
 .sq.dot::after { inset: 35%; border-radius: 50%; background: #0b135440 }
 .sq.take::after { border-radius: 50%; border: 1cqw solid #0b135440 }
