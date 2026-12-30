@@ -161,7 +161,8 @@ time.low.on { background: #cf4437; color: #fff }
 @media (max-width: 820px) {
   .play.online { grid-template-columns: minmax(0, 1fr) }
   .player { padding: 0 16px }
-  nav { padding: 14px 16px; gap: clamp(12px, 5vw, 28px) }
+  nav a { padding: 8px 0 }
+  nav { padding: 8px 16px; gap: clamp(12px, 5vw, 28px) }
   .play, .options { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 0 32px }
   .play .board { max-width: calc(100dvh - 150px); margin: auto; border-radius: 0 }
   .play.nobar { grid-template-columns: minmax(0, 1fr) }
