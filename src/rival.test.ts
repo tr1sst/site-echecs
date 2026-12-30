@@ -42,3 +42,11 @@ it('un problème déjà montré ne revient pas tant qu’il en reste', () => {
   for (let i = 0; i < 30; i++) saw.push(choose(list, { theme: 'all', level: 'mine' }, { score: 1000, streak: 0, best: 0, solved: [] }, undefined, Math.random, saw)!.id)
   expect(new Set(saw).size).toBe(30)
 })
+it('chaque coup des légendes est commenté', async () => {
+  const { TALES, comment } = await import('./recits'), { Chess: C } = await import('chess.js')
+  for (const x of LEGENDS) {
+    const g = new C(); x.moves.forEach((m) => g.move(m)); const all = g.history({ verbose: true })
+    expect(Object.keys(TALES[x.id].notes).every((n) => +n <= all.length), x.id).toBe(true)
+    all.forEach((m, i) => expect(comment(x.id, i + 1, m, all[i - 1])).not.toMatch(/undefined|Tu joues|\bton\b/))
+  }
+})

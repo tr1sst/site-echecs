@@ -5,15 +5,14 @@ import { Editor } from './Free'
 import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Lesson, type Step } from './lessons'
 import { CHAPTERS, DRILLS, PLANS, THEME, type Drill } from './cours'
 import { Engine } from './engine'
-import { Tile } from './Tile'
-import { Art } from './Art'
+import { Icon, type IconName } from './Icon'
+import { RULES } from './regles'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
-import { Says, Talk } from './Coach'
+import { Face, Says, Talk } from './Coach'
 import { hasServer } from './lock'
-import { Mini } from './Mini'
 import { again, due, memory, OPENINGS, remember, today, type Opening } from './openings'
 import { french } from './rules'
-import type { Settings } from './settings'
+import { load, save, type Settings } from './settings'
 import { play } from './sound'
 import { Steps } from './Steps'
 
@@ -26,6 +25,8 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
   const [kind, id, n] = at.split('/')
   const opening = OPENINGS.find((o) => o.id === id)
   if (kind === 'ouverture' && opening) return opening.lines[+n] ? <Line key={at} s={s} o={opening} n={+n} next={() => { location.hash = `apprendre=ouverture/${id}` }} /> : <Variants o={opening} />
+  const list = { lecons: Lessons, finales: Endings, ouvertures: Openings, miennes: Own }[kind]
+  if (list) { const Page = list; return <Page /> }
   if (kind === 'revoir') return <Review s={s} />
   if (kind === 'creer') return <Maker key={id} s={s} id={id} />
   if (kind === 'joueur') return <Shared key={id} s={s} id={id} />
@@ -36,38 +37,56 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
   return lesson ? <Player s={s} lesson={lesson} after={THEME[lesson.id] ? { href: `#apprendre=serie/${lesson.id}`, name: 'M’entraîner : 6 exercices' } : undefined} /> : <Home />
 }
 
-/** La position qui résume une ouverture. */
-const cover = (o: Opening) => { const g = new Chess(); o.lines[0].moves.slice(0, 7).forEach((m) => g.move(m)); return g.fen() }
+type Step1 = { href: string; name: string; sub?: string; ok?: boolean }
+/** Une liste à suivre dans l'ordre : fait, à faire, et la suivante mise en avant. */
+export function Path({ list }: { list: Step1[] }) {
+  const next = list.findIndex((x) => !x.ok)
+  return <ol className="path">{list.map((x, i) => <li key={x.href} className={x.ok ? 'ok' : i === next ? 'next' : ''}><a href={x.href}><i aria-hidden>{x.ok ? <svg viewBox="0 0 24 24"><path d="m5 13 5 5 9-11" /></svg> : i + 1}</i><span><strong>{x.name}</strong>{x.sub && <small>{x.sub}</small>}</span></a></li>)}</ol>
+}
+const lessonRow = (id: string): Step1 => {
+  const l = LESSONS.find((x) => x.id === id)!, k = memory()['lecon/' + id], ready = again().includes(id)
+  return { href: `#apprendre=${ready ? 'serie' : 'lecon'}/${id}`, name: l.title, ok: done().includes(id), sub: ready ? 'À revoir aujourd’hui' : k ? `Revient ${days(k.due - today())}` : undefined }
+}
+const STUDY = CHAPTERS.filter((c) => c.name !== 'Finales'), LAST = CHAPTERS.filter((c) => c.name === 'Finales')
+const count = (ids: string[]) => `${ids.filter((x) => done().includes(x)).length} sur ${ids.length}`
 
 function Home() {
-  const later = due().length, m = memory(), over = done(), own = mine(), back = again()
+  const later = due().length, m = memory(), lessons = STUDY.flatMap((c) => c.ids), next = lessons.find((x) => !done().includes(x))
+  const lines = OPENINGS.flatMap((o) => o.lines.map((_, i) => `${o.id}/${i}`)), ends = [...LAST.flatMap((c) => c.ids), ...DRILLS.map((d) => 'finale-' + d.id)]
+  const rows: [string, IconName, string, string, string][] = [
+    ['#regles', 'rules', 'Les règles', 'Comment bouge chaque pièce', count(RULES.map((r) => r.id))],
+    ['#apprendre=lecons', 'book', 'Leçons', 'Les tactiques et les bons réflexes', count(lessons)],
+    ['#apprendre=ouvertures', 'fork', 'Ouvertures', 'Quoi jouer dans les premiers coups', `${lines.filter((x) => m[x]).length} sur ${lines.length}`],
+    ['#apprendre=finales', 'cup', 'Finales', 'Gagner quand il reste peu de pièces', count(ends)],
+  ]
+  return (
+    <main className="page wide learn">
+      <h1>Apprendre</h1>
+      {(later > 0 || next) && <div className="says"><Face mood="happy" /><div className="bubble"><Talk>{later > 0 ? `${later} variante${later > 1 ? 's' : ''} à revoir aujourd’hui. Deux minutes suffisent pour ne plus les oublier.` : `Je te conseille : ${LESSONS.find((l) => l.id === next)!.title}. C’est la suite de ton parcours.`}</Talk><a className="button main" href={later > 0 ? '#apprendre=revoir' : `#apprendre=lecon/${next}`}>{later > 0 ? 'Réviser' : 'Commencer la leçon'}</a></div></div>}
+      <div className="doors">{rows.map(([href, icon, name, sub, n]) => <a key={href} href={href}><Icon name={icon} /><span><strong>{name}</strong><small>{sub}</small></span><b>{n}</b></a>)}</div>
+      <p><a href="#apprendre=miennes">Leçons des joueurs et créer la tienne</a></p>
+    </main>
+  )
+}
+const Lessons = () => <main className="page wide"><h1>Leçons</h1>{STUDY.map((c) => <section key={c.name}><div className="head"><h2>{c.name}</h2><span className="soft">{count(c.ids)}</span></div><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}</main>
+const Endings = () => <main className="page wide"><h1>Finales</h1>{LAST.map((c) => <section key={c.name}><h2>Comprendre</h2><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}
+  <section><h2>À toi de gagner</h2><p className="soft">Contre Stockfish à pleine force.</p><Path list={DRILLS.map((d) => ({ href: `#apprendre=finale/${d.id}`, name: d.name, ok: done().includes('finale-' + d.id) }))} /></section></main>
+function Openings() {
+  const [c, setC] = useState<'w' | 'b'>(() => load('camp', 'w')), m = memory(), later = due().length
   return (
     <main className="page wide">
-      <h1>Apprendre</h1>
-      {later > 0 && <a className="button main big" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
-      <div className="tiles three-up"><Tile href="#regles" art={<Art name="regles" />} title="Les règles" sub="Chaque pièce, puis un défi" /><Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Pour t’entraîner" /><Tile href="#ouvertures" art={<Art name="explorer" />} title="Explorer" sub="Le nom de chaque ouverture" /></div>
-      {CHAPTERS.map((c) => (
-        <section key={c.name}>
-          <h2>{c.name}</h2><p className="soft">{c.text}</p>
-          <ol className="shelf">{c.ids.map((id) => {
-            const l = LESSONS.find((x) => x.id === id)!, k = m['lecon/' + id], ready = back.includes(id)
-            return <li key={id} className={over.includes(id) ? 'ok' : ''}><a href={ready ? `#apprendre=serie/${id}` : `#apprendre=lecon/${id}`}><Art name={id === 'pions' ? 'lecon-pions' : id} /><strong>{l.title}</strong>{k && <small>{ready ? 'À revoir aujourd’hui' : `Niveau ${k.box + 1} sur 6, revient ${days(k.due - today())}`}</small>}</a></li>
-          })}</ol>
-        </section>
-      ))}
-      <section>
-        <h2>Finales à jouer</h2><p className="soft">Contre Stockfish à pleine force. Gagne pour de vrai.</p>
-        <ol className="shelf">{DRILLS.map((d) => <li key={d.id} className={over.includes('finale-' + d.id) ? 'ok' : ''}><a href={`#apprendre=finale/${d.id}`}><Art name={'finale-' + d.id} /><strong>{d.name}</strong></a></li>)}</ol>
-      </section>
-      {(['w', 'b'] as const).map((c) => (
-        <section key={c}>
-          <h2>Ouvertures avec les {c === 'w' ? 'Blancs' : 'Noirs'}</h2>
-          <div className="shelf">{OPENINGS.filter((o) => o.side === c).map((o) => {
-            const known = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length
-            return <a key={o.id} href={`#apprendre=ouverture/${o.id}`}><Mini fen={cover(o)} flipped={c === 'b'} /><strong>{o.name}</strong><small>{known} / {o.lines.length} apprises</small></a>
-          })}</div>
-        </section>
-      ))}
+      <h1>Ouvertures</h1><p>Choisis-en une par couleur et garde-la : c’est comme ça qu’on progresse.</p>
+      <div className="row three sides">{([['w', 'J’ai les Blancs'], ['b', 'J’ai les Noirs']] as const).map(([k, n]) => <button key={k} aria-pressed={c === k} onClick={() => { setC(k); save('camp', k) }}>{n}</button>)}</div>
+      {later > 0 && <a className="button main" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
+      <Path list={OPENINGS.filter((o) => o.side === c).map((o) => { const n = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length; return { href: `#apprendre=ouverture/${o.id}`, name: o.name, ok: n === o.lines.length, sub: n ? `${n} variante${n > 1 ? 's' : ''} sur ${o.lines.length}` : `${o.lines.length} variante${o.lines.length > 1 ? 's' : ''}` } })} />
+    </main>
+  )
+}
+function Own() {
+  const own = mine()
+  return (
+    <main className="page wide">
+      <h1>Leçons des joueurs</h1>
       {hasServer && <Community />}
       <h2>Tes leçons</h2>
       {own.length > 0 && <div className="cards two">{own.map((l) => <a key={l.id} className="card slim" href={`#apprendre=creer/${l.id}`}><span><strong>{l.title || 'Sans titre'}</strong><small>{l.steps.length} étape{l.steps.length > 1 && 's'}</small></span></a>)}</div>}
@@ -80,7 +99,7 @@ function Variants({ o }: { o: Opening }) {
   const m = memory()
   return (
     <main className="page wide">
-      {back}<h1>{o.name}</h1><p>{o.idea}</p>
+      <a href="#apprendre=ouvertures">Toutes les ouvertures</a><h1>{o.name}</h1><p>{o.idea}</p>
       {PLANS[o.id] && <section className="plan"><h2>Ton but</h2><p>{PLANS[o.id].goal}</p><h2>En milieu de partie</h2><ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></section>}
       <h2>Variantes</h2>
       <div className="cards">{o.lines.map((l, i) => {
@@ -314,7 +333,6 @@ function Community() {
   useEffect(() => { import('./server').then((m) => m.lessons()).then((r) => setRows(r ?? 'anonymous'), () => setRows('failed')) }, [])
   const over = done()
   return <>
-    <h2>Leçons des joueurs</h2>
     {rows === 'anonymous' ? <p><a href="#en-ligne">Connecte-toi</a> pour voir et publier des leçons.</p>
       : rows === 'failed' ? <p role="alert">Impossible de charger les leçons. Vérifie ta connexion.</p>
       : !rows ? <p className="soft">Chargement…</p> : !rows.length ? <p className="soft">Aucune pour l’instant. Publie la première !</p>

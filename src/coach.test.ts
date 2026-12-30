@@ -69,3 +69,10 @@ test('précision, séries et défis', () => {
   expect(GOALS[0].done(Array(5).fill(v('book')), false)).toBe(true)
   expect(GOALS[3].done([...Array(11).fill(v('good')), v('blunder', 0.5), v('good')], false)).toBe(false)
 })
+test('juge selon le niveau du joueur', () => {
+  const at = (elo: number, san: string, cp: number) => judge(mv(START, san), [L('e2e4', 40)], [L('e7e5', -cp)], undefined, false, elo).cat
+  expect(at(600, 'Nf3', -90)).toBe('good')
+  expect(at(600, 'Nc3', -60)).toMatch(/good|excellent/)
+  expect(at(2300, 'Nc3', -60)).toBe('inaccuracy')
+  expect(at(600, 'a3', -900)).toBe('blunder')
+})

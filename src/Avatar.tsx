@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react'
+import { shrink } from './photo'
+import { save } from './settings'
 import { ask, server, type Profile } from './server'
 
 /** Photo de profil, ou l'initiale du pseudo. */
 export const Avatar = ({ src, name }: { src?: string | null; name: string }) => <span className="avatar" aria-hidden>{src ? <img src={src} alt="" /> : name[0]?.toUpperCase()}</span>
-
-/** Réduit l'image à un carré de 128 pixels. Le fichier d'origine, et le lieu qu'il peut contenir, ne quittent pas l'appareil. */
-async function shrink(file: File) {
-  const b = await createImageBitmap(file), n = Math.min(b.width, b.height), c = document.createElement('canvas')
-  c.width = c.height = 128
-  c.getContext('2d')!.drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 128, 128)
-  return c.toDataURL('image/jpeg', 0.82)
-}
 
 export function Photo({ me, onDone }: { me: Profile; onDone: () => void }) {
   const [wait, setWait] = useState<string>(), [note, setNote] = useState('')
@@ -21,7 +15,7 @@ export function Photo({ me, onDone }: { me: Profile; onDone: () => void }) {
     setNote('')
     let image = ''
     try { image = await shrink(f) } catch { return setNote('Ce fichier n’est pas une image lisible.') }
-    try { await ask('avatar', { image }); read() } catch (e) { setNote((e as Error).message) }
+    try { await ask('avatar', { image }); save('photo', image); read() } catch (e) { setNote((e as Error).message) }
   }
   return (
     <div className="photo">

@@ -25,6 +25,16 @@ export type Verdict = { cat: Cat; loss: number; before: number; after: number; s
 /** Lignes de Stockfish d'une position finie, au même format que les autres. */
 export const ended = (g: Chess): Line[] => [{ move: '', pv: [], depth: 0, score: g.isCheckmate() ? { mate: -1 } : { cp: 0 } }]
 
+/** Ce qu'un joueur peut raisonnablement voir : plus l'Elo est bas, plus il faut perdre gros pour que ce soit une erreur. */
+export const slack = (elo: number) => (elo >= 2200 ? 1 : elo <= 600 ? 2.2 : 1 + (1.2 * (2200 - elo)) / 1600)
+/** Un coup de développement sain au début : pièce sortie de sa case de départ, roque ou pion du centre, sans rien donner. */
+function natural(m: Move) {
+  if (+m.before.split(' ')[5] > 10 || m.captured) return false
+  const home = m.from[1] === (m.color === 'w' ? '1' : '8')
+  if (!(m.isKingsideCastle() || m.isQueensideCastle() || ('nb'.includes(m.piece) && home) || (m.piece === 'p' && 'cde'.includes(m.to[0])))) return false
+  return !loose(new Chess(m.after)).some((p) => p.gain >= 1)
+}
+
 /** Un sacrifice : l'adversaire peut gagner nettement une pièce qui n'était pas déjà perdue. */
 function sacrifice(m: Move) {
   const taken = m.captured ? VALUE[m.captured] : 0
@@ -34,7 +44,8 @@ function sacrifice(m: Move) {
   return loose(new Chess(m.after)).some((p) => p.gain - taken >= 2 && (p.square === m.to ? !old.has(m.from) : !old.has(p.square)))
 }
 
-export function judge(m: Move, pre: Line[], post: Line[], prev: { move: Move; verdict: Verdict } | undefined, book: boolean): Verdict {
+export function judge(m: Move, pre: Line[], post: Line[], prev: { move: Move; verdict: Verdict } | undefined, book: boolean, elo = 2200): Verdict {
+  const k = slack(elo)
   const isBest = m.lan === pre[0].move
   const score = isBest ? pre[0].score : negate(post[0].score)
   const before = win(pre[0].score), after = Math.min(before, win(score)), loss = before - after
@@ -44,8 +55,9 @@ export function judge(m: Move, pre: Line[], post: Line[], prev: { move: Move; ve
   const retake = prev?.move.captured && m.captured && prev.move.to === m.to
   if (isBest && pre[1] && !retake && before >= 0.4 && before - win(pre[1].score) >= 0.15) return v('great')
   // L'adversaire venait de se tromper, et ce coup lui rend simplement l'avantage offert.
-  if (prev && prev.verdict.loss >= 0.1 && loss >= 0.1 && after >= 1 - prev.verdict.before - 0.05) return v('missed')
-  return v(loss < 0.0005 ? 'best' : loss <= 0.02 ? 'excellent' : loss <= 0.05 ? 'good' : loss <= 0.1 ? 'inaccuracy' : loss <= 0.2 ? 'mistake' : 'blunder')
+  if (prev && prev.verdict.loss >= 0.1 && loss >= 0.1 * k && after >= 1 - prev.verdict.before - 0.05) return v('missed')
+  if (elo < 2000 && loss > 0.02 && loss <= 0.07 * k && natural(m)) return v('good')
+  return v(loss < 0.0005 ? 'best' : loss <= 0.02 * k ? 'excellent' : loss <= 0.05 * k ? 'good' : loss <= 0.1 * k ? 'inaccuracy' : loss <= Math.min(0.3, 0.2 * k) ? 'mistake' : 'blunder')
 }
 
 /** Précision de 0 à 100 : moyenne des coups, selon la courbe publiée par Lichess. */

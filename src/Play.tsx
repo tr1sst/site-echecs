@@ -128,7 +128,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
       const k = keys[i + 1], pre = notes[keys[i]], post = notes[k], prev = out[i - 1]
       let verdict = pre && post && cache.current.get(k)
       if (!verdict && book && pre && post && (!prev || prev.verdict)) {
-        verdict = judge(move, pre, post, prev && { move: prev.move, verdict: prev.verdict! }, book.has(print(move.after)))
+        verdict = judge(move, pre, post, prev && { move: prev.move, verdict: prev.verdict! }, book.has(print(move.after)), player()?.elo)
         cache.current.set(k, verdict)
       }
       out.push({ move, verdict })
@@ -147,7 +147,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
       if (n.length) setNews((o) => [...o, ...n])
     }
     judged.forEach(({ move, verdict }, i) => {
-      if (move.color !== game.me || !verdict || verdict.loss <= 0.1 || noted.current.has(keys[i + 1])) return
+      if (move.color !== game.me || !verdict || !isError(verdict.cat) || verdict.loss <= 0.1 || noted.current.has(keys[i + 1])) return
       noted.current.add(keys[i + 1])
       const slips = load<Slip[]>('erreurs', []).filter((x) => x.fen !== move.before)
       const known = load<Slip[]>('erreurs', []).some((x) => x.fen === move.before && x.played === move.lan)

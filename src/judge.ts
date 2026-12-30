@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ended, isError, judge } from './coach'
 import { Engine } from './engine'
 import type { Line } from './levels'
+import { player } from './player'
 import { openings, print, type Book } from './names'
 import type { Judged } from './progress'
 import { replay } from './rules'
@@ -29,7 +30,7 @@ export function useJudged(sans: string[], on: boolean) {
     const out: Judged[] = []
     if (book) moves.forEach((move, i) => {
       const prev = out[i - 1]
-      out.push({ move, verdict: lines[i]?.length && lines[i + 1]?.length ? judge(move, lines[i], lines[i + 1], prev?.verdict && { move: prev.move, verdict: prev.verdict }, book.has(print(move.after))) : undefined })
+      out.push({ move, verdict: lines[i]?.length && lines[i + 1]?.length ? judge(move, lines[i], lines[i + 1], prev?.verdict && { move: prev.move, verdict: prev.verdict }, book.has(print(move.after)), player()?.elo) : undefined })
     })
     return out
   }, [moves, lines, book])

@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from 'react'
+import { Fire } from './Home'
+import { clearOver } from './history'
+import { Icon, type IconName } from './Icon'
+import { save } from './settings'
+
+type Item = { href: string; name: string; sub: string; icon: IconName; on?: () => void }
+type Top = { id: string; name: string; icon: IconName; color: string; href?: string; wide?: boolean; items?: Item[] }
+const redo = () => save('filtre', { theme: 'revanche', level: 'mine' }), all = () => save('filtre', { theme: 'all', level: 'mine' })
+/** Peu d'onglets : chacun ouvre un volet avec ses parties. */
+const MENU: Top[] = [
+  { id: 'accueil', name: 'Accueil', icon: 'home', color: '#e2553a', href: '#accueil' },
+  { id: 'jouer', name: 'Jouer', icon: 'knight', color: '#3f74f2', items: [
+    { href: '#coach', name: 'Contre un coach', sub: 'Choisis-le et règle sa force', icon: 'coach' },
+    { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
+    { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
+    { href: '#tournois', name: 'Tournois', sub: 'Tous les soirs dès 19 h', icon: 'cup' },
+    { href: '#jouer=deux', name: 'À deux ici', sub: 'Chacun son tour sur cet écran', icon: 'duo', on: clearOver }] },
+  { id: 'exercices', name: 'Exercices', icon: 'puzzle', color: '#7c5be6', items: [
+    { href: '#problemes', name: 'Problèmes', sub: 'Trouve le meilleur coup', icon: 'puzzle', on: all },
+    { href: '#problemes=jour', name: 'Problème du jour', sub: 'Le même pour tout le monde', icon: 'bulb' },
+    { href: '#problemes', name: 'Mes erreurs', sub: 'Rejoue les positions ratées', icon: 'undo', on: redo },
+    { href: '#jeux', name: 'Jeux', sub: 'Sprint, mémoire, huit dames…', icon: 'play' }] },
+  { id: 'apprendre', name: 'Apprendre', icon: 'book', color: '#c2762f', items: [
+    { href: '#regles', name: 'Les règles', sub: 'Pour débuter', icon: 'rules' },
+    { href: '#apprendre=lecons', name: 'Leçons', sub: 'Tactique et stratégie', icon: 'book' },
+    { href: '#apprendre=ouvertures', name: 'Ouvertures', sub: 'Bien démarrer la partie', icon: 'fork' },
+    { href: '#apprendre=finales', name: 'Finales', sub: 'Gagner quand il reste peu de pièces', icon: 'cup' }] },
+  { id: 'regarder', name: 'Regarder', icon: 'eye', color: '#dd4f86', items: [
+    { href: '#regarder', name: 'En direct', sub: 'Les parties des autres joueurs', icon: 'eye' },
+    { href: '#regarder=legendes', name: 'Parties de légende', sub: 'Expliquées coup par coup', icon: 'cup' }] },
+  { id: 'analyse', name: 'Analyse', icon: 'search', color: '#1c97a4', items: [
+    { href: '#analyse', name: 'Échiquier libre', sub: 'Teste une position', icon: 'board' },
+    { href: '#charger', name: 'Mes parties', sub: 'Charge et analyse une partie', icon: 'search' },
+    { href: '#editeur', name: 'Placer les pièces', sub: 'Compose ta position', icon: 'hand' },
+    { href: '#ouvertures', name: 'Explorateur', sub: 'Le nom de chaque ouverture', icon: 'fork' }] },
+  { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
+]
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'jouer', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
+
+/** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
+export function Menu({ page, flame }: { page: string; flame: number }) {
+  const [open, setOpen] = useState<string>(), mouse = useRef(false), leave = useRef(0), box = useRef<HTMLElement>(null)
+  const tab = OWN[page.split('=')[0]] ?? 'accueil', group = MENU.find((x) => x.id === open)
+  useEffect(() => { setOpen(undefined) }, [page])
+  useEffect(() => {
+    if (!open) return
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(undefined), out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(undefined)
+    addEventListener('keydown', key); addEventListener('pointerdown', out)
+    return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', out) }
+  }, [open])
+  useEffect(() => () => clearTimeout(leave.current), [])
+  return (
+    <nav ref={box} aria-label="Menu" onPointerEnter={() => clearTimeout(leave.current)} onPointerLeave={(e) => { if (e.pointerType === 'mouse') { mouse.current = false; leave.current = window.setTimeout(() => setOpen(undefined), 180) } }}>
+      {MENU.map((x) => {
+        const inside = <><Icon name={x.icon} color={tab === x.id ? undefined : x.color} />{x.name}</>, over = (e: React.PointerEvent) => { if (e.pointerType === 'mouse') { mouse.current = true; setOpen(x.items && x.id) } }
+        return x.items
+          ? <button key={x.id} className="top" aria-expanded={open === x.id} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over} onClick={() => setOpen(mouse.current || open !== x.id ? x.id : undefined)}>{inside}</button>
+          : <a key={x.id} className={x.wide ? 'top wide' : 'top'} href={x.href} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over}>{inside}</a>
+      })}
+      <p className="flame wide" title={`${flame} jour${flame > 1 ? 's' : ''} de suite`}><Fire />{flame}</p>
+      {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.map((x) => <a key={x.name} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={group.color} /><span><strong>{x.name}</strong><small>{x.sub}</small></span></a>)}</div>}
+    </nav>
+  )
+}

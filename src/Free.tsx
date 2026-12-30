@@ -1,3 +1,4 @@
+import { player } from './player'
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board } from './Board'
@@ -67,7 +68,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
   const now: Eval | undefined = lines ? { fen, pv: lines[0].pv, score: black ? negate(lines[0].score) : lines[0].score } : stream?.fen === fen ? stream : undefined
   const keepEv = useRef<Eval>(undefined)
   if (now) keepEv.current = now
-  const verdict = useMemo(() => (on && last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, !!book?.has(print(last.after))) : undefined), [last, notes, lines, on, book])
+  const verdict = useMemo(() => (on && last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, !!book?.has(print(last.after)), player()?.elo) : undefined), [last, notes, lines, on, book])
   /** Pourquoi ce coup est bon ou mauvais, du point de vue du camp qui vient de le jouer. */
   const why = useMemo(() => {
     if (!verdict || !last || !lines) return

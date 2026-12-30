@@ -2,10 +2,9 @@ import '@fontsource-variable/red-hat-display'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Free } from './Free'
-import { Fire, Home } from './Home'
+import { Home } from './Home'
 import { Jeu, Jeux } from './Jeux'
 import { DUELS, GAMES, SOLOS, type Kind } from './catalogue'
-import { Icon, type IconName } from './Icon'
 import { Options } from './Options'
 import { Play } from './Play'
 import { Puzzles } from './Puzzles'
@@ -23,11 +22,7 @@ const Solo = lazy(() => import('./Duel').then((m) => ({ default: m.Solo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
-const NAV: [string, string, IconName, string, string?][] = [
-  ['', 'Jouer', 'knight', '#e2553a'], ['#coach', 'Coach', 'coach', '#d18a00', 'wide'], ['#en-ligne', 'En ligne', 'globe', '#3f74f2'], ['#amis', 'Amis', 'friend', '#dd4f86', 'wide'], ['#tournois', 'Tournois', 'cup', '#d18a00', 'wide'],
-  ['#regarder', 'Regarder', 'eye', '#7c5be6', 'wide'], ['#jeux', 'Jeux', 'play', '#2b9a69'], ['#problemes', 'Problèmes', 'puzzle', '#7c5be6'], ['#apprendre', 'Apprendre', 'book', '#a9713f'], ['#regles', 'Règles', 'rules', '#1c97a4', 'wide'],
-  ['#analyse', 'Analyse', 'search', '#1c97a4'], ['#parametres', 'Paramètres', 'gear', '#7a81a3', 'wide'],
-]
+import { Menu } from './Menu'
 
 /** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
 const fromMail = /[#&](access_token|error)/.test(location.hash)
@@ -44,9 +39,8 @@ function App() {
     return () => removeEventListener('hashchange', f)
   }, [])
   const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
-  const free = ['#libre', '#editeur', '#charger', '#ouvertures'].includes(at), start = id && decodeURIComponent(id)
+  const start = id && decodeURIComponent(id)
   const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#coach', '#regarder'].includes(at) ? at : ''
-  const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || at === '#amis' || at === '#tournois' ? at : online ? '#en-ligne' : here === '#jeu' ? '#jeux' : here === '#jouer' ? '' : here
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
   useEffect(() => {
@@ -63,12 +57,7 @@ function App() {
   const closed = hasServer && playing && !online && here !== '#parametres'
   return (
     <>
-      <nav>
-        {NAV.map(([h, n, i, color, c]) => (
-          <a key={h} className={c} href={h || '#accueil'} aria-current={tab === h ? 'page' : undefined}><Icon name={i} color={tab === h ? undefined : color} />{n}</a>
-        ))}
-        <p className="flame wide" title={`${fire.n} jour${fire.n > 1 ? 's' : ''} de suite`}><Fire />{fire.n}</p>
-      </nav>
+      <Menu page={page} flame={fire.n} />
       <Suspense>
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Le coach, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>

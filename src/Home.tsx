@@ -67,10 +67,11 @@ function Again() {
 export function Home() {
   const [first, setFirst] = useState(!player())
   if (first) return <First onDone={() => setFirst(false)} />
-  const me = player()!, game = running(), later = due().length, h = new Date().getHours(), who = load('pseudo', ''), g = goal()
+  const me = player()!, game = running(), later = due().length, h = new Date().getHours(), who = load('pseudo', ''), g = goal(), photo = load('photo', '')
   return (
     <main className="home">
       <header>
+        {photo && <a href="#parametres" aria-label="Ta photo"><img className="mine" src={photo} alt="" /></a>}
         <h1>{h < 5 || h > 17 ? 'Bonsoir' : 'Bonjour'}{who && ` ${who}`}</h1>
         <Week />
         <a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a>
@@ -89,6 +90,7 @@ export function Home() {
             <Tile href="#tournois" art={<Art name="tournois" />} title="Tournois" sub={hasServer ? 'Dès 19 h' : 'Pas encore activé'} />
             <Tile href="#regarder" art={<Art name="regarder" />} title="Regarder" sub="Direct et légendes" />
             {!game && <Tile href="#jouer=deux" art={<Art name="deux" />} title="À deux ici" sub="Sur cet écran" onClick={clearOver} />}
+            {game && <Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Trouve le bon coup" />}
             <Tile href="#analyse" art={<Art name="explorer" />} title="Analyse" sub="Tester une position" />
           </div>
         </div>
