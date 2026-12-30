@@ -11,7 +11,7 @@ describe('apprendre', () => {
   })
   it('toutes les leçons sont valides', () => { for (const l of LESSONS) expect(check(l), l.title).toEqual(l) })
   it('toutes les règles et le défi sont jouables', () => {
-    for (const { piece, ...l } of RULES) { expect(check(l), l.title).toEqual(l); expect(piece).toMatch(/^[wb][KQRBNP]$/) }
+    for (const l of RULES) expect(check(l), l.title).toEqual(l)
     for (const q of QUIZ) if (q.move) expect(new Chess(q.fen).move(q.move).san).toBe(q.move); else expect(q.choices![q.good!]).toBeTruthy()
   })
   it('refuse une leçon abîmée', () => {

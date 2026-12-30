@@ -37,7 +37,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }; hint?: Square
   onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
 }) {
-  const g = useMemo(() => new Chess(fen), [fen])
+  const g = useMemo(() => new Chess(fen, { skipValidation: true }), [fen])
   const [seen, setSeen] = useState(() => ({ fen, ...track([], g, undefined) }))
   const [sel, setSel] = useState<Square>()
   const [drag, setDrag] = useState<{ again: boolean; over?: Square }>()

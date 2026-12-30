@@ -1,8 +1,10 @@
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board } from './Board'
-import { CATS, ended, isError, judge } from './coach'
+import { Says, moodOf } from './Coach'
+import { CATS, ended, explain, isError, judge } from './coach'
 import { Badge } from './CoachPanel'
+import { describe } from './facts'
 import { Engine } from './engine'
 import { EvalBar, Factors, type Eval } from './EvalBar'
 import { openings, print, type Book } from './names'
@@ -24,9 +26,10 @@ const Switch = ({ on, label, set }: { on: boolean; label: string; set: (v: boole
 type Kept = { base: string; sans: string[]; ply: number }
 
 /** Analyse libre : on joue les deux camps, Stockfish donne ses idées. `back` : retour vers la page qui a ouvert cette position. */
-export function Free({ s, set, start, book: explore, back }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string; book?: boolean; back?: ReactNode }) {
+export function Free({ s, set, start, first: opened, flipped, book: explore, back }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string; first?: { from: Square; to: Square; promotion?: string }; flipped?: boolean; book?: boolean; back?: ReactNode }) {
   const [kept] = useState<Kept>(() => {
-    const fresh = { base: start && validateFen(start).ok ? start : START, sans: [], ply: 0 }
+    const fresh = { base: start && validateFen(start).ok ? start : START, sans: [] as string[], ply: 0 }
+    if (start && opened) { fresh.sans = [new Chess(fresh.base).move(opened).san]; fresh.ply = 1 }
     if (start) return fresh
     const k = load<Kept | null>('libre', null)
     try { if (k) { from(k.base, k.sans); return k } } catch { /* sauvegarde abîmée */ }
@@ -35,7 +38,7 @@ export function Free({ s, set, start, book: explore, back }: { s: Settings; set:
   const base = kept.base
   const [sans, setSans] = useState<string[]>(kept.sans)
   const [ply, setPly] = useState(kept.ply)
-  const [flip, setFlip] = useState(!!start && base.split(' ')[1] === 'b')
+  const [flip, setFlip] = useState(flipped ?? (!!start && base.split(' ')[1] === 'b'))
   const [on, setOn] = useState(() => load('moteur', true))
   const [book, setBook] = useState<Book>()
   const [copied, setCopied] = useState(false)
@@ -65,6 +68,14 @@ export function Free({ s, set, start, book: explore, back }: { s: Settings; set:
   const keepEv = useRef<Eval>(undefined)
   if (now) keepEv.current = now
   const verdict = useMemo(() => (on && last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, !!book?.has(print(last.after))) : undefined), [last, notes, lines, on, book])
+  /** Pourquoi ce coup est bon ou mauvais, du point de vue du camp qui vient de le jouer. */
+  const why = useMemo(() => {
+    if (!verdict || !last || !lines) return
+    if (!isError(verdict.cat)) return { text: describe(last, last.color, moves[ply - 2]).text }
+    const x = explain(last, notes[last.before], lines, verdict)
+    return { text: x.why, reply: x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse :') : undefined }
+  }, [verdict]) // eslint-disable-line
+  const should = verdict && last && notes[last.before]?.[0].move !== last.lan ? new Chess(last.before).move(notes[last.before][0].move).san : undefined
   const known = useMemo(() => (explore && book ? g.moves({ verbose: true }).flatMap((m) => { const n = book.get(print(m.after)); return n ? [{ m, n }] : [] }) : []), [explore, book, g])
   const name = book && [...moves.slice(0, ply)].reverse().map((m) => book.get(print(m.after))).find(Boolean)
 
@@ -85,6 +96,13 @@ export function Free({ s, set, start, book: explore, back }: { s: Settings; set:
       <aside>
         {back ?? <Tabs at={explore ? 'ouvertures' : 'libre'} />}
         {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}
+        {verdict && last && !explore && (
+          <section className="coach" aria-live="polite">
+            <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>
+            {why && <Says mood={moodOf(verdict.cat)}><p>{/^(Tu|L’)/.test(why.text) ? `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'}, ${why.text[0].toLowerCase()}${why.text.slice(1)}` : `Avec les ${last.color === 'w' ? 'Blancs' : 'Noirs'} : ${why.text.replace(/^Mais (.)/, (_, c) => c)}`}</p>{why.reply && <p>{why.reply}</p>}</Says>}
+            {should && <button onClick={() => setPly(ply - 1)}>Voir le meilleur coup : {french(should)}</button>}
+          </section>
+        )}
         {explore ? (
           <section className="ideas" aria-label="Ouvertures">
             <p className="status">{name ?? 'Choisis un premier coup'}</p>
@@ -107,7 +125,6 @@ export function Free({ s, set, start, book: explore, back }: { s: Settings; set:
           <p className="status" role="status">{g.isCheckmate() ? 'Échec et mat.' : g.isGameOver() ? 'Partie nulle.' : `Aux ${black ? 'Noirs' : 'Blancs'} de jouer`}</p>
           {!explore && name && <p className="soft">{name}</p>}
         </div>
-        {verdict && last && <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>}
         {sans.length > 0 ? (
           <ol className={'moves' + (first ? ' odd' : '')}>{sans.map((m, i) => (
             <li key={i}>{(i + first) % 2 === 0 && <span>{(i + first) / 2 + 1}.</span>}<button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}</button></li>

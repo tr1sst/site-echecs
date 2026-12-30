@@ -2,9 +2,9 @@ import { Chess, type Move } from 'chess.js'
 import { useState } from 'react'
 import { Board } from './Board'
 import { Way } from './Home'
-import { Player } from './Learn'
+import { Player, scene } from './Learn'
 import { done, finish } from './lessons'
-import { Cell } from './Mini'
+import { Mini } from './Mini'
 import { QUIZ, RULES } from './regles'
 import { french } from './rules'
 import { load, save, type Settings } from './settings'
@@ -20,8 +20,8 @@ export function Rules({ s, at }: { s: Settings; at?: string }) {
     <main className="page wide">
       <h1>Les règles</h1>
       <p>Tu joues chaque coup toi-même. Reviens quand tu veux.</p>
-      <ul className="pieces">{RULES.map((r, k) => (
-        <li key={r.id} className={over.includes(r.id) ? 'ok' : ''}><a href={`#regles=${r.id}`}><Cell k={r.piece} dark={k % 2 > 0} /><span>{r.title}{over.includes(r.id) && <small>Vue</small>}</span></a></li>
+      <ul className="shelf">{RULES.map((r) => (
+        <li key={r.id} className={over.includes(r.id) ? 'ok' : ''}><a href={`#regles=${r.id}`}><Mini fen={scene(r)} /><strong>{r.title}</strong></a></li>
       ))}</ul>
       <div className="ways"><Way href="#regles=defi" k="wN" dark title="Le défi" sub={best ? `Ton meilleur score : ${best} sur ${QUIZ.length}` : `${QUIZ.length} questions pour vérifier que tout est clair`} /></div>
       {next && <a className="button main big" href={`#regles=${next.id}`}>{over.some((x) => x.startsWith('regles-')) ? 'Continuer' : 'Commencer'}</a>}

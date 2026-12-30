@@ -38,7 +38,7 @@ test('les petits niveaux se trompent, les grands non', () => {
 describe('elo, flamme et ouvertures', () => {
   it('le réglage devient plus précis quand l’Elo monte', () => {
     const f = [300, 380, 500, 740, 900, 1100, 1300].map((e) => level(e).fuzz!)
-    expect(f).toEqual([...f].sort((a, b) => b - a)); expect(f[0]).toBeCloseTo(0.6)
+    expect(f).toEqual([...f].sort((a, b) => b - a)); expect(f[0]).toBeCloseTo(2)
     expect(options(level(1500))).toContain('setoption name UCI_Elo value 1500')
     expect(options(level(MAX))).toContain('setoption name UCI_LimitStrength value false')
   })

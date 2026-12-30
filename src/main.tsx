@@ -3,7 +3,8 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Free } from './Free'
 import { Fire, Home } from './Home'
-import { GAMES, Jeu } from './Jeux'
+import { Jeu, Jeux } from './Jeux'
+import { DUELS, GAMES, SOLOS, type Kind } from './catalogue'
 import { Icon } from './Icon'
 import { Options } from './Options'
 import { Play } from './Play'
@@ -16,6 +17,8 @@ import './style.css'
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
 const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
+const Duel = lazy(() => import('./Duel').then((m) => ({ default: m.Duel })))
+const Solo = lazy(() => import('./Duel').then((m) => ({ default: m.Solo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
@@ -35,8 +38,8 @@ function App() {
   }, [])
   const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
   const free = ['#libre', '#editeur', '#charger', '#ouvertures'].includes(at), start = id && decodeURIComponent(id)
-  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu'].includes(at) ? at : ''
-  const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || at === '#amis' || at === '#tournois' ? at : online ? '#en-ligne' : here === '#jouer' || here === '#jeu' ? '' : here
+  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux'].includes(at) ? at : ''
+  const tab = free ? '#analyse' : ['#en-ligne', '#invitation'].includes(at) || at === '#amis' || at === '#tournois' ? at : online ? '#en-ligne' : here === '#jeu' ? '#jeux' : here === '#jouer' ? '' : here
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
   useEffect(() => {
@@ -54,7 +57,7 @@ function App() {
   return (
     <>
       <nav>
-        {([['', 'Jouer', 'knight'], ['#en-ligne', 'En ligne', 'globe'], ['#amis', 'Amis', 'friend', 'wide'], ['#tournois', 'Tournois', 'cup', 'wide'], ['#problemes', 'Problèmes', 'puzzle'], ['#apprendre', 'Apprendre', 'book'], ['#regles', 'Règles', 'rules', 'wide'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear', 'wide']] as const).map(([h, n, i, c]) => (
+        {([['', 'Jouer', 'knight'], ['#en-ligne', 'En ligne', 'globe'], ['#amis', 'Amis', 'friend', 'wide'], ['#tournois', 'Tournois', 'cup', 'wide'], ['#jeux', 'Jeux', 'play'], ['#problemes', 'Problèmes', 'puzzle'], ['#apprendre', 'Apprendre', 'book'], ['#regles', 'Règles', 'rules', 'wide'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear', 'wide']] as const).map(([h, n, i, c]) => (
           <a key={h} className={c} href={h || '#accueil'} aria-current={tab === h ? 'page' : undefined}><Icon name={i} />{n}</a>
         ))}
         <p className="flame wide" title={`${fire.n} jour${fire.n > 1 ? 's' : ''} de suite`}><Fire />{fire.n}</p>
@@ -68,7 +71,8 @@ function App() {
       ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
-      : here === '#jeu' ? (id && id in GAMES ? <Jeu key={id} s={s} kind={id as keyof typeof GAMES} /> : <Home />)
+      : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : SOLOS.includes(id as Kind) ? <Solo key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
+      : here === '#jeu' || here === '#jeux' ? <Jeux />
       : at === '#libre' || (at === '#analyse' && !id) ? <Free key={id} s={s} set={set} start={start} />
       : at === '#editeur' ? <Editor key={id} s={s} start={start} />
       : here === '#apprendre' ? <Learn key={id} s={s} at={start} />

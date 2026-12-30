@@ -7,7 +7,10 @@ import { Icon } from './Icon'
 import { hasServer } from './lock'
 import { Cell, Mini } from './Mini'
 import { due } from './openings'
-import { GAMES, record } from './Jeux'
+import { Face } from './Coach'
+import { coach } from './coachs'
+import { GAMES, QUICK } from './catalogue'
+import { Tile } from './Tile'
 import { daily, daySteps, enter, flame, player, solvedToday, STARTS, today } from './player'
 import { goal } from './progress'
 import { fetchAll, slips, type Puzzle } from './puzzles'
@@ -70,30 +73,27 @@ export function Home() {
         <h1>{h < 5 || h > 17 ? 'Bonsoir' : 'Bonjour'}{who && ` ${who}`}</h1>
         <a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a>
       </header>
-      <div className="split">
-        <div className="ways">
-          {game && <a className="way" href="#jouer"><Mini fen={game.fen} flipped={game.me === 'b'} /><span><strong>Reprendre ta partie</strong><small>Coup {game.n}, {game.vs ? 'contre le coach' : 'à deux'}</small></span></a>}
-          <Way href="#en-ligne" k="wQ" dark title="Jouer en ligne" sub={hasServer ? 'Bullet, blitz, rapide, classique' : 'Pas encore activé sur ce site'} />
-          <Way href="#amis" k="wN" title="Jouer avec un ami" sub={hasServer ? 'Ajoute-le par son pseudo ou envoie-lui un lien' : 'Pas encore activé sur ce site'} />
-          <Way href="#tournois" k="bK" title="Tournois" sub={hasServer ? 'Bullet à 19 h, blitz à 20 h, rapide à 21 h (Paris), ou le tien' : 'Pas encore activé sur ce site'} />
-          {!game && <Way href="#jouer" k="bR" dark title="Contre le coach" sub={`Il s’adapte à ton niveau, ${me.elo} Elo`} onClick={clearOver} />}
-          {!game && <Way href="#jouer=deux" k="bP" title="À deux ici" sub="Chacun son tour sur cet écran" onClick={clearOver} />}
-        </div>
+      <div className="tiles five">
+        {game && <Tile big href="#jouer" art={<Mini fen={game.fen} flipped={game.me === 'b'} />} title="Reprendre" sub={`Coup ${game.n}, ${game.vs ? `contre ${coach().name}` : 'à deux'}`} />}
+        {!game && <Tile big href="#jouer" art={<Face mood="happy" />} title={`Contre ${coach().name}`} sub="Ton coach, à ton niveau" onClick={clearOver} />}
+        <Tile href="#en-ligne" icon="globe" title="En ligne" sub={hasServer ? 'De 1 à 60 minutes' : 'Pas encore activé'} />
+        <Tile href="#amis" icon="friend" title="Un ami" sub={hasServer ? 'Pseudo ou lien' : 'Pas encore activé'} />
+        <Tile href="#tournois" icon="cup" title="Tournois" sub={hasServer ? 'Dès 19 h, ou le tien' : 'Pas encore activé'} />
+        {game ? <Tile href="#apprendre" icon="book" title="Apprendre" sub="Une leçon courte" /> : <Tile href="#jouer=deux" icon="duo" title="À deux ici" sub="Sur cet écran" onClick={clearOver} />}
+      </div>
+      <div className="trio">
         <Daily />
-      </div>
-      <div className="split">
-        <section><h2>Jeux rapides</h2><div className="ways">{Object.entries(GAMES).map(([k, x], i) => <Way key={k} href={`#jeu=${k}`} k={x.piece} dark={i % 2 > 0} title={x.name} sub={<>{x.text}{record(k as keyof typeof GAMES) > 0 && `. Record : ${record(k as keyof typeof GAMES)}`}</>} />)}</div></section>
         <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
+        <section>
+          <Week />
+          <p className="dare">{g.achieved ? 'Défi du jour réussi. Le prochain arrive demain.' : <><strong>Défi du jour.</strong> {g.text}</>}</p>
+          {later > 0 ? <a href="#apprendre=revoir">{later} variante{later > 1 && 's'} à revoir</a> : me.start < 500 && !load<string[]>('leconsfinies', []).includes('regles-defi') && <a href="#regles">Continuer les règles</a>}
+        </section>
       </div>
+      <section><div className="head"><h2>Jeux rapides</h2><a href="#jeux">Tous les jeux</a></div>
+        <div className="tiles five">{QUICK.slice(0, 5).map((k) => <Tile key={k} href={`#jeu=${k}`} icon={GAMES[k].icon} title={GAMES[k].name} sub={GAMES[k].text} />)}</div>
+      </section>
       <Again />
-      <div className="split low">
-        <Week />
-        <ul className="todo">
-          <li>{g.achieved ? 'Défi du jour réussi. Un nouveau t’attend demain.' : <><strong>Défi du jour.</strong> {g.text}</>}</li>
-          {later > 0 && <li><a href="#apprendre=revoir">{later} variante{later > 1 && 's'} à revoir aujourd’hui</a></li>}
-          {me.start < 500 && !load<string[]>('leconsfinies', []).includes('regles-defi') && <li><a href="#regles">Continuer d’apprendre les règles</a></li>}
-        </ul>
-      </div>
       <Games key={today() + String(signedIn())} />
     </main>
   )

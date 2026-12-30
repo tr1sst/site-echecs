@@ -11,6 +11,7 @@ import { Steps } from './Steps'
 import { Mini } from './Mini'
 import { moments } from './judge'
 import { moodOf, Says } from './Coach'
+import { coach, quip } from './coachs'
 import { goal, streaks, type Judged } from './progress'
 
 /** Un dessin par catégorie, tous sur la même grille de 24. */
@@ -29,8 +30,8 @@ const MARK: Record<Cat, ReactNode> = {
 }
 export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
-export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
-  move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void
+export function CoachCard({ move, verdict, x, n, streak, news, onExplain, onBest }: {
+  move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void; onBest?: () => void
 }) {
   const why = verdict && !isError(verdict.cat) && praise(move), again = x ? weak()[x.cause] ?? 0 : 0
   return (
@@ -38,7 +39,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
       {verdict ? (
         <div key={n} className="said">
           <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
-          <Says mood={moodOf(verdict.cat)}><p>{x?.why || say(verdict.cat, move, n)}</p>{why && <p>{why}</p>}</Says>
+          <Says mood={moodOf(verdict.cat)}><p>{quip(moodOf(verdict.cat), n)}{x?.why || say(verdict.cat, move, n)}</p>{why && <p>{why}</p>}</Says>
           {x && (
             <>
               <p>{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
@@ -46,6 +47,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain }: {
               <button className="main" onClick={onExplain}>Montre-moi</button>
             </>
           )}
+          {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}
           {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
         </div>
       ) : <Says mood="think"><p>Je regarde ton coup…</p></Says>}
@@ -61,10 +63,10 @@ function example(c: Cause): Track {
   return { fen: t?.fen ?? g.fen(), moves, texts: [m.text, ...moves.map((x, i) => describe(x, me, moves[i - 1]).text)] }
 }
 /** Position montrée par l'explication : quelle suite, et combien de coups joués. */
-export type Shown = { x: Explanation; track: 'punish' | 'best' | 'mech'; step: number }
+export type Shown = { x: Explanation; track: 'punish' | 'best' | 'mech'; step: number; mild?: boolean }
 export const trackOf = ({ x, track }: Shown): Track => (track === 'mech' ? example(x.tactic ?? x.cause) : x[track])
 
-export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onClose: () => void }) {
+export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onTry: () => void; onClose: () => void }) {
   const { x, track, step } = shown, t = trackOf(shown), end = t.moves.length, m = MECH[x.tactic ?? x.cause]
   const [auto, setAuto] = useState(false)
   useEffect(() => {
@@ -74,10 +76,10 @@ export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: 
     return () => clearTimeout(id)
   }, [auto, shown]) // eslint-disable-line
   const go = (n: number) => { setAuto(false); set({ ...shown, step: n }) }
-  const tabs = [['punish', 'Ce qui se passe'], ['best', 'Le bon coup'], ...(x.cause === 'unclear' ? [] : [['mech', 'Le mécanisme']])] as [Shown['track'], string][]
+  const tabs = [['punish', 'Ce qui se passe'], ['best', 'Le bon coup'], ...(x.cause === 'unclear' || shown.mild ? [] : [['mech', 'Le mécanisme']])] as [Shown['track'], string][]
   return (
     <section className="explain">
-      <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ x, track: k, step: 0 }) }}>{n}</button>)}</div>
+      <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ ...shown, track: k, step: 0 }) }}>{n}</button>)}</div>
       {track === 'mech' && <h2>{m.name}</h2>}
       <p className="story" aria-live="polite">{t.texts[step]}</p>
       {end > 0 && (
@@ -87,8 +89,10 @@ export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: 
           <span className="soft">{step} / {end}</span>
         </div>
       )}
-      <p className="lesson"><strong>{track === 'mech' ? 'Où regarder.' : 'À retenir.'}</strong> {track === 'mech' ? m.look : LESSON[x.cause]}</p>
+      {!shown.mild && <p className="lesson"><strong>{track === 'mech' ? 'Où regarder.' : 'À retenir.'}</strong> {track === 'mech' ? m.look : LESSON[x.cause]}</p>}
+      {track !== 'mech' && <p className="soft">Et si on jouait autre chose ? Joue directement sur l’échiquier, pour les deux camps.</p>}
       <div className="row">
+        {track !== 'mech' && <button onClick={onTry}>Tester ma suite</button>}
         {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
         {track === 'mech' && m.theme && <a className="button" href="#problemes" onClick={() => save('filtre', { theme: m.theme, level: 'mine' })}>M’entraîner</a>}
         <button onClick={onClose}>Revenir à ma partie</button>
@@ -102,7 +106,7 @@ export function Welcome({ elo, streak }: { elo: number; streak: number }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
   return (
     <section className="coach">
-      <Says mood="happy"><p>{who ? `Salut ${who} !` : 'Salut !'} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p></Says>
+      <Says mood="happy"><p>{who ? `Salut ${who} !` : 'Salut !'} {coach().hello} Je joue à {elo} aujourd’hui{streak > 1 ? `, et c’est ton ${streak}e jour de suite` : ''}.</p></Says>
       <p>{w ? <>Ces derniers temps, ton point à travailler, ce sont {MECH[w].weak}. {MECH[w].look}</> : 'Joue tranquillement : je commente chacun de tes coups, et je t’explique quand quelque chose cloche.'}</p>
     </section>
   )
