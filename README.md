@@ -1,6 +1,6 @@
 # Échecs
 
-Site d'échecs libre, en français. Partie contre l’ordinateur, à deux ou en ligne, barre d’évaluation, coach, indices, problèmes et analyse.
+Site d'échecs libre, en français. Partie contre l’ordinateur, avec un ami ou en ligne, coach, problèmes, ouvertures à réviser, leçons et analyse.
 
 ## Lancer le site chez soi
 
