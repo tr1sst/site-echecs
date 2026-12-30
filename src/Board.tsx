@@ -1,0 +1,147 @@
+import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
+import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import type { Settings } from './settings'
+
+type Piece = { id: number; k: string; sq: Square }
+type Last = { from: Square; to: Square } | undefined
+let nextId = 1
+
+/** Garde la même identité à chaque pièce d'une position à l'autre, pour qu'elle glisse. */
+function track(old: Piece[], g: Chess, last: Last) {
+  const left = new Map(old.map((p) => [p.sq, p]))
+  const cells = new Map(g.board().flat().flatMap((c) => (c ? [[c.square, c.color + c.type.toUpperCase()] as const] : [])))
+  const pieces: Piece[] = []
+  const put = (sq: Square, from?: Piece) => {
+    pieces.push({ id: from?.id ?? nextId++, k: cells.get(sq)!, sq })
+    cells.delete(sq)
+    if (from) left.delete(from.sq)
+  }
+  const mover = last && left.get(last.from)
+  if (mover && !cells.has(last.from) && cells.get(last.to)?.[0] === mover.k[0]) put(last.to, mover)
+  for (const [sq, k] of [...cells]) if (left.get(sq)?.k === k) put(sq, left.get(sq))
+  for (const [sq, k] of [...cells]) put(sq, [...left.values()].find((p) => p.k === k))
+  return { pieces: pieces.sort((a, b) => a.id - b.id), ghosts: left.size === 1 ? [...left.values()] : [] }
+}
+
+const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
+
+export function Board({ fen, last, flipped, s, onMove }: {
+  fen: string; last?: Last; flipped: boolean; s: Settings
+  onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
+}) {
+  const g = useMemo(() => new Chess(fen), [fen])
+  const [seen, setSeen] = useState(() => ({ fen, ...track([], g, undefined) }))
+  const [sel, setSel] = useState<Square>()
+  const [drag, setDrag] = useState<{ x: number; y: number; again: boolean }>()
+  const [promo, setPromo] = useState<{ from: Square; to: Square }>()
+  const [cur, setCur] = useState({ x: 4, y: 6 })
+  if (seen.fen !== fen) {
+    setSeen({ fen, ...track(seen.pieces, g, last) })
+    setSel(undefined); setDrag(undefined); setPromo(undefined)
+  }
+
+  const at = (x: number, y: number) => ('abcdefgh'[flipped ? 7 - x : x] + (flipped ? y + 1 : 8 - y)) as Square
+  const xy = (q: Square) => {
+    const f = q.charCodeAt(0) - 97, r = +q[1]
+    return flipped ? { x: 7 - f, y: r - 1 } : { x: f, y: 8 - r }
+  }
+  const place = (x: number, y: number): CSSProperties => ({ transform: `translate(${x * 100}%,${y * 100}%)` })
+  const src = (k: string) => `/pieces/${s.pieces}/${k}.svg`
+  const targets = useMemo(() => new Map((sel ? g.moves({ square: sel, verbose: true }) : []).map((m: Move) => [m.to, m])), [g, sel])
+  const king = g.isCheck() ? g.findPiece({ type: 'k', color: g.turn() })[0] : undefined
+  const mated = g.isCheckmate()
+
+  const go = (to: Square) => {
+    const m = targets.get(to)!
+    if (m.promotion) { setPromo({ from: sel!, to }); setDrag(undefined) }
+    else onMove!({ from: sel!, to })
+  }
+  const mine = (q: Square) => g.get(q)?.color === g.turn()
+  const press = (q: Square) => {
+    if (targets.has(q)) go(q)
+    else setSel(mine(q) && q !== sel ? q : undefined)
+  }
+  const point = (e: PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { x: ((e.clientX - r.left) / r.width) * 8, y: ((e.clientY - r.top) / r.height) * 8 }
+  }
+  const square = (p: { x: number; y: number }) =>
+    p.x >= 0 && p.y >= 0 && p.x < 8 && p.y < 8 ? at(Math.floor(p.x), Math.floor(p.y)) : undefined
+
+  const down = (e: PointerEvent) => {
+    if (!onMove || promo || e.button || !e.isPrimary) return
+    const p = point(e), q = square(p)
+    if (!q) return
+    if (targets.has(q) || !mine(q)) return press(q)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDrag({ ...p, again: sel === q })
+    setSel(q)
+  }
+  const up = (e: PointerEvent) => {
+    if (!drag) return
+    const q = square(point(e))
+    setDrag(undefined)
+    if (q && targets.has(q)) go(q)
+    else if (q === sel && drag.again) setSel(undefined)
+  }
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { setPromo(undefined); setSel(undefined) }
+    if (!onMove || promo || e.target !== e.currentTarget) return
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    const clamp = (n: number) => Math.max(0, Math.min(7, n))
+    if (d) setCur((c) => ({ x: clamp(c.x + d[0]), y: clamp(c.y + d[1]) }))
+    else if (e.key === 'Enter' || e.key === ' ') press(at(cur.x, cur.y))
+    else return
+    e.preventDefault()
+  }
+  const pp = promo && xy(promo.to)
+  const hover = drag && square(drag)
+
+  return (
+    <div className={'board' + (onMove ? ' live' : '')} tabIndex={onMove ? 0 : undefined} role="group"
+      aria-label={onMove ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
+      style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
+      onPointerDown={down} onPointerMove={(e) => drag && setDrag({ ...drag, ...point(e) })} onPointerUp={up}
+      onPointerCancel={() => setDrag(undefined)} onKeyDown={key}>
+      {Array.from({ length: 64 }, (_, i) => {
+        const x = i % 8, y = i >> 3, q = at(x, y)
+        const c = ['sq', (x + y) % 2 ? 'd' : 'l']
+        if (q === last?.from || q === last?.to || q === sel) c.push('hl')
+        if (targets.has(q)) c.push(targets.get(q)!.captured ? 'take' : 'dot')
+        if (q === hover && targets.has(q)) c.push('over')
+        if (q === king) c.push('check')
+        if (x === cur.x && y === cur.y) c.push('cur')
+        return (
+          <div key={i} className={c.join(' ')} data-sq={q}>
+            {s.coords && x === 0 && <span className="rank">{q[1]}</span>}
+            {s.coords && y === 7 && <span className="file">{q[0]}</span>}
+          </div>
+        )
+      })}
+      {seen.ghosts.map((p) => {
+        const { x, y } = xy(p.sq)
+        return <div key={'g' + p.id} className="pc ghost" style={place(x, y)}><img src={src(p.k)} alt="" /></div>
+      })}
+      {seen.pieces.map((p) => {
+        const held = drag && p.sq === sel, { x, y } = held ? { x: drag.x - 0.5, y: drag.y - 0.5 } : xy(p.sq)
+        return (
+          <div key={p.id} style={place(x, y)}
+            className={'pc' + (held ? ' held' : '') + (p.sq === last?.to ? ' top' : '') + (mated && p.sq === king ? ' mated' : '')}>
+            <img src={src(p.k)} alt="" draggable={false} />
+          </div>
+        )
+      })}
+      {promo && pp && (
+        <div className="promo" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) { setPromo(undefined); setSel(undefined) } }}>
+          <div role="dialog" aria-label="Choisir la promotion" style={{ left: pp.x * 12.5 + '%', [pp.y ? 'bottom' : 'top']: 0 }}>
+            {PROMO.map(([t, n], i) => (
+              <button key={t} autoFocus={!i} aria-label={n} title={n} onClick={() => onMove!({ ...promo, promotion: t })}>
+                <img src={src(g.turn() + t.toUpperCase())} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
