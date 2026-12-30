@@ -5,7 +5,7 @@ import { VALUE } from './facts'
 import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
 import { lock } from './lock'
-import { ask, outcome, server, serverNow, TIMES, type OnlineGame, type Profile } from './server'
+import { ask, linkFailed, outcome, recovering, server, serverNow, TIMES, type OnlineGame, type Profile } from './server'
 import { play } from './sound'
 
 const db = server!
@@ -17,10 +17,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème 
 
 export function Online({ s, invite }: { s: Settings; invite?: string }) {
   const [user, setUser] = useState<string | null>()
-  const [recovery, setRecovery] = useState(false)
+  const [recovery, setRecovery] = useState(recovering)
   const [me, setMe] = useState<Profile | null>()
   const [id, setId] = useState<string>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState(linkFailed ? 'Ce lien n’est plus valable. Demande-en un nouveau.' : '')
 
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((event, session) => {
@@ -132,6 +132,7 @@ function Lobby({ me, onGame }: { me: Profile; onGame: (id: string) => void }) {
   const [t, setT] = useState(() => load('cadence', 3))
   const [seeking, setSeeking] = useState(false)
   const [note, setNote] = useState('')
+  const [sure, setSure] = useState(false)
   const [base, inc] = TIMES[t]
   useEffect(() => {
     if (!seeking) return
@@ -161,6 +162,12 @@ function Lobby({ me, onGame }: { me: Profile; onGame: (id: string) => void }) {
           <button onClick={() => ask('invite', { base, inc }).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter un ami</button>
           <button onClick={() => void db.auth.signOut()}>Se déconnecter</button>
         </div>
+      )}
+      {!seeking && (
+        <button className="link" onBlur={() => setSure(false)} onClick={() => {
+          if (!sure) return setSure(true)
+          ask('delete').then(() => { localStorage.removeItem('compte'); location.reload() }, (e) => setNote(message(e)))
+        }}>{sure ? 'Effacer définitivement mon compte ?' : 'Supprimer mon compte'}</button>
       )}
     </section>
   )

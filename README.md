@@ -1,6 +1,6 @@
 # Échecs
 
-Site d'échecs libre, en français. Étape 5 : partie contre l’ordinateur, à deux ou en ligne, barre d’évaluation, coach, indices, problèmes et analyse.
+Site d'échecs libre, en français. Partie contre l’ordinateur, à deux ou en ligne, barre d’évaluation, coach, indices, problèmes et analyse.
 
 ## Lancer le site chez soi
 
@@ -23,6 +23,15 @@ Sans ces réglages, tout le reste marche et l'option « En ligne » n'apparaît 
 5. Copier `.env.example` sous le nom `.env` et y mettre l'adresse du projet et la clé **publique**. Relancer `npm run dev`.
 
 Ne jamais mettre la clé secrète (`secret` ou `service_role`) dans ce projet.
+
+## Mettre en ligne (Vercel)
+
+1. Sur https://vercel.com, se connecter avec GitHub, puis **Add New**, **Project** et importer ce dépôt. Garder les réglages proposés, puis **Deploy**.
+2. Pour le jeu en ligne : dans **Settings**, **Environment Variables**, ajouter `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` (clé publique), puis relancer le déploiement.
+3. Dans Supabase, **Authentication**, configuration des URL : mettre l'adresse donnée par Vercel, sinon les liens envoyés par e-mail ouvriront le mauvais site.
+4. Avant d'ouvrir le site à d'autres : réactiver la confirmation par e-mail et configurer un service d'envoi (SMTP) dans Supabase, car l'envoi gratuit est très limité.
+
+Chaque envoi sur `main` met le site à jour. Un projet Supabase gratuit peut être mis en pause après une période sans visite : il se relance depuis son tableau de bord.
 
 ## Licence
 

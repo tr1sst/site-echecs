@@ -1,8 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_KEY
+/** Vrai si l'on arrive par le lien « mot de passe oublié ». À lire avant que Supabase ne nettoie l'adresse. */
+export const recovering = location.hash.includes('type=recovery')
+export const linkFailed = /[#&]error/.test(location.hash)
 /** Absent tant que l'adresse du serveur n'est pas renseignée : le jeu en ligne n'est alors pas proposé. */
-export const server: SupabaseClient | undefined = url && key ? createClient(url, key) : undefined
+export const server: SupabaseClient | undefined = url && key ? createClient(url, key, { auth: { storageKey: 'compte' } }) : undefined
 
 export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number }
 export type OnlineGame = {

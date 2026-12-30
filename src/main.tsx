@@ -11,15 +11,21 @@ import './style.css'
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
+/** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
+const fromMail = /[#&](access_token|error)/.test(location.hash)
+
 function App() {
   const [s, set] = useSettings()
   const [page, setPage] = useState(location.hash)
   useEffect(() => {
-    const f = () => { setPage(location.hash); scrollTo(0, 0) }
+    const f = () => {
+      if (fromMail && !location.hash) history.replaceState(null, '', '#en-ligne')
+      setPage(location.hash); scrollTo(0, 0)
+    }
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
-  const [at, id] = page.split('='), online = hasServer && ['#en-ligne', '#invitation'].includes(at)
+  const [at, id] = page.split('='), online = hasServer && (['#en-ligne', '#invitation'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page)))
   const here = ['#problemes', '#analyse', '#parametres'].includes(at) ? at : '#jouer'
   // Pendant une partie en ligne, tout ce qui utilise Stockfish est fermé, dans tous les onglets.
   const [playing, setPlaying] = useState(locked)
