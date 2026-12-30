@@ -15,6 +15,7 @@ const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
   light: BOARDS.Ardoise[0], dark: BOARDS.Ardoise[1],
   pieces: 'cburnett', coords: true, sound: true, speed: 200,
+  bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
   side: 'w' as 'w' | 'b' | 'turn',
 }
 export type Settings = typeof DEFAULTS

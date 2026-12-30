@@ -21,14 +21,46 @@ button.main, button[aria-pressed=true] { background: var(--accent); color: var(-
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 
-.play { display: grid; grid-template-columns: min(calc(100dvh - 116px), 100vw - 360px) 260px; justify-content: center; gap: 40px; padding: 8px 28px 28px }
-.play aside { display: flex; flex-direction: column; gap: 20px; min-height: 0 }
+.play { display: grid; grid-template-columns: 44px min(calc(100dvh - 116px), 100vw - 420px) 260px; justify-content: center; gap: 16px; padding: 8px 28px 28px }
+.play.nobar { grid-template-columns: min(calc(100dvh - 116px), 100vw - 360px) 260px }
+.play aside { margin-left: 24px; display: flex; flex-direction: column; gap: 20px; min-height: 0 }
 .status { font-size: 20px; line-height: 1.35 }
 .moves { position: relative; list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; max-height: 45vh; overflow: auto }
 .moves li { display: flex; align-items: center }
 .moves span { width: 32px; color: var(--soft); font-variant-numeric: tabular-nums }
 .moves button { background: none; padding: 3px 8px; min-height: 32px }
 .moves [aria-current] { background: var(--fill) }
+
+.soft { color: var(--soft) }
+a { color: inherit }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--accent); cursor: pointer }
+
+.eval { position: relative; display: flex }
+.bar { position: relative; flex: 1; display: flex; flex-direction: column-reverse; padding: 0; min-height: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--soft); background: none }
+.flip .bar.view-w, .eval:not(.flip) .bar.view-b { flex-direction: column }
+.flip .bar.view-b { flex-direction: column-reverse }
+.part, .rest { flex: 0 1 0; min-height: 0; min-width: 0; overflow: hidden; transition: flex-grow 500ms ease-out; container-type: size; display: grid; place-items: center }
+.view-w .rest { background: #0b1354 }
+.view-b .rest { background: #fff }
+.part b { display: none; font-size: 12px; line-height: 1.2; color: #0b1354; place-items: center }
+.part svg, .part img { width: 24px; height: 24px; display: block }
+@container (min-height: 60px) or (min-width: 60px) { .part b { display: grid } }
+.bar > i { position: absolute; inset: 50% 0 auto; height: 2px; background: #8a93bd99 }
+.bar em { position: absolute; left: 0; right: 0; font: 700 12px/1 'Red Hat Display Variable', sans-serif }
+.bar em.w { bottom: 5px; color: #0b1354 }
+.bar em.b { top: 5px; color: #fff }
+.bar em.chip { padding: 5px 2px }
+.bar em.b.chip { background: #0b1354; margin-top: -4px }
+.bar em.w.chip { background: #fff; margin-bottom: -4px }
+.bar em:empty { display: none }
+.flip .bar em.w { bottom: auto; top: 5px; margin-bottom: 0 }
+.flip .bar em.b { top: auto; bottom: 5px; margin-top: 0 }
+.legend { position: absolute; left: 100%; bottom: 0; z-index: 7; width: 280px; padding: 16px; display: grid; gap: 12px; font-size: 14px; background: var(--bg); border-radius: 8px; box-shadow: 0 0 0 1px var(--soft) }
+.legend ul { list-style: none; padding: 0 }
+.legend li { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px }
+.legend li.hot { background: var(--fill) }
+.legend li i { width: 10px; height: 10px; border-radius: 50% }
+.legend li b { margin-left: auto; font-variant-numeric: tabular-nums }
 
 .options { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 480px); justify-content: center; gap: 64px; padding: 16px 28px 64px }
 .preview { position: sticky; top: 24px; align-self: start; display: grid; gap: 16px; justify-items: start }
@@ -79,11 +111,22 @@ details p, details ul { margin-top: 12px }
   nav { padding: 14px 16px }
   .play, .options { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 0 32px }
   .play .board { max-width: calc(100dvh - 150px); margin: auto; border-radius: 0 }
+  .play.nobar { grid-template-columns: minmax(0, 1fr) }
+  .play aside { margin: 0 }
+  .eval { order: 1; height: 44px; margin: -12px 16px 0 }
+  .play aside { order: 2 }
+  .bar, .flip .bar.view-w, .eval:not(.flip) .bar.view-b, .flip .bar.view-b { flex-direction: row }
+  .flip .bar.view-w, .eval:not(.flip) .bar.view-b { flex-direction: row-reverse }
+  .bar > i { inset: 0 auto 0 50%; width: 2px; height: auto }
+  .bar em.w, .flip .bar em.b { inset: auto auto 11px 4px; margin: 0 }
+  .bar em.b, .flip .bar em.w { inset: auto 4px 11px auto; margin: 0 }
+  .legend { left: 0; right: 0; width: auto; bottom: 100% }
   .play aside, .options > div { padding: 0 16px }
   .moves { max-height: 180px }
   .preview { top: 0; z-index: 6; background: var(--bg); grid-template-columns: 150px 1fr; align-items: center; padding-block: 12px !important }
 }
 @media (prefers-reduced-motion: reduce) {
+  .part, .rest { transition: none }
   .pc { transition: none !important }
   .pc.ghost { display: none }
   .pc.mated img { animation-duration: 0s; animation-delay: 0s }

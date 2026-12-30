@@ -1,6 +1,6 @@
 # Échecs
 
-Site d'échecs libre, en français. Étape 1 : partie à deux sur le même écran.
+Site d'échecs libre, en français. Étape 2 : partie contre l’ordinateur ou à deux, avec barre d’évaluation.
 
 ## Lancer le site chez soi
 
@@ -14,4 +14,5 @@ Site d'échecs libre, en français. Étape 1 : partie à deux sur le même écra
 
 ## Licence
 
-GPL-3.0 (voir `LICENSE`). Les pièces ont leurs propres licences, listées dans Paramètres, À propos.
+GPL-3.0 (voir `LICENSE`). Le moteur est Stockfish 19 (GPL-3.0), version stockfish.js 19.0.2 : https://github.com/nmrugg/stockfish.js
+Les pièces ont leurs propres licences, listées dans Paramètres, À propos.
