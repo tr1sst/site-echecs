@@ -1,16 +1,22 @@
-import type { Move } from 'chess.js'
+import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
+import { CATS, ended, explain, isError, judge, type Verdict } from './coach'
+import { CoachCard, Explain, Goal, Summary, type Shown } from './CoachPanel'
 import { Engine } from './engine'
 import { EvalBar, type Eval } from './EvalBar'
-import { choose, LEVELS, negate, options } from './levels'
+import { choose, LEVELS, negate, options, type Line } from './levels'
+import { record, streaks, type Judged } from './progress'
 import { french, replay, status } from './rules'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 /** `level` absent : partie à deux sur le même écran. */
-type Game = { level?: number; me: 'w' | 'b'; flip: boolean }
+type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean }
+type Notes = Record<string, Line[]>
+/** Les erreurs du joueur, gardées pour les lui reproposer en problèmes. */
+type Slip = { fen: string; played: string; best: string }
 
 const savedMoves = () => {
   const m = load<string[]>('partie', [])
@@ -22,7 +28,11 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
   const [game, setGame] = useState<Game | null>(() => load<Game | null>('adversaire', sans.length ? { me: 'w', flip: false } : null))
   const [ply, setPly] = useState(sans.length)
   const [sure, setSure] = useState(false)
-  const [ev, setEv] = useState<Eval>()
+  const [notes, setNotes] = useState<Notes>(() => load('analyses', {}))
+  const [stream, setStream] = useState<Eval>()
+  const [book, setBook] = useState<Set<string>>()
+  const [shown, setShown] = useState<Shown>()
+  const [news, setNews] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const engines = useRef<{ judge?: Engine; rival?: Engine }>({})
   const g = useMemo(() => replay(sans), [sans])
@@ -37,6 +47,13 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
 
   useEffect(() => save('partie', sans), [sans])
   useEffect(() => save('adversaire', game), [game])
+  useEffect(() => {
+    const known = new Set<string>()
+    fetch('/openings.txt').then((r) => (r.ok ? r.text() : '')).catch(() => '').then((t) => {
+      for (const l of t.split('\n')) l.split(' ').reduce((a, m) => { const k = a ? a + ' ' + m : m; known.add(k); return k }, '')
+      setBook(known)
+    })
+  }, [])
   useEffect(() => () => { engines.current.judge?.quit(); engines.current.rival?.quit(); engines.current = {} }, [])
   useEffect(() => {
     const ol = list.current, el = ol?.querySelector<HTMLElement>('[aria-current]')
@@ -49,19 +66,67 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
     setSans([...sans, done.san])
     setPly((p) => (p === sans.length ? p + 1 : p))
     setSure(false)
+    setNews([])
     if (s.sound) play(status(next).over ? 'end' : next.isCheck() ? 'check' : done.captured ? 'capture' : 'move')
   }, [sans, s.sound])
 
-  // Barre d'évaluation : la position affichée.
+  // Analyse : d'abord la position affichée, puis celles qui manquent encore au coach.
+  const keys = useMemo(() => [''].concat(moves.map((_, i) => moves.slice(0, i + 1).map((m) => m.lan).join(' '))), [moves])
+  const wanted = !game || (s.bar === 'off' && !s.coach) ? -1
+    : !notes[keys[ply]] ? ply : s.coach ? keys.findLastIndex((k) => !notes[k]) : -1
+  const target = wanted < 0 ? undefined : keys[wanted]
   useEffect(() => {
-    if (s.bar === 'off' || !game) return
-    const black = ply % 2 === 1
-    if (live && st.over) return setEv({ fen, pv: [], score: g.isCheckmate() ? { mate: black ? 1 : -1 } : { cp: 0 } })
+    if (target === undefined) return
+    const at = wanted ? moves[wanted - 1].after : START, keep = (l: Line[]) => setNotes((n) => ({ ...n, [target]: l }))
+    const g = new Chess(at)
+    if (g.isGameOver() || (wanted === sans.length && st.over)) return keep(ended(g))
     return engine('judge').ask({
-      moves: moves.slice(0, ply).map((m) => m.lan), go: 'depth 18 movetime 1500', options: [],
-      info: (l) => l.depth >= 8 && setEv({ fen, pv: l.pv, score: black ? negate(l.score) : l.score }),
+      moves: target ? target.split(' ') : [], go: 'depth 15 movetime 1000', options: ['setoption name MultiPV value 2'],
+      info: (l) => l.depth >= 8 && setStream({ fen: at, pv: l.pv, score: wanted % 2 ? negate(l.score) : l.score }),
+      done: (_, lines) => keep(lines.map((l) => ({ ...l, pv: l.pv.slice(0, 14) }))),
     })
-  }, [fen, ply, live, s.bar, game === null]) // eslint-disable-line
+  }, [target]) // eslint-disable-line
+  useEffect(() => save('analyses', Object.fromEntries(keys.filter((k) => notes[k]).map((k) => [k, notes[k]]))), [notes, keys])
+
+  // Pendant le calcul, la barre garde la dernière position évaluée.
+  const settled = notes[keys[ply]]?.[0]
+  const fresh = settled ? { fen, pv: settled.pv, score: ply % 2 ? negate(settled.score) : settled.score } : stream?.fen === fen ? stream : undefined
+  const lastEv = useRef<Eval>(undefined)
+  if (fresh) lastEv.current = fresh
+  const ev = fresh ?? lastEv.current
+
+  // Un verdict ne change plus une fois rendu : on le garde en mémoire.
+  const cache = useRef(new Map<string, Verdict>())
+  const judged = useMemo(() => {
+    const out: Judged[] = []
+    moves.forEach((move, i) => {
+      const k = keys[i + 1], pre = notes[keys[i]], post = notes[k], prev = out[i - 1]
+      let verdict = pre && post && cache.current.get(k)
+      if (!verdict && book && pre && post && (!prev || prev.verdict)) {
+        verdict = judge(move, pre, post, prev && { move: prev.move, verdict: prev.verdict! }, book.has(sans.slice(0, i + 1).join(' ')))
+        cache.current.set(k, verdict)
+      }
+      out.push({ move, verdict })
+    })
+    return out
+  }, [moves, keys, notes, book, sans])
+
+  // Progrès du joueur et erreurs à revoir, seulement contre l'ordinateur.
+  const noted = useRef(new Set<string>())
+  useEffect(() => {
+    if (!s.coach || !vs) return
+    const mine = judged.filter((x) => x.move.color === game.me)
+    if (!game.helped && mine.some((x) => x.verdict)) {
+      const n = record(mine, st.over)
+      if (n.length) setNews((o) => [...o, ...n])
+    }
+    judged.forEach(({ move, verdict }, i) => {
+      if (move.color !== game.me || !verdict || verdict.loss <= 0.1 || noted.current.has(keys[i + 1])) return
+      noted.current.add(keys[i + 1])
+      const slips = load<Slip[]>('erreurs', []).filter((x) => x.fen !== move.before)
+      save('erreurs', [...slips, { fen: move.before, played: move.lan, best: notes[keys[i]][0].move }].slice(-50))
+    })
+  }, [judged, vs, s.coach]) // eslint-disable-line
 
   // Coup de l'ordinateur, après une courte pause pour laisser voir le nôtre.
   const addRef = useRef(add)
@@ -80,35 +145,57 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
     return () => { stop(); clearTimeout(timer) }
   }, [thinking, sans]) // eslint-disable-line
 
-  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setSure(false) }
+  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setSure(false); setShown(undefined); setNews([]); setGame(game && { ...game, helped: true }) }
   const undo = () => {
     let n = sans.length - 1
     while (vs && n > 0 && (n % 2 ? 'b' : 'w') !== game.me) n--
     cut(n)
   }
   const turn = live ? g.turn() : ply % 2 ? 'b' : 'w'
+  const mineAt = shownPly(ply, vs, game?.me, moves.length)
+  const seen = s.coach && game && mineAt ? judged[mineAt - 1] : undefined
+  const over = live && st.over
+  const track = shown?.x[shown.track]
+  const next = track?.moves[shown!.step]
   const flipped = vs ? (game.me === 'b') !== game.flip : s.side === 'turn' ? turn === 'b' : s.side === 'b'
-  const text = !live ? `Coup ${ply} sur ${sans.length}` : vs && !st.over ? (thinking ? 'L’ordinateur réfléchit' : `À vous de jouer${g.isCheck() ? ' : échec au roi' : ''}`) : st.text
+  const text = !live ? `Coup ${ply} sur ${sans.length}` : vs && !st.over ? (thinking ? 'L’ordinateur réfléchit' : `À toi de jouer${g.isCheck() ? ' : échec au roi' : ''}`) : st.text
 
   return (
     <main className={'play' + (s.bar === 'off' ? ' nobar' : '')}>
-      {s.bar !== 'off' && <EvalBar ev={game ? ev : undefined} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} />}
-      <Board fen={fen} last={last} flipped={flipped} s={s} onMove={game && live && !st.over && !thinking ? add : undefined} />
+      {s.bar !== 'off' && <EvalBar ev={game && !shown ? ev : undefined} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} />}
+      {track ? (
+        <Board fen={shown!.step ? track.moves[shown!.step - 1].after : track.fen} flipped={flipped} s={s}
+          last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
+          arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' }} />
+      ) : (
+        <Board fen={fen} last={last} flipped={flipped} s={s} onMove={game && live && !st.over && !thinking ? add : undefined}
+          badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
+      )}
       <aside>
-        {!game ? <Setup onStart={(x) => { setEv(undefined); setGame(x) }} /> : (
+        {!game ? <Setup coach={s.coach} onStart={(x) => { setNotes({}); setStream(undefined); setGame(x) }} /> : shown ? (
+          <Explain shown={shown} set={setShown} onReplay={() => cut(mineAt - 1)} onClose={() => { setShown(undefined); setPly(sans.length) }} />
+        ) : (
           <>
             <div>
               <p className="status" role="status">{text}</p>
               {vs && <p className="soft">Niveau {LEVELS[game.level!].name}</p>}
             </div>
-            {failed && <p role="alert">Stockfish n’a pas pu démarrer. Rechargez la page ou essayez un navigateur plus récent.</p>}
+            {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page ou essaie un navigateur plus récent.</p>}
+            {over && s.coach && sans.length > 0 ? (
+              <Summary all={judged} lines={keys.map((k) => notes[k])} me={vs ? game.me : undefined} helped={!!game.helped} news={news}
+                names={vs ? (game.me === 'w' ? ['Toi', 'Ordinateur'] : ['Ordinateur', 'Toi']) : ['Blancs', 'Noirs']} />
+            ) : seen && (
+              <CoachCard move={seen.move} verdict={seen.verdict} n={mineAt} news={news}
+                streak={streaks(judged.slice(0, mineAt).filter((x) => x.move.color === seen.move.color)).now}
+                onExplain={() => setShown({ x: explain(seen.move, notes[keys[mineAt - 1]], notes[keys[mineAt]], seen.verdict!), track: 'punish', step: 0 })} />
+            )}
             {sans.length > 0 && (
               <>
                 <ol className="moves" ref={list}>
                   {sans.map((m, i) => (
                     <li key={i}>
                       {i % 2 === 0 && <span>{i / 2 + 1}.</span>}
-                      <button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}</button>
+                      <button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}{s.coach && mark(judged[i])}</button>
                     </li>
                   ))}
                 </ol>
@@ -134,7 +221,17 @@ export function Play({ s, set }: { s: Settings; set: (p: Partial<Settings>) => v
   )
 }
 
-function Setup({ onStart }: { onStart: (g: Game) => void }) {
+/** Le coup que le coach commente : le dernier du joueur, au plus tard celui affiché. */
+function shownPly(ply: number, vs: boolean, me: 'w' | 'b' | undefined, n: number) {
+  const p = vs && (ply % 2 ? 'w' : 'b') !== me ? ply - 1 : ply
+  return p > 0 && p <= n ? p : 0
+}
+function mark({ verdict }: Judged) {
+  if (!verdict || !(isError(verdict.cat) || ['brilliant', 'great'].includes(verdict.cat))) return null
+  return <i className="dot" style={{ background: CATS[verdict.cat].color }} title={CATS[verdict.cat].name} />
+}
+
+function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void }) {
   const [c, setC] = useState(() => load('choix', { vs: true, level: 0, me: 'w' as 'w' | 'b' | '?' }))
   const pick = (p: Partial<typeof c>) => setC({ ...c, ...p })
   const start = () => {
@@ -158,7 +255,7 @@ function Setup({ onStart }: { onStart: (g: Game) => void }) {
               onChange={(e) => pick({ level: +e.target.value })} />
           </fieldset>
           <fieldset>
-            <legend>Votre couleur</legend>
+            <legend>Ta couleur</legend>
             <div className="row">
               {([['w', 'Blancs'], ['b', 'Noirs'], ['?', 'Hasard']] as const).map(([v, n]) => <button key={v} aria-pressed={c.me === v} onClick={() => pick({ me: v })}>{n}</button>)}
             </div>
@@ -166,6 +263,7 @@ function Setup({ onStart }: { onStart: (g: Game) => void }) {
         </>
       )}
       <button className="main" onClick={start}>Commencer</button>
+      {coach && c.vs && <Goal />}
     </div>
   )
 }

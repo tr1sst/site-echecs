@@ -49,6 +49,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         </Group>
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
+        <Pick label="Coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [150, 'Rapides'], [200, 'Normales'], [250, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
@@ -57,6 +58,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           <summary>À propos</summary>
           <p>Site libre, sous licence GPL-3.0. Les règles utilisent chess.js (BSD-2-Clause). Police Red Hat Display (OFL).</p>
           <p>L’ordinateur et l’évaluation utilisent <a href="https://stockfishchess.org">Stockfish 19</a>, sous licence <a href="/engine/LICENSE.txt">GPL-3.0</a>, dans sa version web <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a> 19.0.2 (code source sur cette page).</p>
+          <p>Ouvertures connues : base <a href="https://github.com/lichess-org/chess-openings">chess-openings</a> de Lichess (domaine public).</p>
           <p>Pièces :</p>
           <ul>{PIECES.map((p) => <li key={p.id}>{p.credit}</li>)}</ul>
         </details>

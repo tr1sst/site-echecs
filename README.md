@@ -1,6 +1,6 @@
 # Échecs
 
-Site d'échecs libre, en français. Étape 2 : partie contre l’ordinateur ou à deux, avec barre d’évaluation.
+Site d'échecs libre, en français. Étape 3 : partie contre l’ordinateur ou à deux, barre d’évaluation, coach et explication des erreurs.
 
 ## Lancer le site chez soi
 

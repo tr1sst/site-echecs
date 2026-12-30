@@ -1,5 +1,7 @@
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { Badge } from './CoachPanel'
+import type { Cat } from './coach'
 import type { Settings } from './settings'
 
 type Piece = { id: number; k: string; sq: Square }
@@ -25,8 +27,9 @@ function track(old: Piece[], g: Chess, last: Last) {
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ fen, last, flipped, s, onMove }: {
+export function Board({ fen, last, flipped, s, onMove, badge, arrow }: {
   fen: string; last?: Last; flipped: boolean; s: Settings
+  badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }
   onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
 }) {
   const g = useMemo(() => new Chess(fen), [fen])
@@ -131,6 +134,8 @@ export function Board({ fen, last, flipped, s, onMove }: {
           </div>
         )
       })}
+      {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} bad={arrow.bad} />}
+      {badge && <div key={badge.sq + badge.cat} className="pc mark" style={place(xy(badge.sq).x, xy(badge.sq).y)}><Badge cat={badge.cat} /></div>}
       {promo && pp && (
         <div className="promo" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) { setPromo(undefined); setSel(undefined) } }}>
           <div role="dialog" aria-label="Choisir la promotion" style={{ left: pp.x * 12.5 + '%', [pp.y ? 'bottom' : 'top']: 0 }}>
@@ -143,5 +148,17 @@ export function Board({ fen, last, flipped, s, onMove }: {
         </div>
       )}
     </div>
+  )
+}
+
+type XY = { x: number; y: number }
+function Arrow({ a, b, bad }: { a: XY; b: XY; bad: boolean }) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d
+  const p = (along: number, side: number) => `${a.x + 0.5 + ux * along - uy * side},${a.y + 0.5 + uy * along + ux * side}`
+  const n = d - 0.4
+  return (
+    <svg className={'arrow' + (bad ? ' bad' : '')} viewBox="0 0 8 8" aria-hidden>
+      <polygon points={[p(0.3, 0.09), p(n, 0.09), p(n, 0.24), p(d, 0), p(n, -0.24), p(n, -0.09), p(0.3, -0.09)].join(' ')} />
+    </svg>
   )
 }
