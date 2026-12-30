@@ -1,3 +1,4 @@
+import { locked } from './lock'
 import { parseInfo, type Line } from './levels'
 
 type Job = { fen?: string; moves: string[]; go: string; options: string[]; info?: (l: Line) => void; done?: (best: string, lines: Line[]) => void }
@@ -16,6 +17,8 @@ export class Engine {
     this.w.postMessage('uci')
   }
   ask(job: Job) {
+    // Anti-triche : jamais de Stockfish pendant une partie en ligne, dans aucun onglet.
+    if (locked()) return () => {}
     this.next = job
     if (this.job) this.w.postMessage('stop')
     else this.start()

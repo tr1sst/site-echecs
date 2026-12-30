@@ -28,7 +28,7 @@ export function CoachCard({ move, verdict, n, streak, news, onExplain }: {
 /** Position montrée par l'explication : quelle suite, et combien de coups joués. */
 export type Shown = { x: Explanation; track: 'punish' | 'best'; step: number }
 
-export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay: () => void; onClose: () => void }) {
+export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onClose: () => void }) {
   const { x, track, step } = shown, t = x[track], end = t.moves.length
   const [auto, setAuto] = useState(false)
   useEffect(() => {
@@ -54,7 +54,7 @@ export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: 
       </div>
       <p><strong>À retenir.</strong> {LESSON[x.cause]}</p>
       <div className="row">
-        <button className="main" onClick={onReplay}>Rejouer ce coup</button>
+        {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
         <button onClick={onClose}>Revenir à ma partie</button>
       </div>
     </section>
