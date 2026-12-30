@@ -1,0 +1,165 @@
+import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Board } from './Board'
+import { CATS, ended, isError, judge } from './coach'
+import { Badge } from './CoachPanel'
+import { Engine } from './engine'
+import { EvalBar, type Eval } from './EvalBar'
+import { negate, type Line, type Score } from './levels'
+import { french } from './rules'
+import type { Settings } from './settings'
+import { play } from './sound'
+import { Steps } from './Steps'
+
+const START = new Chess().fen()
+const from = (fen: string, sans: string[]) => { const g = new Chess(fen); for (const m of sans) g.move(m); return g }
+const text = (s: Score) => ('mate' in s ? `M${Math.abs(s.mate)}` : `${s.cp > 0 ? '+' : s.cp < 0 ? '−' : ''}${(Math.abs(s.cp) / 100).toFixed(1).replace('.', ',')}`)
+
+/** Analyse libre : on joue les deux camps, Stockfish donne ses idées. */
+export function Free({ s, set, start }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string }) {
+  const base = useMemo(() => (start && validateFen(start).ok ? start : START), [start])
+  const [sans, setSans] = useState<string[]>([])
+  const [ply, setPly] = useState(0)
+  const [flip, setFlip] = useState(false)
+  const [notes, setNotes] = useState<Record<string, Line[]>>({})
+  const [stream, setStream] = useState<Eval>()
+  const [failed, setFailed] = useState(false)
+  const engine = useRef<Engine>(undefined)
+  useEffect(() => () => { engine.current?.quit(); engine.current = undefined }, [])
+
+  const moves = useMemo(() => from(base, sans).history({ verbose: true }) as Move[], [base, sans])
+  const last = moves[ply - 1], fen = last?.after ?? base
+  const g = useMemo(() => new Chess(fen), [fen])
+  const lines = notes[fen], black = g.turn() === 'b'
+  const target = last && !notes[last.before] ? last.before : !lines ? fen : undefined
+  useEffect(() => {
+    if (!target) return
+    const at = new Chess(target), done = (l: Line[]) => setNotes((n) => ({ ...n, [target]: l }))
+    if (at.isGameOver()) return done(ended(at))
+    return (engine.current ??= new Engine(() => setFailed(true))).ask({
+      fen: target, moves: [], go: 'depth 18 movetime 900', options: ['setoption name MultiPV value 3'],
+      info: (l) => l.depth >= 8 && setStream({ fen: target, pv: l.pv, score: at.turn() === 'b' ? negate(l.score) : l.score }), done: (_, l) => done(l),
+    })
+  }, [target])
+  const now: Eval | undefined = lines ? { fen, pv: lines[0].pv, score: black ? negate(lines[0].score) : lines[0].score } : stream?.fen === fen ? stream : undefined
+  const keepEv = useRef<Eval>(undefined)
+  if (now) keepEv.current = now
+  const verdict = useMemo(() => (last && notes[last.before] && lines ? judge(last, notes[last.before], lines, undefined, false) : undefined), [last, notes, lines])
+
+  const add = (m: string | { from: Square; to: Square; promotion?: string }) => {
+    const done = new Chess(fen).move(m), rest = sans.slice(0, ply)
+    // Rejouer le coup déjà connu garde la suite ; un autre coup ouvre une nouvelle ligne.
+    setSans(sans[ply] === done.san ? sans : [...rest, done.san])
+    setPly(ply + 1)
+    if (s.sound) play(/#/.test(done.san) ? 'end' : /\+/.test(done.san) ? 'check' : done.captured ? 'capture' : 'move')
+  }
+  const first = base.split(' ')[1] === 'b' ? 1 : 0
+  return (
+    <main className="play">
+      <EvalBar ev={now ?? keepEv.current} ended={g.isCheckmate()} flipped={flip} s={s} set={set} />
+      <Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} badge={verdict && last ? { sq: last.to, cat: verdict.cat } : undefined} />
+      <aside>
+        <p className="status" role="status">{g.isCheckmate() ? 'Échec et mat.' : g.isGameOver() ? 'Partie nulle.' : `Aux ${black ? 'Noirs' : 'Blancs'} de jouer`}</p>
+        {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}
+        {verdict && last && <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(last.san)}</span></p>}
+        {!g.isGameOver() && (
+          <section className="ideas" aria-label="Idées de Stockfish">
+            {lines ? lines.map((l) => {
+              const h = new Chess(fen), san = l.pv.slice(0, 6).flatMap((u) => { try { return [french(h.move(u).san)] } catch { return [] } })
+              return <button key={l.move} onClick={() => add(l.move)}><b>{text(black ? negate(l.score) : l.score)}</b><span><strong>{san[0]}</strong> {san.slice(1).join(' ')}</span></button>
+            }) : <p className="soft">Stockfish réfléchit…</p>}
+          </section>
+        )}
+        {sans.length > 0 && (
+          <ol className={'moves' + (first ? ' odd' : '')}>{sans.map((m, i) => (
+            <li key={i}>{(i + first) % 2 === 0 && <span>{(i + first) / 2 + 1}.</span>}<button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}</button></li>
+          ))}</ol>
+        )}
+        <Steps at={ply} end={sans.length} go={setPly} />
+        <div className="row">
+          <button onClick={() => setFlip(!flip)}>Retourner</button>
+          <a className="button" href={`#editeur=${encodeURIComponent(fen)}`}>Modifier la position</a>
+          {(sans.length > 0 || base !== START) && <button onClick={() => { setSans([]); setPly(0); if (base !== START) location.hash = 'libre' }}>Repartir du début</button>}
+        </div>
+      </aside>
+    </main>
+  )
+}
+
+type Cells = Record<string, string>
+const read = (fen: string): Cells => {
+  const c: Cells = {}
+  fen.split(' ')[0].split('/').forEach((row, y) => { let x = 0; for (const ch of row) if (/\d/.test(ch)) x += +ch; else c['abcdefgh'[x++] + (8 - y)] = (ch < 'a' ? 'w' : 'b') + ch.toUpperCase() })
+  return c
+}
+/** Le roque reste possible si le roi et la tour sont sur leurs cases de départ. */
+const write = (c: Cells, turn: Color) => {
+  const rows = Array.from({ length: 8 }, (_, y) => Array.from('abcdefgh', (f) => { const p = c[f + (8 - y)]; return p ? (p[0] === 'w' ? p[1] : p[1].toLowerCase()) : '1' }).join('').replace(/1+/g, (n) => String(n.length)))
+  const castle = [['e1wK', 'h1wR', 'K'], ['e1wK', 'a1wR', 'Q'], ['e8bK', 'h8bR', 'k'], ['e8bK', 'a8bR', 'q']].filter(([k, r]) => c[k.slice(0, 2)] === k.slice(2) && c[r.slice(0, 2)] === r.slice(2)).map((x) => x[2]).join('')
+  return `${rows.join('/')} ${turn} ${castle || '-'} - 0 1`
+}
+export function problem(fen: string): string | undefined {
+  const b = fen.split(' ')[0], count = (p: string) => b.split(p).length - 1
+  if (count('K') !== 1 || count('k') !== 1) return 'Il faut un roi blanc et un roi noir, un seul de chaque.'
+  if (/p/i.test(b.split('/')[0] + b.split('/')[7])) return 'Un pion ne peut pas être sur la première ou la dernière rangée.'
+  if (!validateFen(fen).ok) return 'Cette position n’est pas possible.'
+  const g = new Chess(fen), turn = g.turn(), other = g.findPiece({ type: 'k', color: turn === 'w' ? 'b' : 'w' })[0]
+  if (g.isAttacked(other, turn)) return `Les ${turn === 'w' ? 'Noirs' : 'Blancs'} sont en échec : c’est donc à eux de jouer.`
+  if (g.isGameOver()) return 'La partie est déjà finie dans cette position.'
+}
+
+/** Échiquier où l'on pose n'importe quelle pièce n'importe où. */
+export function Editor({ s, start }: { s: Settings; start?: string }) {
+  const [cells, setCells] = useState<Cells>(() => (start ? read(start) : {}))
+  const [turn, setTurn] = useState<Color>(start?.split(' ')[1] === 'b' ? 'b' : 'w')
+  const [tool, setTool] = useState<string>('wK')
+  const [flip, setFlip] = useState(false)
+  const [held, setHeld] = useState<{ p: string; from?: string; x: number; y: number; moved: boolean }>()
+  const fen = write(cells, turn), wrong = problem(fen)
+  const src = (p: string) => `/pieces/${s.pieces}/${p}.svg`
+  const put = (q: string, p?: string, clear?: string) => setCells((c) => { const n = { ...c }; if (clear) delete n[clear]; if (p) n[q] = p; else delete n[q]; return n })
+  useEffect(() => {
+    if (!held) return
+    const move = (e: PointerEvent) => setHeld((h) => h && { ...h, x: e.clientX, y: e.clientY, moved: h.moved || Math.hypot(e.clientX - h.x, e.clientY - h.y) > 4 })
+    const up = (e: PointerEvent) => {
+      const q = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-sq]')?.dataset.sq
+      if (held.moved) { if (q) put(q, held.p, held.from); else if (held.from) put(held.from) }
+      else if (held.from) put(held.from, tool === cells[held.from] || !tool ? undefined : tool)
+      setHeld(undefined)
+    }
+    addEventListener('pointermove', move); addEventListener('pointerup', up)
+    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+  }, [held, tool, cells])
+  const palette = (c: Color) => (['K', 'Q', 'R', 'B', 'N', 'P'] as Uppercase<PieceSymbol>[]).map((t) => (
+    <button key={t} aria-label={`${{ K: 'Roi', Q: 'Dame', R: 'Tour', B: 'Fou', N: 'Cavalier', P: 'Pion' }[t]} ${c === 'w' ? 'blanc' : 'noir'}`} aria-pressed={tool === c + t}
+      onPointerDown={(e) => { setTool(c + t); setHeld({ p: c + t, x: e.clientX, y: e.clientY, moved: false }) }} onClick={() => setTool(c + t)}><img src={src(c + t)} alt="" draggable={false} /></button>
+  ))
+  return (
+    <main className="play nobar">
+      <div className="board live editor" style={{ '--sl': s.light, '--sd': s.dark } as CSSProperties} onContextMenu={(e) => e.preventDefault()}>
+        {Array.from({ length: 64 }, (_, i) => {
+          const x = i % 8, y = i >> 3, q = 'abcdefgh'[flip ? 7 - x : x] + (flip ? y + 1 : 8 - y), p = cells[q]
+          return (
+            <div key={q} className={'sq ' + ((x + y) % 2 ? 'd' : 'l')} data-sq={q} onPointerDown={(e) => {
+              if (e.button === 2) put(q)
+              else if (!e.button && p) setHeld({ p, from: q, x: e.clientX, y: e.clientY, moved: false })
+              else if (!e.button && tool) put(q, tool)
+            }}>
+              {s.coords && x === 0 && <span className="rank">{q[1]}</span>}{s.coords && y === 7 && <span className="file">{q[0]}</span>}
+              {p && !(held?.moved && held.from === q) && <img src={src(p)} alt="" draggable={false} />}
+            </div>
+          )
+        })}
+      </div>
+      {held?.moved && <img className="floating" src={src(held.p)} alt="" style={{ left: held.x, top: held.y }} />}
+      <aside>
+        <p className="status">Place tes pièces</p>
+        <p className="soft">Choisis une pièce puis touche une case, ou fais-la glisser. Pour en retirer une, sors-la du plateau ou fais un clic droit.</p>
+        <div className="palette">{palette('w')}{palette('b')}</div>
+        <div className="row"><button aria-pressed={!tool} onClick={() => setTool('')}>Gomme</button><button onClick={() => setCells({})}>Vider</button><button onClick={() => setCells(read(START))}>Position de départ</button><button onClick={() => setFlip(!flip)}>Retourner</button></div>
+        <div className="row"><button aria-pressed={turn === 'w'} onClick={() => setTurn('w')}>Aux Blancs</button><button aria-pressed={turn === 'b'} onClick={() => setTurn('b')}>Aux Noirs</button></div>
+        {wrong ? <p role="status">{wrong}</p> : <a className="button main" href={`#libre=${encodeURIComponent(fen)}`}>Analyser cette position</a>}
+      </aside>
+    </main>
+  )
+}

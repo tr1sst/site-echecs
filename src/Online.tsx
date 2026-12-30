@@ -1,6 +1,7 @@
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Board } from './Board'
+import { useArrows } from './keys'
 import { VALUE } from './facts'
 import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
@@ -243,6 +244,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
 
   const act = (action: string, body = {}) => { setSure(false); setNote(''); return ask(action, { id, ...body }).then(fetchGame).catch((e) => { setNote(message(e)); setSent(undefined); return fetchGame() }) }
   const [copied, setCopied] = useState(false)
+  useArrows(ply ?? sans.length, sans.length, (n) => setPly(n === sans.length ? undefined : n))
   if (!g) return <main className="page"><p className="soft">{offline ? 'Connexion perdue. Nouvel essai…' : 'Chargement de la partie…'}</p></main>
 
   if (g.status === 'waiting') {

@@ -1,10 +1,13 @@
 import { Chess } from 'chess.js'
 import { useEffect, useState } from 'react'
-import { cadence } from './Online'
+import { past, scores } from './history'
+import { Icon } from './Icon'
+import { LEVELS } from './levels'
 import { Play, type Review } from './Play'
 import { outcome, server, type OnlineGame } from './server'
 import type { Settings } from './settings'
 
+const cadence = (base: number, inc: number) => `${base / 60}+${inc}`
 type Row = OnlineGame & { w: { pseudo: string } | null; b: { pseudo: string } | null }
 const name = (p: Row['w']) => p?.pseudo ?? 'Compte supprimé'
 
@@ -24,8 +27,16 @@ export function Analysis({ s, set, id }: { s: Settings; set: (p: Partial<Setting
       setRows((r.data as Row[] | null) ?? [])
     })
   }, [])
-  const open = rows?.find((r) => r.id === id)
-  const review: Review | undefined = open ? { sans: open.moves, me: open.white === me ? 'w' : 'b', names: [name(open.w), name(open.b)], result: outcome(open, open.white === me ? 'w' : 'b') } : pasted
+  const local = past().map((p) => {
+    const who: [string, string] = p.level === undefined ? ['Blancs', 'Noirs'] : p.me === 'w' ? ['Toi', 'Ordinateur'] : ['Ordinateur', 'Toi']
+    return { id: String(p.id), at: p.id, names: who, kind: p.level === undefined ? 'À deux' : `Niveau ${LEVELS[p.level].name}`, review: { id: String(p.id), sans: p.sans, me: p.me, names: who, result: p.result } as Review }
+  })
+  const online = (rows ?? []).map((r) => {
+    const side = r.white === me ? 'w' : 'b', who: [string, string] = [name(r.w), name(r.b)]
+    return { id: r.id, at: Date.parse(r.created_at), names: who, kind: `En ligne, ${cadence(r.base, r.inc)}`, review: { id: r.id, sans: r.moves, me: side, names: who, result: outcome(r, side) } as Review }
+  })
+  const list = [...local, ...online].sort((a, b) => b.at - a.at).slice(0, 40), score = scores()
+  const review = list.find((x) => x.id === id)?.review ?? pasted
   if (review) return <Play key={id ?? 'pgn'} s={s} set={set} review={review} onClose={() => { setPasted(undefined); location.hash = 'analyse' }} />
 
   const read = () => {
@@ -39,13 +50,22 @@ export function Analysis({ s, set, id }: { s: Settings; set: (p: Partial<Setting
     } catch { setNote('Ce texte n’est pas une partie valide au format PGN.') }
   }
   return (
-    <main className="page">
+    <main className="page wide">
       <h1>Analyse</h1>
-      {rows && rows.length > 0 && (
-        <ul className="games">{rows.map((r) => (
-          <li key={r.id}><a href={`#analyse=${r.id}`}><strong>{name(r.w)} – {name(r.b)}</strong><span className="soft">{cadence(r.base, r.inc)}, {new Date(r.created_at).toLocaleDateString('fr')}</span><span>{outcome(r, r.white === me ? 'w' : 'b')}</span></a></li>
+      <div className="cards two">
+        <a className="card" href="#libre"><Icon name="board" /><span><strong>Analyse libre</strong><small>Joue des coups depuis le début</small></span></a>
+        <a className="card" href="#editeur"><Icon name="hand" /><span><strong>Placer les pièces</strong><small>Pars d’un échiquier vide</small></span></a>
+      </div>
+      <h2>Tes dernières parties</h2>
+      {list.length ? (
+        <ul className="games">{list.map((x) => (
+          <li key={x.id}><a href={`#analyse=${x.id}`}>
+            <span><strong>{x.names[0]} – {x.names[1]}</strong><span>{x.review.result}</span><span className="soft">{x.kind}{x.at > 0 && `, le ${new Date(x.at).toLocaleDateString('fr')}`}</span></span>
+            {score[x.id] !== undefined ? <b title="Ta précision">{score[x.id]}</b> : <span className="button">Bilan</span>}
+          </a></li>
         ))}</ul>
-      )}
+      ) : <p className="soft">Termine une partie : elle apparaîtra ici avec son bilan.</p>}
+      <h2>Une partie d’un autre site</h2>
       <label className="field">Colle une partie au format PGN (le texte qu’exportent les autres sites d’échecs)
         <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6" />
       </label>

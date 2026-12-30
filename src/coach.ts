@@ -39,7 +39,7 @@ export function judge(m: Move, pre: Line[], post: Line[], prev: { move: Move; ve
   const before = win(pre[0].score), after = Math.min(before, win(score)), loss = before - after
   const v = (cat: Cat): Verdict => ({ cat, loss, before, after, score })
   if (loss <= 0.02 && after >= 0.5 && (!pre[1] || win(pre[1].score) < 0.95) && sacrifice(m)) return v('brilliant')
-  if (book && loss < 0.1) return v('book')
+  if (book && loss < 0.1 && !m.san.endsWith('#')) return v('book')
   const retake = prev?.move.captured && m.captured && prev.move.to === m.to
   if (isBest && pre[1] && !retake && before >= 0.4 && before - win(pre[1].score) >= 0.15) return v('great')
   // L'adversaire venait de se tromper, et ce coup lui rend simplement l'avantage offert.

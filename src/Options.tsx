@@ -50,7 +50,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
         <Pick label="Coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
-        <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [150, 'Rapides'], [200, 'Normales'], [250, 'Douces']]} onPick={(speed) => set({ speed })} />
+        <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [80, 'Rapides'], [120, 'Normales'], [180, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />

@@ -1,5 +1,5 @@
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Badge } from './CoachPanel'
 import type { Cat } from './coach'
 import type { Settings } from './settings'
@@ -35,12 +35,21 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
   const g = useMemo(() => new Chess(fen), [fen])
   const [seen, setSeen] = useState(() => ({ fen, ...track([], g, undefined) }))
   const [sel, setSel] = useState<Square>()
-  const [drag, setDrag] = useState<{ x: number; y: number; again: boolean }>()
+  const [drag, setDrag] = useState<{ again: boolean; over?: Square }>()
+  // La position du doigt change sans repasser par React : le glissement reste fluide.
+  const pos = useRef({ x: 0, y: 0 }), heldEl = useRef<HTMLDivElement>(null)
+  const [snap, setSnap] = useState<Square>() // pièce lâchée à la main : pas d'animation en plus
+  // Flèches et cases dessinées au clic droit.
+  const [arrows, setArrows] = useState<{ from: Square; to: Square }[]>([])
+  const [reds, setReds] = useState<Square[]>([])
+  const [draw, setDraw] = useState<{ from: Square; to?: Square }>()
+  const mouse = useRef(false)
   const [promo, setPromo] = useState<{ from: Square; to: Square }>()
   const [cur, setCur] = useState({ x: 4, y: 6 })
   if (seen.fen !== fen) {
     setSeen({ fen, ...track(seen.pieces, g, last) })
-    setSel(undefined); setDrag(undefined); setPromo(undefined)
+    setSel(undefined); setDrag(undefined); setPromo(undefined); setArrows([]); setReds([])
+    if (snap && snap !== last?.to) setSnap(undefined)
   }
 
   const at = (x: number, y: number) => ('abcdefgh'[flipped ? 7 - x : x] + (flipped ? y + 1 : 8 - y)) as Square
@@ -72,19 +81,42 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
     p.x >= 0 && p.y >= 0 && p.x < 8 && p.y < 8 ? at(Math.floor(p.x), Math.floor(p.y)) : undefined
 
   const down = (e: PointerEvent) => {
+    mouse.current = true
+    if (e.button === 2) {
+      const q = square(point(e))
+      if (q) { e.currentTarget.setPointerCapture(e.pointerId); setDraw({ from: q }); setSel(undefined); setDrag(undefined) }
+      return
+    }
+    if (!e.button && (arrows.length || reds.length)) { setArrows([]); setReds([]) }
     if (!onMove || promo || e.button || !e.isPrimary) return
     const p = point(e), q = square(p)
     if (!q) return
-    if (targets.has(q) || !mine(q)) return press(q)
+    if (targets.has(q) || !mine(q)) { setSnap(undefined); return press(q) }
     e.currentTarget.setPointerCapture(e.pointerId)
-    setDrag({ ...p, again: sel === q })
+    pos.current = p
+    setDrag({ again: sel === q })
     setSel(q)
   }
+  const slide = (e: PointerEvent) => {
+    if (!drag && !draw) return
+    const p = point(e), q = square(p)
+    if (draw) { if (q !== draw.to) setDraw({ ...draw, to: q }); return }
+    pos.current = p
+    if (heldEl.current) heldEl.current.style.transform = place(p.x - 0.5, p.y - 0.5).transform as string
+    if (q !== drag!.over) setDrag({ ...drag!, over: q })
+  }
   const up = (e: PointerEvent) => {
-    if (!drag) return
     const q = square(point(e))
+    if (draw) {
+      const { from } = draw
+      setDraw(undefined)
+      if (q === from) setReds((r) => (r.includes(q) ? r.filter((x) => x !== q) : [...r, q]))
+      else if (q) setArrows((a) => (a.some((x) => x.from === from && x.to === q) ? a.filter((x) => x.from !== from || x.to !== q) : [...a, { from, to: q }]))
+      return
+    }
+    if (!drag) return
     setDrag(undefined)
-    if (q && targets.has(q)) go(q)
+    if (q && targets.has(q)) { setSnap(q); go(q) }
     else if (q === sel && drag.again) setSel(undefined)
   }
   const key = (e: KeyboardEvent) => {
@@ -92,26 +124,29 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
     if (!onMove || promo || e.target !== e.currentTarget) return
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     const clamp = (n: number) => Math.max(0, Math.min(7, n))
+    // Après un clic, les flèches servent à revoir les coups, pas à déplacer le curseur.
+    if (d && mouse.current) return
     if (d) setCur((c) => ({ x: clamp(c.x + d[0]), y: clamp(c.y + d[1]) }))
     else if (e.key === 'Enter' || e.key === ' ') press(at(cur.x, cur.y))
     else return
     e.preventDefault()
   }
   const pp = promo && xy(promo.to)
-  const hover = drag && square(drag)
+  const hover = drag?.over
 
   return (
     <div className={'board' + (onMove ? ' live' : '')} tabIndex={onMove ? 0 : undefined} role="group"
       aria-label={onMove ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
       style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
-      onPointerDown={down} onPointerMove={(e) => drag && setDrag({ ...drag, ...point(e) })} onPointerUp={up}
-      onPointerCancel={() => setDrag(undefined)} onKeyDown={key}>
+      onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}
+      onPointerCancel={() => { setDrag(undefined); setDraw(undefined) }} onKeyDown={key}>
       {Array.from({ length: 64 }, (_, i) => {
         const x = i % 8, y = i >> 3, q = at(x, y)
         const c = ['sq', (x + y) % 2 ? 'd' : 'l']
         if (q === last?.from || q === last?.to || q === sel) c.push('hl')
         if (targets.has(q)) c.push(targets.get(q)!.captured ? 'take' : 'dot')
         if (q === hover && targets.has(q)) c.push('over')
+        if (reds.includes(q)) c.push('red')
         if (q === hint) c.push('hint')
         if (q === king) c.push('check')
         if (x === cur.x && y === cur.y) c.push('cur')
@@ -127,15 +162,16 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
         return <div key={'g' + p.id} className="pc ghost" style={place(x, y)}><img src={src(p.k)} alt="" /></div>
       })}
       {seen.pieces.map((p) => {
-        const held = drag && p.sq === sel, { x, y } = held ? { x: drag.x - 0.5, y: drag.y - 0.5 } : xy(p.sq)
+        const held = drag && p.sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(p.sq)
         return (
-          <div key={p.id} style={place(x, y)}
-            className={'pc' + (held ? ' held' : '') + (p.sq === last?.to ? ' top' : '') + (mated && p.sq === king ? ' mated' : '')}>
+          <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
+            className={'pc' + (held ? ' held' : p.sq === snap ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (mated && p.sq === king ? ' mated' : '')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )
       })}
-      {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} bad={arrow.bad} />}
+      {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
+      {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}
       {badge && <div key={badge.sq + badge.cat} className="pc mark" style={place(xy(badge.sq).x, xy(badge.sq).y)}><Badge cat={badge.cat} /></div>}
       {promo && pp && (
         <div className="promo" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) { setPromo(undefined); setSel(undefined) } }}>
@@ -153,12 +189,12 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint }: {
 }
 
 type XY = { x: number; y: number }
-function Arrow({ a, b, bad }: { a: XY; b: XY; bad: boolean }) {
+function Arrow({ a, b, kind }: { a: XY; b: XY; kind: string }) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d
   const p = (along: number, side: number) => `${a.x + 0.5 + ux * along - uy * side},${a.y + 0.5 + uy * along + ux * side}`
   const n = d - 0.4
   return (
-    <svg className={'arrow' + (bad ? ' bad' : '')} viewBox="0 0 8 8" aria-hidden>
+    <svg className={'arrow ' + kind} viewBox="0 0 8 8" aria-hidden>
       <polygon points={[p(0.3, 0.09), p(n, 0.09), p(n, 0.24), p(d, 0), p(n, -0.24), p(n, -0.09), p(0.3, -0.09)].join(' ')} />
     </svg>
   )

@@ -1,6 +1,8 @@
 import '@fontsource-variable/red-hat-display'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Editor, Free } from './Free'
+import { Icon } from './Icon'
 import { Options } from './Options'
 import { Play } from './Play'
 import { Puzzles } from './Puzzles'
@@ -26,6 +28,7 @@ function App() {
     return () => removeEventListener('hashchange', f)
   }, [])
   const [at, id] = page.split('='), online = hasServer && (['#en-ligne', '#invitation'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page)))
+  const free = at === '#libre' || at === '#editeur', start = id && decodeURIComponent(id)
   const here = ['#problemes', '#analyse', '#parametres'].includes(at) ? at : '#jouer'
   // Pendant une partie en ligne, tout ce qui utilise Stockfish est fermé, dans tous les onglets.
   const [playing, setPlaying] = useState(locked)
@@ -37,14 +40,16 @@ function App() {
   return (
     <>
       <nav>
-        {[['#jouer', 'Jouer'], ['#problemes', 'Problèmes'], ['#analyse', 'Analyse'], ['#parametres', 'Paramètres']].map(([h, n]) => (
-          <a key={h} href={h} aria-current={here === h ? 'page' : undefined}>{n}</a>
+        {([['#jouer', 'Jouer', 'knight'], ['#problemes', 'Problèmes', 'puzzle'], ['#analyse', 'Analyse', 'search'], ['#parametres', 'Paramètres', 'gear']] as const).map(([h, n, i]) => (
+          <a key={h} href={h} aria-current={(free ? '#analyse' : here) === h ? 'page' : undefined}><Icon name={i} />{n}</a>
         ))}
       </nav>
       <Suspense>
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Le coach, les problèmes et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online ? <Online s={s} invite={at === '#invitation' ? id : undefined} />
+      : at === '#libre' ? <Free key={id} s={s} set={set} start={start} />
+      : at === '#editeur' ? <Editor key={id} s={s} start={start} />
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
       : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles s={s} /> : <Play s={s} set={set} />}
       </Suspense>

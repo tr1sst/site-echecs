@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { accuracy, CATS, explain, isError, LESSON, say, type Cat, type Cause, type Explanation, type Verdict } from './coach'
 import type { Line } from './levels'
 import { save } from './settings'
+import { french } from './rules'
 import { slips } from './puzzles'
+import { Steps } from './Steps'
 import { goal, streaks, type Judged } from './progress'
 
 export const Badge = ({ cat }: { cat: Cat }) => <span className="badge" style={{ background: CATS[cat].color }} aria-hidden>{CATS[cat].icon}</span>
@@ -15,8 +17,9 @@ export function CoachCard({ move, verdict, n, streak, news, onExplain }: {
     <section className="coach" aria-live="polite">
       {verdict ? (
         <div key={n} className="said">
-          <p><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong>{streak >= 3 && <span className="soft">{streak} bons coups de suite</span>}</p>
-          <p>{say(verdict.cat, move, n)}</p>
+          <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
+          <p className="advice">{say(verdict.cat, move, n)}</p>
+          {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
           {isError(verdict.cat) && <button className="main" onClick={onExplain}>Comprendre</button>}
         </div>
       ) : <p className="soft">Le coach regarde ton coup…</p>}
@@ -47,8 +50,7 @@ export function Explain({ shown, set, onReplay, onClose }: { shown: Shown; set: 
       </div>
       <p className="story" aria-live="polite">{t.texts[step]}</p>
       <div className="row">
-        <button aria-label="Précédent" disabled={!step} onClick={() => go(step - 1)}>←</button>
-        <button aria-label="Suivant" disabled={step >= end} onClick={() => go(step + 1)}>→</button>
+        <Steps at={step} end={end} go={go} />
         <button disabled={!end} onClick={() => { if (!auto && step >= end) set({ ...shown, step: 0 }); setAuto(!auto) }}>{auto ? 'Pause' : 'Lecture'}</button>
         <span className="soft">{step} / {end}</span>
       </div>
@@ -95,8 +97,8 @@ export function Summary({ all, lines, me, names, news, helped }: {
         <thead><tr><td /><th scope="col">{names[0]}</th><th scope="col">{names[1]}</th></tr></thead>
         <tbody>
           <tr className="big"><th scope="row">Précision</th>{v.map((x, i) => <td key={i}>{x.length ? accuracy(x) : ''}</td>)}</tr>
-          {(Object.keys(CATS) as Cat[]).filter((c) => v.flat().some((x) => x.cat === c)).map((c) => (
-            <tr key={c}><th scope="row"><Badge cat={c} />{CATS[c].name}</th>{v.map((x, i) => <td key={i}>{x.filter((y) => y.cat === c).length}</td>)}</tr>
+          {(Object.keys(CATS) as Cat[]).map((c) => (
+            <tr key={c} className={v.flat().some((x) => x.cat === c) ? '' : 'none'}><th scope="row"><Badge cat={c} />{CATS[c].name}</th>{v.map((x, i) => <td key={i}>{x.filter((y) => y.cat === c).length}</td>)}</tr>
           ))}
         </tbody>
       </table>

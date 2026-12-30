@@ -1,21 +1,24 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
-import { CATS, ended, explain, isError, judge, type Verdict } from './coach'
-import { CoachCard, Explain, Goal, Summary, type Shown } from './CoachPanel'
+import { accuracy, ended, explain, judge, type Verdict } from './coach'
+import { Badge, CoachCard, Explain, Goal, Summary, type Shown } from './CoachPanel'
 import { Engine } from './engine'
+import { keep, keepScore } from './history'
+import { Steps } from './Steps'
 import { EvalBar, type Eval } from './EvalBar'
 import { choose, LEVELS, negate, options, type Line } from './levels'
 import { hasServer } from './lock'
 import type { Slip } from './puzzles'
 import { record, streaks, type Judged } from './progress'
 import { french, replay, status } from './rules'
+import { Icon } from './Icon'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 /** `level` absent : partie à deux sur le même écran. */
-type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean }
+type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id?: number }
 type Notes = Record<string, Line[]>
 
 const savedMoves = () => {
@@ -24,7 +27,7 @@ const savedMoves = () => {
 }
 
 /** Une partie finie que l'on revoit, sans pouvoir la modifier. */
-export type Review = { sans: string[]; me?: 'w' | 'b'; names: [string, string]; result: string }
+export type Review = { sans: string[]; me?: 'w' | 'b'; names: [string, string]; result: string; id?: string }
 
 export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partial<Settings>) => void; review?: Review; onClose?: () => void }) {
   const [sans, setSans] = useState<string[]>(() => review?.sans ?? savedMoves())
@@ -38,6 +41,7 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   const [hint, setHint] = useState({ key: '', n: 0 })
   const [news, setNews] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
+  const [reply, setReply] = useState<{ n: number; move: string }>()
   const engines = useRef<{ judge?: Engine; rival?: Engine }>({})
   const g = useMemo(() => replay(sans), [sans])
   const moves = useMemo(() => g.history({ verbose: true }) as Move[], [g])
@@ -79,7 +83,7 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   const keys = useMemo(() => [''].concat(moves.map((_, i) => moves.slice(0, i + 1).map((m) => m.lan).join(' '))), [moves])
   const hints = hint.key === fen ? hint.n : 0
   const wanted = !game || (s.bar === 'off' && !s.coach && !hints) ? -1
-    : !notes[keys[ply]] ? ply : s.coach ? keys.findLastIndex((k) => !notes[k]) : -1
+    : s.coach && ply && !notes[keys[ply - 1]] ? ply - 1 : !notes[keys[ply]] ? ply : s.coach ? keys.findLastIndex((k) => !notes[k]) : -1
   const target = wanted < 0 ? undefined : keys[wanted]
   useEffect(() => {
     if (target === undefined) return
@@ -87,7 +91,7 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
     const g = new Chess(at)
     if (g.isGameOver() || (!review && wanted === sans.length && st.over)) return keep(ended(g))
     return engine('judge').ask({
-      moves: target ? target.split(' ') : [], go: 'depth 15 movetime 1000', options: ['setoption name MultiPV value 2'],
+      moves: target ? target.split(' ') : [], go: 'depth 15 movetime 500', options: ['setoption name MultiPV value 2'],
       info: (l) => l.depth >= 8 && setStream({ fen: at, pv: l.pv, score: wanted % 2 ? negate(l.score) : l.score }),
       done: (_, lines) => keep(lines.map((l) => ({ ...l, pv: l.pv.slice(0, 14) }))),
     })
@@ -139,17 +143,31 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
   addRef.current = add
   useEffect(() => {
     if (!thinking) return
-    const level = LEVELS[game!.level!], t0 = performance.now()
-    let timer = 0
+    const level = LEVELS[game!.level!], n = sans.length
+    setReply(undefined)
     const stop = engine('rival').ask({
       moves: moves.map((m) => m.lan), go: level.go, options: options(level),
       done: (best, lines) => {
-        const m = choose(level, best, lines)
-        timer = window.setTimeout(() => addRef.current(m), Math.max(0, 600 - (performance.now() - t0)))
+        setReply({ n, move: choose(level, best, lines) })
       },
     })
-    return () => { stop(); clearTimeout(timer) }
+    return stop
   }, [thinking, sans]) // eslint-disable-line
+  // Il attend que la note de notre coup soit affichée, mais jamais plus d'une seconde et demie.
+  const noteReady = !s.coach || !sans.length || !!judged.at(-1)?.verdict
+  useEffect(() => {
+    if (!thinking || reply?.n !== sans.length) return
+    const id = setTimeout(() => addRef.current(reply.move), noteReady ? 350 : 1500)
+    return () => clearTimeout(id)
+  }, [reply, noteReady, thinking]) // eslint-disable-line
+
+  // Garde les parties finies, et la précision une fois l'analyse complète.
+  useEffect(() => {
+    if (!game || !sans.length || !st.over) return
+    if (!review) keep({ id: game.id ?? 0, sans, me: game.level === undefined ? undefined : game.me, level: game.level, result: st.text })
+    const mine = judged.filter((x) => x.move.color === game.me)
+    if (vs && judged.every((x) => x.verdict)) keepScore(review?.id ?? game.id ?? 0, accuracy(mine.map((x) => x.verdict!)))
+  }, [st.over, sans, judged]) // eslint-disable-line
 
   const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setSure(false); setShown(undefined); setNews([]); setGame(game && { ...game, helped: true }) }
   const undo = () => {
@@ -208,11 +226,7 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
                     </li>
                   ))}
                 </ol>
-                <div className="row">
-                  <button aria-label="Coup précédent" disabled={!ply} onClick={() => setPly(ply - 1)}>←</button>
-                  <button aria-label="Coup suivant" disabled={live} onClick={() => setPly(ply + 1)}>→</button>
-                  {!live && <button onClick={() => setPly(sans.length)}>Revenir à la partie</button>}
-                </div>
+                <Steps at={ply} end={sans.length} go={setPly} />
               </>
             )}
             <div className="row">
@@ -221,8 +235,9 @@ export function Play({ s, set, review, onClose }: { s: Settings; set: (p: Partia
                 <button onClick={() => { setHint({ key: fen, n: hints + 1 }); setGame({ ...game, helped: true }) }}>Indice</button>
               )}
               <button onClick={() => (vs || review ? setGame({ ...game, flip: !game.flip }) : set({ side: flipped ? 'w' : 'b' }))}>Retourner</button>
+              {st.over && sans.length > 0 && <a className="button" href={`#libre=${encodeURIComponent(fen)}`}>Explorer cette position</a>}
               {review ? <button onClick={onClose}>Autres parties</button> : <button className={sure || st.over ? 'main' : ''} onBlur={() => setSure(false)}
-                onClick={() => (sure || st.over || !sans.length ? (cut(0), setGame(null)) : setSure(true))}>
+                onClick={() => (sure || st.over || !sans.length ? (!st.over && sans.length > 3 && keep({ id: game.id ?? 0, sans, me: vs ? game.me : undefined, level: game.level, result: 'Partie arrêtée en cours de route.' }), cut(0), setGame(null)) : setSure(true))}>
                 {sure ? 'Effacer cette partie ?' : 'Nouvelle partie'}
               </button>}
             </div>
@@ -239,8 +254,7 @@ function shownPly(ply: number, vs: boolean, me: 'w' | 'b' | undefined, n: number
   return p > 0 && p <= n ? p : 0
 }
 function mark({ verdict }: Judged) {
-  if (!verdict || !(isError(verdict.cat) || ['brilliant', 'great'].includes(verdict.cat))) return null
-  return <i className="dot" style={{ background: CATS[verdict.cat].color }} title={CATS[verdict.cat].name} />
+  return verdict ? <Badge cat={verdict.cat} /> : null
 }
 
 function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void }) {
@@ -248,16 +262,16 @@ function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void 
   const pick = (p: Partial<typeof c>) => setC({ ...c, ...p })
   const start = () => {
     save('choix', c)
-    onStart({ level: c.vs ? c.level : undefined, me: c.me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c.me, flip: false })
+    onStart({ level: c.vs ? c.level : undefined, me: c.me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c.me, flip: false, id: Date.now() })
   }
   return (
     <div>
       <fieldset>
-        <legend>Adversaire</legend>
-        <div className="row">
-          <button aria-pressed={c.vs} onClick={() => pick({ vs: true })}>Ordinateur</button>
-          <button aria-pressed={!c.vs} onClick={() => pick({ vs: false })}>À deux ici</button>
-          {hasServer && <a className="button" href="#en-ligne">En ligne</a>}
+        <legend>Jouer aux échecs</legend>
+        <div className="cards">
+          {hasServer && <a className="card" href="#en-ligne"><Icon name="globe" /><span><strong>En ligne</strong><small>Un adversaire de ton niveau, ou un ami</small></span></a>}
+          <button className="card" aria-pressed={c.vs} onClick={() => pick({ vs: true })}><Icon name="bot" /><span><strong>Contre l’ordinateur</strong><small>7 niveaux, avec ton coach</small></span></button>
+          <button className="card" aria-pressed={!c.vs} onClick={() => pick({ vs: false })}><Icon name="duo" /><span><strong>À deux ici</strong><small>Chacun son tour sur cet écran</small></span></button>
         </div>
       </fieldset>
       {c.vs && (
@@ -275,7 +289,7 @@ function Setup({ coach, onStart }: { coach: boolean; onStart: (g: Game) => void 
           </fieldset>
         </>
       )}
-      <button className="main" onClick={start}>Commencer</button>
+      <button className="main big" onClick={start}>Commencer</button>
       {coach && c.vs && <Goal />}
     </div>
   )

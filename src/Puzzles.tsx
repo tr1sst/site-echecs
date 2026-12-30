@@ -6,6 +6,7 @@ import { Engine } from './engine'
 import { describe } from './facts'
 import type { Line } from './levels'
 import { choose, fetchAll, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
+import { Steps } from './Steps'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
@@ -57,7 +58,7 @@ export function Puzzles({ s }: { s: Settings }) {
   // Coups de l'adversaire, et solution montrée à la demande.
   useEffect(() => {
     if (!cur || solved || wrong || demo !== undefined || (mine && !reveal)) return
-    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, reveal ? 1100 : step ? 450 : 800)
+    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, reveal ? 900 : step ? 250 : 500)
     return () => clearTimeout(id)
   }, [cur, step, solved, mine, reveal, wrong, demo]) // eslint-disable-line
   // Exemple animé d'un thème.
@@ -164,8 +165,7 @@ export function Puzzles({ s }: { s: Settings }) {
                 <p aria-live="polite">{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</p>
                 {track && track.moves.length > 0 && (
                   <div className="row">
-                    <button aria-label="Précédent" disabled={!wrong.step} onClick={() => setWrong({ ...wrong, step: wrong.step - 1 })}>←</button>
-                    <button aria-label="Suivant" disabled={wrong.step >= track.moves.length} onClick={() => setWrong({ ...wrong, step: wrong.step + 1 })}>→</button>
+                    <Steps at={wrong.step} end={track.moves.length} go={(n) => setWrong({ ...wrong, step: n })} />
                     <span className="soft">{wrong.step} / {track.moves.length}</span>
                   </div>
                 )}

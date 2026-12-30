@@ -14,7 +14,7 @@ export const PIECES = [
 const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
   light: BOARDS.Ardoise[0], dark: BOARDS.Ardoise[1],
-  pieces: 'cburnett', coords: true, sound: true, speed: 200,
+  pieces: 'cburnett', coords: true, sound: true, speed: 120,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
   coach: true,
   side: 'w' as 'w' | 'b' | 'turn',
@@ -29,7 +29,12 @@ export function save(key: string, value: unknown) {
 }
 
 export function useSettings() {
-  const [s, set] = useState<Settings>(() => ({ ...DEFAULTS, ...load('reglages', {}) }))
+  const [s, set] = useState<Settings>(() => {
+    const old = load<Partial<Settings>>('reglages', {})
+    // Les anciennes vitesses étaient trop lentes : on passe à leur équivalent plus vif.
+    const speed = { 150: 80, 200: 120, 250: 180 }[old.speed ?? 0] ?? old.speed
+    return { ...DEFAULTS, ...old, ...(speed === undefined ? {} : { speed }) }
+  })
   useEffect(() => {
     save('reglages', s)
     document.documentElement.style.colorScheme = s.mode === 'auto' ? 'light dark' : s.mode
