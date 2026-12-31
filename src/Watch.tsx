@@ -9,13 +9,13 @@ import { french, replay } from './rules'
 import { outcome, watch, type OnlineGame, type Watched } from './server'
 import type { Settings } from './settings'
 import { Steps } from './Steps'
-import { Tabs } from './News'
+import { Tournament, Tours } from './Direct'
 import { CHANNELS, useTv, type Tv } from './tv'
 import { Champion } from './Champion'
 import { Free } from './Free'
 
 const flag = (c?: string) => c && <img className="flag" src={`/flags/${c}.svg`} alt="" />
-const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+const clock = (ms: number) => `${ms >= 36e5 ? `${Math.floor(ms / 36e5)}:${String(Math.floor(ms / 6e4) % 60).padStart(2, '0')}` : Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** Regarder les parties des autres, en direct ou terminées. Lecture seule. */
 export function Watch({ s, set, id }: { s: Settings; set: (p: Partial<Settings>) => void; id?: string }) {
@@ -23,6 +23,7 @@ export function Watch({ s, set, id }: { s: Settings; set: (p: Partial<Settings>)
   if (id === 'legendes') return <Legends />
   if (legend) return <Free key={legend.id} s={s} set={set} story={{ id: legend.id, title: legend.title, year: legend.year, names: [legend.white, legend.black], sans: legend.moves, peak: legend.key, intro: legend.text, end: legend.end }} />
   if (id?.startsWith('tv-')) return <Big key={id} s={s} channel={id.slice(3)} />
+  if (id?.startsWith('tournoi-')) return <Tournament key={id} s={s} at={id.slice(8)} />
   return id ? <Live key={id} s={s} id={id} /> : <Lobby s={s} />
 }
 
@@ -41,13 +42,13 @@ function usePoll(id: string | undefined, every: number) {
   return { data, failed }
 }
 
-type Seat = { name: string; title?: string; elo?: number; ms: number; face?: React.ReactNode }
+export type Seat = { name: string; title?: string; elo?: number; ms?: number; face?: React.ReactNode }
 /** Une partie que l'on suit coup par coup sans l'ouvrir. */
-function Card({ s, href, fen, last, flipped = false, white, black, live, note }: { s: Settings; href: string; fen: string; last?: { from: Square; to: Square }; flipped?: boolean; white: Seat; black: Seat; live?: boolean; note: string }) {
-  const turn = fen.split(' ')[1], row = (p: Seat, c: 'w' | 'b') => <span className="who">{p.face}{p.title && <b className="gm">{p.title}</b>}<strong>{p.name}</strong>{!!p.elo && <span className="soft">{p.elo}</span>}{live && <time className={turn === c ? 'on' : ''}>{clock(p.ms)}</time>}</span>
+export function Card({ s, href, fen, last, flipped = false, white, black, live, note }: { s: Settings; href: string; fen: string; last?: { from: Square; to: Square }; flipped?: boolean; white: Seat; black: Seat; live?: boolean; note: string }) {
+  const turn = fen.split(' ')[1], row = (p: Seat, c: 'w' | 'b') => <span className="who">{p.face}{p.title && <b className="gm">{p.title}</b>}<strong>{p.name}</strong>{!!p.elo && <span className="soft">{p.elo}</span>}{live && p.ms !== undefined && <time className={turn === c ? 'on' : ''}>{clock(p.ms)}</time>}</span>
   return <a className="live-card" href={href} aria-label={`${white.name} contre ${black.name}, ouvrir en grand`}>{flipped ? row(white, 'w') : row(black, 'b')}<Board fen={fen} last={last} flipped={flipped} s={{ ...s, coords: false }} />{flipped ? row(black, 'b') : row(white, 'w')}<small className="soft">{live && <i className="pulse" aria-hidden />}{note}</small></a>
 }
-const useTick = (on = true) => { const [, set] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => set((n) => n + 1), 500); return () => clearInterval(t) }, [on]) }
+export const useTick = (on = true) => { const [, set] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => set((n) => n + 1), 500); return () => clearInterval(t) }, [on]) }
 /** Les pendules avancent entre deux coups. */
 const seats = (g: Tv): [Seat, Seat] => { const turn = g.fen.split(' ')[1], left = (c: 'w' | 'b', n: number) => Math.max(0, n * 1000 - (turn === c ? Date.now() - g.at : 0)); return [{ ...g.white, elo: g.white.rating, ms: left('w', g.wc) }, { ...g.black, elo: g.black.rating, ms: left('b', g.bc) }] }
 const level = (g: Tv) => g.white.rating + g.black.rating
@@ -63,13 +64,13 @@ function Lobby({ s }: { s: Settings }) {
   }
   return (
     <main className="page wide">
-      <Tabs at="live" />
       <h1>En direct</h1>
       <section>
         <div className="head"><h2>Les plus forts du moment</h2><a className="soft" href="https://lichess.org/tv" target="_blank" rel="noopener noreferrer">sur Lichess</a></div>
         {top.length ? <div className="lives top">{top.map(([c, n]) => { const g = games[c], [w, b] = seats(g); return <Card key={c} s={s} href={`#regarder=tv-${c}`} fen={g.fen} last={g.last} flipped={g.flipped} white={w} black={b} live note={c === top[0][0] ? n : `${n}, ${g.white.rating} contre ${g.black.rating}`} /> })}</div>
           : down ? <p role="alert">Lichess ne répond pas pour le moment. Nouvel essai dans quelques secondes…</p> : <p className="soft">Chargement des parties…</p>}
       </section>
+      <Tours s={s} />
       <section>
         <h2>Sur le site</h2>
         {data === null ? <p>Connecte-toi pour voir les parties des autres joueurs. <a href="#en-ligne">Se connecter</a></p>
@@ -87,7 +88,7 @@ function Lobby({ s }: { s: Settings }) {
 function Big({ s, channel }: { s: Settings; channel: string }) {
   const { games, down } = useTv(channel), g = games[channel], [flip, setFlip] = useState(false), name = CHANNELS.find((c) => c[0] === channel)?.[1]; useTick(!!g)
   if (!name || !g) return <main className="page"><h1>En direct</h1><p>{!name ? 'Cette chaîne n’existe pas.' : down ? 'Lichess ne répond pas pour le moment. Nouvel essai…' : 'Chargement…'}</p><a href="#regarder">Toutes les parties</a></main>
-  const pair = seats(g), turn = g.fen.split(' ')[1], flipped = g.flipped !== flip, side = (i: 0 | 1) => <div className="player">{pair[i].title && <b className="gm">{pair[i].title}</b>}<strong>{pair[i].name}</strong><span className="soft">{pair[i].elo}</span><time className={turn === 'wb'[i] ? 'on' : ''}>{clock(pair[i].ms)}</time></div>
+  const pair = seats(g), turn = g.fen.split(' ')[1], flipped = g.flipped !== flip, side = (i: 0 | 1) => <div className="player">{pair[i].title && <b className="gm">{pair[i].title}</b>}<strong>{pair[i].name}</strong><span className="soft">{pair[i].elo}</span><time className={turn === 'wb'[i] ? 'on' : ''}>{clock(pair[i].ms ?? 0)}</time></div>
   return (
     <main className="play nobar online">
       <div className="table">{side(flipped ? 0 : 1)}<Board fen={g.fen} last={g.last} flipped={flipped} s={s} />{side(flipped ? 1 : 0)}</div>
@@ -115,7 +116,7 @@ const Legends = () => (
   </main>
 )
 
-function Show({ s, sans, live, title, text, names, clocks, end }: { s: Settings; sans: string[]; live?: boolean; title: string; text: string; names: [string, string]; clocks?: [number, number]; end?: string }) {
+export function Show({ s, sans, live, title, text, names, clocks, end, back }: { s: Settings; sans: string[]; live?: boolean; title: string; text: string; names: [string, string]; clocks?: [number, number]; end?: string; back?: string }) {
   const moves = useMemo(() => replay(sans).history({ verbose: true }) as Move[], [sans.length]) // eslint-disable-line
   const [ply, setPly] = useState<number | undefined>(live ? undefined : 0), [flip, setFlip] = useState(false), [run, setRun] = useState(false)
   const at = Math.min(ply ?? moves.length, moves.length), last = moves[at - 1], go = (n: number) => setPly(live && n === moves.length ? undefined : n)
@@ -140,7 +141,7 @@ function Show({ s, sans, live, title, text, names, clocks, end }: { s: Settings;
             <button onClick={() => setFlip(!flip)}>Retourner</button>
         </div>
         {moves.length > 0 && <ol className="moves">{moves.map((m, i) => <li key={i}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button aria-current={i === at - 1 || undefined} onClick={() => go(i + 1)}>{french(m.san)}</button></li>)}</ol>}
-        <a href="#regarder">Toutes les parties</a>
+        <a href={back ?? '#regarder'}>{back ? 'Tout le tournoi' : 'Toutes les parties'}</a>
       </aside>
     </main>
   )
