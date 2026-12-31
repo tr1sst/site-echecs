@@ -1,6 +1,6 @@
 import { Switch, TimePick } from './TimePick'
 import { Chess, type Move } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, Suspense, lazy } from 'react'
 import { Board } from './Board'
 import { useArrows } from './keys'
 import { VALUE } from './facts'
@@ -11,14 +11,19 @@ import { load, save, type Settings } from './settings'
 import { lock } from './lock'
 import { Friends } from './Friends'
 import { Cups } from './Cups'
-import { Avatar, Moderate, Photo } from './Avatar'
+import { Avatar, Photo } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
 import { lean, playedToday } from './player'
-import { ask, CHALLENGE_MS, googleReady, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
+import { Tele } from './Tele'
+import { Slows, span } from './Slow'
+import { Clubs } from './Clubs'
+import { Blocked, Flagging, Name, SAYS, Sayings } from './Vie'
+import { CATS, isError } from './coach'
+import { ask, CHALLENGE_MS, googleReady, isPlus, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
 import { cadence, speed } from './games'
 import { player as local, STARTS } from './player'
-import { play } from './sound'
+import { buzz, play } from './sound'
 
 const db = server!
 const FLAGS = 'ad ae af ag al am ao ar at au az ba bb bd be bf bg bh bi bj bn bo br bs bt bw by bz ca cd cf cg ch ci cl cm cn co cr cu cv cy cz de dj dk dm do dz ec ee eg er es et fi fj fr ga gb gd ge gh gm gn gq gr gt gw gy hk hn hr ht hu id ie il in iq ir is it jm jo jp ke kg kh ki km kn kp kr kw kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mk ml mm mn mr mt mu mv mw mx my mz na ne ng ni nl no np nr nz om pa pe pg ph pk pl ps pt py qa ro rs ru rw sa sc sd se sg si sk sl sm sn so sr ss st sv sy sz td tg th tj tl tm tn to tr tt tw tz ua ug us uy uz vc ve vn vu ws xk ye za zm zw'.split(' ')
@@ -27,7 +32,10 @@ const country = (c: string) => names.of(c.toUpperCase()) ?? c
 const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.svg`} alt={country(c)} title={country(c)} />
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème est survenu.')
 
-export function Online({ s, invite, social, cup, admin, quick }: { quick?: boolean; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
+const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
+export type View = 'tele' | 'slow' | 'clubs' | 'clash'
+const TITLE: Record<View, string> = { tele: 'Télépathie', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
+export function Online({ s, invite, social, cup, admin, quick, view, arg }: { quick?: boolean; view?: View; arg?: string; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
   const [user, setUser] = useState<string | null>()
   /** Venu de « En ligne, tout de suite » : la recherche démarre seule, une fois. */
   const [fast, setFast] = useState(quick)
@@ -47,12 +55,13 @@ export function Online({ s, invite, social, cup, admin, quick }: { quick?: boole
     if (!user) return setMe(undefined)
     const { data, error } = await db.from('profiles').select().eq('id', user).maybeSingle()
     if (error) setError('Pas de réponse du serveur. Recharge la page.')
-    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country) } }
+    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country); save('plus', isPlus(data) ? Date.parse(data.plus_until) : 0) } }
   }, [user])
   useEffect(() => { void refresh() }, [refresh])
   // Reprend la partie en cours, ou rejoint celle du lien d'invitation.
   useEffect(() => {
     if (!me) return
+    if (view === 'slow' && arg) return setId(arg)
     ask(invite ? 'join' : 'current', { id: invite }).then((r) => {
       if (r.id) setId(r.id)
       else lock()
@@ -60,13 +69,13 @@ export function Online({ s, invite, social, cup, admin, quick }: { quick?: boole
     }, (e) => { setError(message(e)); if (invite) history.replaceState(null, '', '#en-ligne') })
   }, [me?.id, invite]) // eslint-disable-line
 
-  if (me && id && !recovery && !admin) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh() }} />
+  if (me && id && !recovery && !admin) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh(); if (!next && view === 'slow' && arg) location.hash = 'lentes' }} />
   return (
     <main className="page">
-      <h1>{admin ? 'Photos à vérifier' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
+      <h1>{view ? TITLE[view] : admin ? 'À vérifier' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : admin ? <Moderate /> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -190,7 +199,7 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
   </>
   return (
     <section>
-      <p className="who"><Avatar src={me.avatar} name={me.pseudo} /><Flag c={me.country} /><strong>{me.pseudo}</strong><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
+      <p className="who"><Avatar src={me.avatar} name={me.pseudo} /><Flag c={me.country} /><Name p={me} /><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
       {!social && options}
       {note && <p role="alert">{note}</p>}
       {social ? <Friends pace={c} onGame={onGame} settings={<>
@@ -198,13 +207,15 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
           {options}
           <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
         </details>
+        <a className="button" href="#lentes">Une partie lente, un coup par jour</a>
         <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
+        <Blocked />
       </>} /> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
-      {!social && <a className="button" href="#tournois">Voir les tournois</a>}
+      {!social && <div className="row"><a className="button" href="#telepathie">Télépathie</a><a className="button" href="#lentes">Parties lentes</a><a className="button" href="#clubs">Clubs</a><a className="button" href="#tournois">Tournois</a></div>}
       {!social && <Photo me={me} onDone={refresh} />}
       {!social && (
         <div className="row quietly">
-          {me.admin && <a href="#photos">Photos à vérifier</a>}
+          {me.admin && <a href="#photos">À vérifier</a>}
           <button className="link" onClick={() => void db.auth.signOut()}>Se déconnecter</button>
           <button className="link" onBlur={() => setSure(false)} onClick={() => {
             if (!sure) return setSure(true)
@@ -225,12 +236,13 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   const [ply, setPly] = useState<number>()
   const [flip, setFlip] = useState(false)
   const [, tick] = useState(0)
-  const version = useRef(-1)
+  const version = useRef(-1), slowly = useRef(false)
 
   const take = useCallback((x: OnlineGame) => {
     if (x.version < version.current) return
     version.current = x.version
     setG(x)
+    slowly.current = !!x.days
     lock(x)
   }, [])
   const fetchGame = useCallback(async () => {
@@ -239,8 +251,9 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     if (data) take(data)
   }, [id, take])
   // Quitter la page d'un défi en attente le retire : l'ami ne se retrouve pas seul devant l'échiquier.
-  const waiting = g?.status === 'waiting' && !!g.invited
+  const waiting = g?.status === 'waiting' && !!g.invited && !g.days
   useEffect(() => (waiting ? () => { void ask('cancel', { id }).catch(() => {}) } : undefined), [waiting, id])
+  useEffect(() => () => { if (slowly.current) lock() }, [])
   // Temps réel, avec une vérification régulière qui rattrape aussi les coupures.
   useEffect(() => {
     void ask('clock', { id }).catch(() => {}).then(fetchGame)
@@ -275,21 +288,45 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   const active = g?.status === 'active', mine: 'w' | 'b' = g?.black === me.id ? 'b' : 'w'
   const turn: 'w' | 'b' = sans.length % 2 ? 'b' : 'w'
   const left = (c: 'w' | 'b') => {
+    if (g!.days) return g!.days * 864e5 - (active && c === (g!.moves.length % 2 ? 'b' : 'w') ? serverNow() - Date.parse(g!.last_at) : 0)
     const ms = c === 'w' ? g!.white_ms : g!.black_ms
     return active && c === (g!.moves.length % 2 ? 'b' : 'w') && g!.moves.length >= 2 && !(sent && sent.n === g!.moves.length) ? Math.max(0, ms - (serverNow() - Date.parse(g!.last_at))) : ms
   }
-  const opening = active && g!.moves.length < 2 ? Math.max(0, 30_000 - (serverNow() - Date.parse(g!.last_at))) : undefined
+  const opening = active && !g!.days && g!.moves.length < 2 ? Math.max(0, 30_000 - (serverNow() - Date.parse(g!.last_at))) : undefined
   const flagged = useRef(0)
   useEffect(() => {
     if (!active) return
     const t = setInterval(() => {
       tick((n) => n + 1)
-      const out = opening !== undefined ? serverNow() - Date.parse(g!.last_at) > 30_300 : left(g!.moves.length % 2 ? 'b' : 'w') === 0
+      const out = opening !== undefined ? serverNow() - Date.parse(g!.last_at) > 30_300 : left(g!.moves.length % 2 ? 'b' : 'w') <= 0
       if (out && Date.now() - flagged.current > 2000) { flagged.current = Date.now(); void ask('clock', { id }).catch(() => {}).then(fetchGame) }
     }, 200)
     return () => clearInterval(t)
   }) // recréé à chaque rendu pour lire les valeurs à jour
 
+  // Télépathie : je joue son coup à sa place pendant qu'il réfléchit. Le serveur garde ma prédiction pour lui.
+  const tele = g?.mode === 'tele', [guess, setGuess] = useState<{ n: number; from: Move['from']; to: Move['to'] }>(), sending = useRef<Promise<unknown>>(Promise.resolve())
+  const forced = useMemo(() => tele && chess.moves().length === 1, [chess, tele])
+  const [flash, setFlash] = useState<{ n: number; mine: boolean }>(), known = useRef<number>(undefined), reads = g?.reads ?? []
+  useEffect(() => {
+    if (!g) return
+    if (known.current !== undefined && reads.length > known.current) { const n = reads.at(-1)!, hit = (n % 2 ? 'b' : 'w') !== mine; setFlash({ n, mine: hit }); if (hit && s.buzz) buzz('win') }
+    known.current = reads.length
+  }, [reads.length, !g]) // eslint-disable-line
+  useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(undefined), 1700); return () => clearTimeout(t) } }, [flash])
+  const readBy = (c: 'w' | 'b') => reads.filter((x) => (x % 2 ? 'b' : 'w') !== c).length
+  // Messages tout prêts : ils passent, puis s'effacent.
+  const [word, setWord] = useState<{ c: 'w' | 'b'; t: string }>(), [muted, setMuted] = useState(false), heardAt = useRef<string | null>(undefined)
+  useEffect(() => {
+    if (!g) return
+    const fresh = heardAt.current !== undefined && g.say_at !== heardAt.current && g.say != null
+    heardAt.current = g.say_at ?? null
+    if (!fresh) return
+    const c = g.say! % 2 ? 'b' : 'w'
+    if (muted && c !== mine) return
+    setWord({ c, t: SAYS[g.say! >> 1] ?? '' })
+  }, [g?.say_at, !g]) // eslint-disable-line
+  useEffect(() => { if (word) { const t = setTimeout(() => setWord(undefined), 5000); return () => clearTimeout(t) } }, [word])
   const act = (action: string, body = {}) => { setNote(''); return ask(action, { id, ...body }).then(fetchGame).catch((e) => { setNote(message(e)); setSent(undefined); return fetchGame() }) }
   const [copied, setCopied] = useState(false)
   useArrows(ply ?? sans.length, sans.length, (n) => setPly(n === sans.length ? undefined : n))
@@ -297,13 +334,14 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
 
   const friend = g.invited ? people[g.invited]?.pseudo ?? 'Ton ami' : ''
   if (g.reason === 'declined') return <main className="page"><h1>Pas cette fois</h1><p>{friend} a refusé le défi.</p><button className="main" onClick={() => onNew()}>Retour</button></main>
+  if (g.status === 'waiting' && g.days) return <main className="page"><h1>En attente</h1><p>{g.invited ? `${friend} n’a pas encore répondu.` : 'Dès qu’un joueur arrive, la partie commence.'} Tu peux fermer cette page.</p><a className="button main" href="#lentes" onClick={() => onNew()}>Mes parties lentes</a></main>
   if (g.status === 'waiting' && g.invited) {
     const late = serverNow() - Date.parse(g.created_at) > CHALLENGE_MS
     const leave = () => void ask('cancel', { id }).catch(() => {}).then(() => onNew())
     return (
       <main className="page">
         <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
-        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
         <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
       </main>
     )
@@ -313,7 +351,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>Invite un ami</h1>
-        <p>Envoie-lui ce lien. La partie ({cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
+        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
         <input className="share" readOnly value={link} aria-label="Lien d’invitation" onFocus={(e) => e.target.select()} />
         <div className="row">
           <button className="main" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>
@@ -332,31 +370,39 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     const taken = moves.slice(0, at).filter((m) => m.color === c && m.captured).map((m) => m.captured!).sort((a, b) => VALUE[b] - VALUE[a])
     return (
       <div className="player">
-        <Avatar src={p?.avatar} name={p?.pseudo ?? '?'} />{p && <Flag key={String(offline)} c={p.country} />}<strong>{uid ? p?.pseudo : 'Compte supprimé'}</strong><span className="soft">{elo}{delta != null && ` ${delta < 0 ? '−' : '+'}${Math.abs(delta)}`}</span>
+        <Avatar src={p?.avatar} name={p?.pseudo ?? '?'} />{p && <Flag key={String(offline)} c={p.country} />}{uid && p ? <Name p={p} /> : <strong>{uid ? '' : 'Compte supprimé'}</strong>}<span className="soft">{elo}{delta != null && ` ${delta < 0 ? '−' : '+'}${Math.abs(delta)}`}</span>{tele && <span className="lus">{readBy(c)} lu{readBy(c) > 1 && 's'}</span>}
         <span className="taken" aria-label={taken.length ? `${taken.length} pièces prises` : undefined}>{taken.map((t, i) => <img key={i} src={`/pieces/${s.pieces}/${c === 'w' ? 'b' : 'w'}${t.toUpperCase()}.svg`} alt="" />)}</span>
-        <time className={(active && turn === c ? 'on' : '') + (ms < 20_000 && active ? ' low' : '')}>{Math.floor(ms / 60000)}:{ms < 20_000 ? (Math.floor(ms / 100) % 600 / 10).toFixed(1).padStart(4, '0').replace('.', ',') : String(Math.floor(ms / 1000) % 60).padStart(2, '0')}</time>
+        {word?.c === c && <span className="bulle" role="status">{word.t}</span>}
+        <time className={(active && turn === c ? 'on' : '') + (ms < 20_000 && active ? ' low' : '')}>{g.days ? (turn === c && active ? span(ms) : `${g.days} j`) : `${Math.floor(ms / 60000)}:${ms < 20_000 ? (Math.floor(ms / 100) % 600 / 10).toFixed(1).padStart(4, '0').replace('.', ',') : String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`}</time>
       </div>
     )
   }
+  const guessing = tele && active && live && turn !== mine && !forced, home = g.war ? `clash=${g.war}` : `tournois=${g.cup}`, meet = g.cup || g.war
   return (
     <main className="play nobar online game seats">
-      <Bar title={g.cup ? 'Tournoi' : 'En ligne'} />
+      <Bar title={meet ? 'Tournoi' : tele ? 'Télépathie' : g.days ? 'Partie lente' : 'En ligne'} />
       <div className="table">
         {player(flipped ? 'w' : 'b')}
         <Board fen={last?.after ?? new Chess().fen()} last={last} flipped={flipped} s={s}
-          peek={active && live ? mine : undefined} own={active && live ? mine : undefined}
-          onMove={active && live && turn === mine ? (m) => {
+          peek={active && live ? mine : undefined} own={active && live && !tele && !g.days ? mine : undefined} arrow={guessing && guess?.n === sans.length ? { from: guess.from, to: guess.to, bad: false } : undefined}
+          onMove={guessing ? (m) => {
+            const n = sans.length
+            setGuess({ n, from: m.from, to: m.to })
+            void sending.current.then(() => ask('guess', { id, move: m.from + m.to, n })).catch((e) => { setGuess(undefined); setNote(message(e)) })
+          } : active && live && turn === mine ? (m) => {
             const done = new Chess(chess.fen()).move(m), n = sans.length
             setSent({ n, san: done.san })
-            void act('move', { move: done.lan, n })
+            sending.current = act('move', { move: done.lan, n })
           } : undefined} />
+        {flash && <div key={flash.n} className={'lecture' + (flash.mine ? '' : ' subi')} role="status"><b>{flash.mine ? 'Lu !' : 'Il t’a lu'}</b>{reads.filter((x) => x % 2 === flash.n % 2).length <= 12 && <span>{flash.mine ? 'Tu gagnes' : 'Il gagne'} 5 s</span>}</div>}
         {player(flipped ? 'b' : 'w')}
       </div>
       <aside>
         <p className="status" role="status">
-          {!active ? outcome(g, mine) : !live ? `Coup ${at} sur ${sans.length}` : turn === mine ? `À toi de jouer${chess.isCheck() ? ' : échec au roi' : ''}` : 'À ton adversaire'}
+          {!active ? outcome(g, mine) : !live ? `Coup ${at} sur ${sans.length}` : turn === mine ? `À toi de jouer${chess.isCheck() ? ' : échec au roi' : ''}` : guessing ? (guess?.n === sans.length ? 'Prédiction gardée secrète' : 'Que va-t-il jouer ?') : tele ? 'Un seul coup possible' : 'À ton adversaire'}
         </p>
-        <p className="soft">{speed(g.base, g.inc)} {cadence(g.base, g.inc)}, {g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
+        {guessing && g.moves.length < 3 && <p className="soft aide">Joue son coup à sa place, sur l’échiquier. Tu peux changer d’avis tant qu’il n’a pas joué.</p>}
+        <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? 'Télépathie, 5 minutes chacun' : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
         {note && <p role="alert">{note}</p>}
@@ -366,29 +412,39 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         {sans.length > 0 && (
           <ol className="moves">{sans.map((m, i) => <li key={i}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button aria-current={i === at - 1 || undefined} onClick={() => setPly(i + 1 === sans.length ? undefined : i + 1)}>{french(m)}</button></li>)}</ol>
         )}
-        {active && <Tools key={sans.length < 2 ? 0 : 1} start={g.moves.length < 2 && !g.cup} onQuit={() => void act('resign')} onDraw={sans.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
+        {active && <Tools key={sans.length < 2 ? 0 : 1} start={g.moves.length < 2 && !meet} onQuit={() => void act('resign')} onDraw={sans.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
         {active && g.draw_by === mine && <p className="soft">Nulle proposée. Ton adversaire peut l’accepter.</p>}
         <div className="tools">
           {!live && <button onClick={() => setPly(undefined)}><Icon name="skip" />Revenir</button>}
           <button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button>
+          <Sayings id={id} muted={muted} onMute={() => setMuted(!muted)} />
+          {(sans.length > 1 || !active) && people[(mine === 'w' ? g.black : g.white) ?? ''] && <Flagging game={id} foe={people[(mine === 'w' ? g.black : g.white)!]} />}
         </div>
         {!active && (
           <div className="row">
             {sans.length > 1 && <a className="button main" href={`#analyse=${id}`}>Analyser</a>}
-            {g.cup ? <a className="button" href={`#tournois=${g.cup}`} onClick={() => onNew()}>Retour au tournoi</a> : g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}
-            {!g.cup && <button onClick={() => onNew()}>Nouvelle partie</button>}
+            {meet ? <a className="button" href={'#' + home} onClick={() => onNew()}>Retour au tournoi</a> : g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}
+            {!meet && <button onClick={() => onNew()}>{g.days ? 'Mes parties lentes' : 'Nouvelle partie'}</button>}
           </div>
         )}
       </aside>
       {ended && !closed && (
         <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined}
           elo={g.rated === false ? undefined : ((mine === 'w' ? g.white_elo : g.black_elo) ?? 0) + ((mine === 'w' ? g.white_delta : g.black_delta) ?? 0)} delta={(mine === 'w' ? g.white_delta : g.black_delta) ?? undefined}
-          share={{ sans, foe: people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo }} all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
-          {g.cup ? <button className="main" onClick={() => { location.hash = `tournois=${g.cup}`; onNew() }}>Retour au tournoi</button> : <>
+          share={{ sans, foe: people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo }} all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} extra={tele ? <Reading mine={readBy(mine)} theirs={readBy(foe)} foe={people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} all={judged} reads={reads} me={mine} /> : undefined}
+          onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
+          {meet ? <button className="main" onClick={() => { location.hash = home; onNew() }}>Retour au tournoi</button> : <>
             <button disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>
-            <button onClick={() => onNew()}>Nouvelle partie</button></>}
+            <button onClick={() => onNew()}>{g.days ? 'Mes parties lentes' : 'Nouvelle partie'}</button></>}
         </End>
       )}
     </main>
   )
+}
+
+/** Fin d'une partie de télépathie : qui a le mieux lu l'autre, et le coup que personne n'a vu venir. */
+function Reading({ mine, theirs, foe, all, reads, me }: { mine: number; theirs: number; foe: string; all: ReturnType<typeof useJudged>; reads: number[]; me: 'w' | 'b' }) {
+  const rank = ['brilliant', 'great', 'best'], done = all.length > 0 && all.every((x) => x.verdict)
+  const hidden = done ? all.map((x, i) => ({ ...x, i })).filter((x) => x.i > 3 && !reads.includes(x.i) && !isError(x.verdict!.cat) && rank.includes(x.verdict!.cat)).sort((a, b) => rank.indexOf(a.verdict!.cat) - rank.indexOf(b.verdict!.cat) || b.i - a.i)[0] : undefined
+  return <div className="duo-lu"><p><b>{mine}</b>Tu as lu</p><p><b>{theirs}</b>{foe} a lu</p>{hidden && <p className="cache">Le coup que personne n’a vu venir : <strong>{french(hidden.move.san)}</strong>, {hidden.move.color === me ? 'joué par toi' : `joué par ${foe}`} ({hidden.verdict!.cat === 'best' ? 'meilleur coup' : CATS[hidden.verdict!.cat].name.toLowerCase()}).</p>}</div>
 }

@@ -1,5 +1,5 @@
 import { Chess, type Move } from 'chess.js'
-import { describe, exchange, harm, intent, loose, material, pass, purpose, VALUE, type Tag } from './facts'
+import { between, describe, exchange, fem, harm, intent, label, loose, material, pass, VALUE, worth, type Tag } from './facts'
 import { split } from './factors'
 import { negate, win, type Line, type Score } from './levels'
 import { french } from './rules'
@@ -155,22 +155,51 @@ export function causeOf(m: Move, pre: Line[], post: Line[], v: Pick<Verdict, 'sc
   return { cause, me, punish, best, bad, good, mated, missedMate, costs }
 }
 
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
+/** Ce qui se passe vraiment : quelle pièce, sur quelle case, et pourquoi ce coup n'y répond pas. */
+function concrete(m: Move, x: ReturnType<typeof causeOf>): string {
+  const { cause, me, punish, best, mated, missedMate } = x, hit = punish[0], top = best[0], after = new Chess(m.after), foe = me === 'w' ? 'b' : 'w'
+  const act = (n: Move, by?: Move) => describe(n, me, by).text.match(/Ce coup (.+)\.$/)?.[1]
+  if (cause === 'mate' && hit) {
+    const free = mated > 1 || after.isCheck() ? '' : pass(m.before) && new Chess(pass(m.before)!.fen()).moves().includes(hit.san) ? 'L’adversaire menaçait déjà ce mat, et ton coup ne l’empêche pas. ' : ''
+    return `${free}${mated > 1 ? `Il commence par ${french(hit.san)}, et ton roi n’a plus d’issue : mat en ${mated} coups, quoi que tu répondes.` : `Il joue ${french(hit.san)} : ton roi ne peut ni fuir, ni se protéger, ni prendre la pièce qui l’attaque.`}`
+  }
+  if (cause === 'missedMate' && top) return missedMate > 1 ? `${french(top.san)} menait au mat en ${missedMate} coups. ${/\+/.test(top.san) ? 'C’est un échec : il ne laisse presque aucun choix à l’adversaire.' : 'Ce n’est pas un échec, c’est pour ça qu’il est difficile à voir : il enferme d’abord le roi.'}` : `${french(top.san)} était mat tout de suite.`
+  if (cause === 'missedTake' && top?.captured) {
+    const kept = new Chess(top.before).attackers(top.to, foe).length, what = label(top.captured, false), it = fem(top.captured) ? 'la' : 'le'
+    return `Tu pouvais prendre ${what} en ${top.to} avec ${label(top.piece, true)} : ${!kept ? `rien ne ${it} défendait` : VALUE[top.captured] > VALUE[top.piece] ? `${fem(top.captured) ? 'elle' : 'il'} vaut plus que ce que tu risquais` : `${fem(top.captured) ? 'elle' : 'il'} n’était pas assez défendu${fem(top.captured) ? 'e' : ''}`}.`
+  }
+  if (cause === 'missedTactic' && top) { const a = act(top); return a ? `Le coup à trouver était ${french(top.san)}. Il ${a}.` : `Le coup à trouver était ${french(top.san)}. ${best[2] ? `L’idée est de jouer ensuite ${french(best[2].san)}${best[2].captured ? `, qui prend ${label(best[2].captured, false)}` : ''}.` : worth(top) ?? ''}` }
+  if (cause === 'unsafe' && hit?.captured) {
+    const mine = after.attackers(m.to, me).length, it = fem(hit.captured) ? 'elle' : 'il', guard = !mine ? `et rien ne ${it === 'elle' ? 'la' : 'le'} défend` : VALUE[hit.piece] < VALUE[hit.captured] ? `et ${it} vaut bien plus que cette pièce` : `et ${it} y est plus attaqué${it === 'elle' ? 'e' : ''} que défendu${it === 'elle' ? 'e' : ''}`
+    return `En ${m.to}, ${label(hit.captured, true)} est à portée ${hit.piece === 'q' || hit.piece === 'r' ? 'de la' : 'du'} ${label(hit.piece, false).replace(/^l[ea] /, '')} en ${hit.from}, ${guard}.`
+  }
+  if (cause === 'hanging' && hit?.captured) {
+    const old = new Chess(m.before), free = pass(m.before), sq = hit.to, what = `${label(hit.captured, true)} en ${sq}`, f = fem(hit.captured), by = `${hit.piece === 'q' || hit.piece === 'r' ? 'la' : 'le'} ${label(hit.piece, false).replace(/^l[ea] /, '')}`
+    if (free && exchange(free, sq) > 0) return `${cap(what)} était déjà attaqué${f ? 'e' : ''} par ${by}. Ton coup ne s’en occupe pas, et ${f ? 'elle' : 'il'} tombe.`
+    if (old.attackers(sq, me).includes(m.from)) return `${cap(label(m.piece, true))} défendait ${what}. En partant, ${fem(m.piece) ? 'elle' : 'il'} ${f ? 'la' : 'le'} laisse sans défense suffisante.`
+    if (between(hit.from, sq).includes(m.from)) return `${cap(label(m.piece, true))} fermait le passage. En partant, ${fem(m.piece) ? 'elle' : 'il'} ouvre la ligne entre ${by} et ${what}.`
+    return `Après ton coup, ${by} peut prendre ${what}.`
+  }
+  if (hit) { const a = act(hit, m); return a ? `L’adversaire a ${french(hit.san)}. Ce coup ${a}.` : `L’adversaire a une réponse forte : ${french(hit.san)}.` }
+  return ''
+}
+
 export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
-  const { cause, me, punish, best, bad, good, mated, missedMate, costs } = causeOf(m, pre, post, v)
+  const found = causeOf(m, pre, post, v), { cause, me, punish, best, bad, good, mated, missedMate, costs } = found
 
   // La tactique que le joueur pouvait jouer : c'est elle qu'on montre alors.
   const seen = best[0] && describe(best[0], me).tag as Tag | undefined
   const tactic = cause === 'missedTactic' && (seen === 'fork' || seen === 'pin' || seen === 'skewer') ? seen : undefined
   const fall = cause === 'unclear' ? drop(m, pre, post) : undefined
   const trade = (x: typeof bad) => x.net < 0 ? `tu perds ${x.lost || 'du matériel'}${x.won ? ` contre ${x.won}` : ''}` : `tu gagnes ${x.won || 'du matériel'}${x.lost ? ` contre ${x.lost}` : ''}`
-  const marks = harm(m, punish, best)
+  const marks = cause === 'unclear' ? harm(m, punish, best) : [], aim = best[0] && worth(best[0], best[2])
   const why =
-    cause === 'mate' ? `Mais l’adversaire a maintenant un mat forcé${mated > 1 ? ` en ${mated} coups : quoi que tu répondes, il finit par mater` : ' au prochain coup'}.`
-    : cause === 'missedMate' ? `Mais tu avais un mat forcé${missedMate > 1 ? ` en ${missedMate} coups` : ' tout de suite'}, et ce coup le laisse passer.`
-    : cause === 'missedTake' || cause === 'missedTactic' ? `Au total, tu ne perds pas de matériel, mais tu passes à côté de mieux : avec le meilleur coup, ${trade(good)}.`
+    cause === 'mate' || cause === 'missedMate' ? concrete(m, found)
+    : cause === 'missedTake' || cause === 'missedTactic' ? `${concrete(m, found)} Au bout de la suite, ${trade(good)}.`
     : cause === 'unclear' && bad.net <= -1 ? `Tu étais déjà en difficulté : au bout de la suite, ${trade(bad)}, et même le meilleur coup coûte du matériel. Il limite seulement les dégâts.`
-    : cause === 'unclear' ? `${marks.length ? '' : `Rien ne tombe tout de suite, mais le bon coup était plus utile${fall ? ` : ici, c’est ${fall} qui en souffre` : ''}.`}`
-    : `Mais au bout de la suite, ${trade(bad)}.`
+    : cause === 'unclear' ? (marks.length ? '' : `Rien ne tombe tout de suite, mais ${best[0] ? french(best[0].san) : 'un autre coup'} était plus utile${fall ? ` : ici, c’est ${fall} qui en souffre` : ''}. ${aim ?? ''}`.trim())
+    : `${concrete(m, found)} Au bout de la suite, ${trade(bad)}.`
   const trap = { fork: 'une fourchette', pin: 'un clouage', skewer: 'une enfilade' }[cause as 'fork']
   const net = (a?: string, b?: string) => (a || 'du matériel') + (a && b ? ` contre ${b}` : '')
   const brief =
@@ -182,12 +211,12 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
     : bad.net <= -1 ? 'La position était déjà difficile, mais il y avait mieux.'
     : fall && fall !== FALLS[0] ? `Ce coup affaiblit ${fall}.` : 'Il y avait un coup plus utile ici.'
   const traces = marks.map((x) => x[0].toUpperCase() + x.slice(1)).join('. ')
-  const full = [why, traces && (cause === 'unclear' ? `${traces}.` : `En plus, ${marks[0]}.`)].filter(Boolean).join(' ')
-  const idea = intent(m) ?? (cause === 'unclear' ? '' : 'Je ne devine pas l’idée de ton coup.')
+  const full = [why, traces && (cause === 'unclear' ? `${traces}.` : '')].filter(Boolean).join(' ')
+  const idea = intent(m) ?? ''
   const punishTexts = [`${idea} ${full}`.trim(), ...punish.map((x, i) => describe(x, me, punish[i - 1] ?? m).text)]
   if (bad.net <= -1 && !mated && punish.length) punishTexts[punish.length] += ` Bilan : ${trade(bad)}.`
 
-  const aim = best[0] && purpose(best[0]), gains = aim ? `Son but : ${aim}.` : 'Il place mieux ta pièce et garde ta position solide.'
+  const gains = aim ?? 'C’est un coup d’attente solide : il ne crée aucune faiblesse.'
   const result = missedMate ? `C’est un mat forcé${missedMate > 1 ? ` en ${missedMate} coups` : ''}.`
     : good.net >= 1 ? `Au bout de la suite, ${trade(good)}.`
     : mated ? 'Il évite le mat forcé.'

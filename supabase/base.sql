@@ -61,83 +61,13 @@ do $$ begin
   alter publication supabase_realtime add table public.games;
 exception when duplicate_object then null; end $$;
 
--- Crée une partie entre deux joueurs, couleurs tirées au sort si demandé.
-drop function if exists public.new_game(uuid, uuid, int, int, boolean);
-drop function if exists public.seek(uuid, int, int);
-create or replace function public.new_game(a uuid, b uuid, p_base int, p_inc int, shuffle boolean, p_rated boolean default true) returns uuid
-language plpgsql set search_path = '' as $$
-declare g uuid; w uuid := a; n uuid := b;
-begin
-  if shuffle and random() < 0.5 then w := b; n := a; end if;
-  insert into public.games (white, black, base, inc, rated, white_ms, black_ms, status, white_elo, black_elo)
-  values (w, n, p_base, p_inc, p_rated, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
-    (select elo from public.profiles where id = w), (select elo from public.profiles where id = n))
-  returning id into g;
-  return g;
-end $$;
-
--- Cherche un adversaire proche. L'écart accepté grandit avec l'attente : 100, puis 20 points par seconde.
-create or replace function public.seek(me uuid, p_base int, p_inc int, p_rated boolean default true) returns uuid
-language plpgsql set search_path = '' as $$
-declare mine public.queue; other uuid; g uuid; my_elo int;
-begin
-  perform pg_advisory_xact_lock(7201);
-  delete from public.queue where seen < now() - interval '12 seconds';
-  select * into mine from public.queue where id = me;
-  if mine.game is not null then
-    delete from public.queue where id = me;
-    -- Une partie déjà finie ne doit pas revenir quand on cherche un nouvel adversaire.
-    if exists (select 1 from public.games where id = mine.game and status = 'active') then return mine.game; end if;
-  end if;
-  insert into public.queue (id, base, inc, rated) values (me, p_base, p_inc, p_rated)
-    on conflict (id) do update set seen = now(), base = p_base, inc = p_inc, rated = p_rated,
-      since = case when public.queue.base = p_base and public.queue.inc = p_inc and public.queue.rated = p_rated then public.queue.since else now() end
-    returning * into mine;
-  select elo into my_elo from public.profiles where id = me;
-  select q.id into other from public.queue q join public.profiles p on p.id = q.id
-    where q.id <> me and q.game is null and q.base = p_base and q.inc = p_inc and q.rated = p_rated
-      and abs(p.elo - my_elo) <= 100 + 20 * extract(epoch from now() - least(q.since, mine.since))
-    order by abs(p.elo - my_elo), q.since limit 1;
-  if other is null then return null; end if;
-  g := public.new_game(me, other, p_base, p_inc, true, p_rated);
-  delete from public.queue where id = me;
-  update public.queue set game = g, seen = now() + interval '20 seconds' where id = other;
-  return g;
-end $$;
-
 -- Poids d'une partie dans le classement. Très fort au début, pour trouver vite le vrai niveau d'un nouveau joueur.
 create or replace function public.weight(games int) returns int language sql immutable set search_path = '' as $$
   select case when games < 3 then 240 when games < 6 then 160 when games < 10 then 80 when games < 20 then 40 else 20 end
 $$;
 
--- Enregistre un changement si la partie n'a pas bougé entre-temps, et met à jour les classements à la fin.
-create or replace function public.save_game(g uuid, v int, p jsonb) returns boolean
-language plpgsql set search_path = '' as $$
-declare o public.games; n public.games; ew float; sw float; dw int; db int; gw int; gb int;
-begin
-  select * into o from public.games where id = g for update;
-  if not found or o.version <> v then return false; end if;
-  n := jsonb_populate_record(o, p);
-  if o.status = 'active' and n.status = 'over' and n.reason <> 'cancelled' and o.rated and n.white is not null and n.black is not null then
-    select elo, games into n.white_elo, gw from public.profiles where id = n.white;
-    select elo, games into n.black_elo, gb from public.profiles where id = n.black;
-    ew := 1 / (1 + power(10, (n.black_elo - n.white_elo) / 400.0));
-    sw := case n.winner when 'w' then 1 when 'b' then 0 else 0.5 end;
-    dw := round(public.weight(gw) * (sw - ew));
-    db := round(public.weight(gb) * (ew - sw));
-    n.white_delta := dw; n.black_delta := db;
-    update public.profiles set elo = greatest(100, elo + dw), games = games + 1 where id = n.white;
-    update public.profiles set elo = greatest(100, elo + db), games = games + 1 where id = n.black;
-  end if;
-  update public.games set white = n.white, black = n.black, moves = n.moves, white_ms = n.white_ms, black_ms = n.black_ms,
-    last_at = n.last_at, status = n.status, winner = n.winner, reason = n.reason, draw_by = n.draw_by, rematch_by = n.rematch_by,
-    rematch_id = n.rematch_id, white_elo = n.white_elo, black_elo = n.black_elo, white_delta = n.white_delta,
-    black_delta = n.black_delta, version = v + 1 where id = g;
-  return true;
-end $$;
-
-revoke all on function public.new_game, public.seek, public.save_game, public.weight from public, anon, authenticated;
-grant execute on function public.new_game, public.seek, public.save_game, public.weight to service_role;
+revoke all on function public.weight from public, anon, authenticated;
+grant execute on function public.weight to service_role;
 
 -- Leçons écrites par les joueurs. Chacun publie et retire les siennes ; trois signalements masquent une leçon.
 create table if not exists public.lessons (
@@ -210,50 +140,12 @@ create index if not exists games_invited on public.games (invited) where status 
 drop policy if exists "mes parties" on public.games;
 create policy "mes parties" on public.games for select to authenticated using ((select auth.uid()) in (white, black, invited));
 
--- Renvoie « asked », « friends », ou la raison du refus.
-create or replace function public.friend_add(p_pseudo text) returns text
-language plpgsql security definer set search_path = '' as $$
-declare me uuid := auth.uid(); other uuid; f public.friends;
-begin
-  if not exists (select 1 from public.profiles where id = me) then return 'Choisis d’abord ton pseudo.'; end if;
-  select id into other from public.profiles where lower(pseudo) = lower(trim(p_pseudo));
-  if other is null then return 'Aucun joueur ne porte ce pseudo.'; end if;
-  if other = me then return 'C’est ton propre pseudo.'; end if;
-  perform pg_advisory_xact_lock(hashtext(least(me, other)::text || greatest(me, other)::text));
-  select * into f from public.friends where (a = me and b = other) or (a = other and b = me);
-  if f.accepted then return 'Vous êtes déjà amis.'; end if;
-  if f.a = me then return 'Ta demande est déjà envoyée.'; end if;
-  if f.a = other then update public.friends set accepted = true where a = other and b = me; return 'friends'; end if;
-  if (select count(*) from public.friends where a = me and not accepted) >= 30 then return 'Tu as déjà 30 demandes en attente.'; end if;
-  insert into public.friends (a, b) values (me, other);
-  return 'asked';
-end $$;
-
 -- Retire un ami, refuse une demande ou annule la sienne.
 create or replace function public.friend_remove(other uuid) returns void
 language sql security definer set search_path = '' as $$
   delete from public.friends where (a = auth.uid() and b = other) or (a = other and b = auth.uid());
 $$;
 
--- Ma liste, et ma présence au passage. Seuls les amis acceptés voient si je suis là.
-create or replace function public.friend_list() returns table (id uuid, pseudo text, country text, elo int, state text)
-language plpgsql security definer set search_path = '' as $$
-declare me uuid := auth.uid();
-begin
-  if not exists (select 1 from public.profiles p where p.id = me) then return; end if;
-  insert into public.presence as x (id) values (me) on conflict on constraint presence_pkey do update set seen = now() where x.seen < now() - interval '3 seconds';
-  return query
-    select p.id, p.pseudo, p.country, p.elo, case
-      when not f.accepted then case when f.a = me then 'sent' else 'received' end
-      when exists (select 1 from public.games g where g.status = 'active' and p.id in (g.white, g.black)
-        and g.last_at > now() - interval '30 minutes') then 'playing'
-      when s.seen > now() - interval '75 seconds' then 'online' else 'offline' end
-    from public.friends f join public.profiles p on p.id = case when f.a = me then f.b else f.a end
-    left join public.presence s on s.id = p.id
-    where me in (f.a, f.b) order by lower(p.pseudo);
-end $$;
-revoke all on function public.friend_add, public.friend_remove, public.friend_list from public, anon;
-grant execute on function public.friend_add, public.friend_remove, public.friend_list to authenticated;
 
 -- Photos de profil. Une photo n'est visible des autres qu'une fois acceptée par un administrateur.
 alter table public.profiles add column if not exists avatar text;
@@ -327,25 +219,6 @@ end $$;
 revoke all on function public.cup_join, public.cup_step from public, anon, authenticated;
 grant execute on function public.cup_join, public.cup_step to service_role;
 
--- Regarder : les parties classées et de tournoi, en lecture seule, sans rien d'autre que le jeu.
-create or replace function public.watch(p_id uuid default null) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('now', extract(epoch from now()) * 1000, 'games', coalesce(jsonb_agg(x.g order by x.live desc, x.created_at desc), '[]'))
-  from (
-    select g.status = 'active' as live, g.created_at, jsonb_build_object(
-      'id', g.id, 'base', g.base, 'inc', g.inc, 'moves', to_jsonb(g.moves), 'white_ms', g.white_ms, 'black_ms', g.black_ms,
-      'last_at', g.last_at, 'status', g.status, 'winner', g.winner, 'reason', g.reason, 'cup', g.cup is not null,
-      'white', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.white_elo) from public.profiles p where p.id = g.white),
-      'black', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.black_elo) from public.profiles p where p.id = g.black)) as g
-    from public.games g
-    where (p_id is null or g.id = p_id) and (g.rated or g.cup is not null) and g.invited is null
-      and (g.status = 'active' or (g.status = 'over' and cardinality(g.moves) >= 10))
-    order by (g.status = 'active') desc, g.created_at desc limit 24
-  ) x
-$$;
-revoke all on function public.watch from public, anon;
-grant execute on function public.watch to authenticated;
-
 -- Progression sauvegardée : chacun ne lit et n'écrit que la sienne. `version` évite que deux appareils s'effacent l'un l'autre.
 create table if not exists public.saves (
   id uuid primary key default auth.uid() references auth.users on delete cascade,
@@ -388,23 +261,505 @@ begin
 end $$;
 revoke all on function public.remind from public, anon, authenticated;
 
--- Un ami te défie, ou quelqu'un rejoint la partie que tu proposais. Un rappel raté ne bloque jamais une partie.
+select cron.schedule('rappels', '1 * * * *', $$select public.remind('{"tick": true}')$$);
+
+-- ── Télépathie, parties lentes, messages ────────────────────────────────────
+-- `mode` : tele = on devine le coup de l'autre. `days` : partie lente, un délai en jours par coup.
+alter table public.games add column if not exists mode text not null default 'classic' check (mode in ('classic', 'tele'));
+alter table public.games add column if not exists days int check (days in (1, 3));
+alter table public.games add column if not exists reads int[] not null default '{}';   -- numéros des coups devinés
+alter table public.games add column if not exists times int[] not null default '{}';   -- temps mis pour chaque coup, en ms
+alter table public.games add column if not exists say int;                              -- message × 2, plus 1 si ce sont les Noirs
+alter table public.games add column if not exists say_at timestamptz;
+alter table public.queue add column if not exists mode text not null default 'classic';
+alter table public.profiles add column if not exists tele_elo int not null default 1200;
+alter table public.profiles add column if not exists tele_games int not null default 0;
+alter table public.profiles add column if not exists tele_reads int not null default 0;
+alter table public.profiles add column if not exists plus_until timestamptz;
+create index if not exists games_slow on public.games (days, created_at) where status = 'waiting' and days is not null;
+-- Une prédiction reste secrète : personne ne peut la lire depuis le navigateur, pas même l'adversaire.
+create table if not exists public.guesses (game uuid references public.games on delete cascade, n int not null, move text not null, primary key (game, n));
+alter table public.guesses enable row level security;
+revoke all on public.guesses from anon, authenticated;
+grant all on public.guesses to service_role;
+
+-- ── Bloquer et signaler ─────────────────────────────────────────────────────
+create table if not exists public.blocks (a uuid not null references public.profiles on delete cascade, b uuid not null references public.profiles on delete cascade, primary key (a, b), check (a <> b));
+create index if not exists blocks_b on public.blocks (b);
+alter table public.blocks enable row level security;
+revoke all on public.blocks from anon, authenticated;
+grant all on public.blocks to service_role;
+create or replace function public.apart(x uuid, y uuid) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from public.blocks where (a = x and b = y) or (a = y and b = x))
+$$;
+
+-- ── Clubs ───────────────────────────────────────────────────────────────────
+create table if not exists public.clubs (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (name ~ '^[[:alnum:]][[:alnum:] ''’-]{1,22}[[:alnum:]]$'),
+  tag text not null check (tag ~ '^[A-Z0-9]{2,4}$'),
+  about text not null default '' check (char_length(about) <= 140),
+  color int not null default 0 check (color between 0 and 7),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists clubs_name on public.clubs (lower(name));
+create unique index if not exists clubs_tag on public.clubs (tag);
+create table if not exists public.club_members (
+  player uuid primary key references public.profiles on delete cascade,   -- un seul club à la fois
+  club uuid not null references public.clubs on delete cascade,
+  chief boolean not null default false,
+  joined_at timestamptz not null default now()
+);
+create index if not exists club_members_club on public.club_members (club);
+-- Tournois entre clubs. `host` vide : tournoi officiel, le seul qui compte pour le classement du mois.
+create table if not exists public.wars (
+  id uuid primary key default gen_random_uuid(),
+  key text unique, name text not null,
+  host uuid references public.clubs on delete cascade,
+  rival uuid references public.clubs on delete cascade,                   -- réservé à ce club ; vide : ouvert à tous
+  base int not null, inc int not null,
+  starts_at timestamptz not null, ends_at timestamptz not null
+);
+create index if not exists wars_when on public.wars (ends_at);
+create index if not exists wars_host on public.wars (host);
+create index if not exists wars_rival on public.wars (rival);
+create table if not exists public.war_players (
+  war uuid references public.wars on delete cascade, player uuid references public.profiles on delete cascade,
+  club uuid not null references public.clubs on delete cascade,
+  points numeric not null default 0, games int not null default 0,
+  waiting boolean not null default false, seen timestamptz not null default now(), last_foe uuid,
+  primary key (war, player)
+);
+create index if not exists war_players_player on public.war_players (player);
+create index if not exists war_players_club on public.war_players (club);
+alter table public.games add column if not exists war uuid references public.wars on delete set null;
+create index if not exists games_war on public.games (war) where war is not null;
+create table if not exists public.club_titles (month date primary key, club uuid references public.clubs on delete set null, name text not null, points numeric not null, players int not null);
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid references public.profiles on delete set null,
+  target uuid references public.profiles on delete cascade, club uuid references public.clubs on delete cascade,
+  game uuid references public.games on delete set null,
+  reason text not null check (reason in ('triche', 'comportement', 'nom')),
+  done boolean not null default false, created_at timestamptz not null default now(),
+  check (num_nonnulls(target, club) = 1)
+);
+create unique index if not exists reports_once on public.reports (reporter, target, reason) where not done and target is not null;
+create unique index if not exists reports_club_once on public.reports (reporter, club, reason) where not done and club is not null;
+create index if not exists reports_open on public.reports (created_at) where not done;
+create index if not exists reports_target on public.reports (target);
+create index if not exists reports_club on public.reports (club);
+create index if not exists reports_game on public.reports (game);
+do $$ declare t text; begin
+  foreach t in array array['clubs', 'club_members', 'wars', 'war_players', 'club_titles', 'reports'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+-- ── Création, recherche et fin de partie, avec les nouveaux modes ───────────
+drop function if exists public.new_game(uuid, uuid, int, int, boolean, boolean);
+drop function if exists public.seek(uuid, int, int, boolean);
+create or replace function public.new_game(a uuid, b uuid, p_base int, p_inc int, shuffle boolean, p_rated boolean default true, p_mode text default 'classic', p_days int default null) returns uuid
+language plpgsql set search_path = '' as $$
+declare g uuid; w uuid := a; n uuid := b;
+begin
+  if shuffle and random() < 0.5 then w := b; n := a; end if;
+  insert into public.games (white, black, base, inc, rated, mode, days, white_ms, black_ms, status, white_elo, black_elo)
+  values (w, n, p_base, p_inc, p_rated, p_mode, p_days, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
+    (select case when p_mode = 'tele' then tele_elo else elo end from public.profiles where id = w), (select case when p_mode = 'tele' then tele_elo else elo end from public.profiles where id = n))
+  returning id into g;
+  return g;
+end $$;
+create or replace function public.seek(me uuid, p_base int, p_inc int, p_rated boolean default true, p_mode text default 'classic') returns uuid
+language plpgsql set search_path = '' as $$
+declare mine public.queue; other uuid; g uuid; my_elo int;
+begin
+  perform pg_advisory_xact_lock(7201);
+  delete from public.queue where seen < now() - interval '12 seconds';
+  select * into mine from public.queue where id = me;
+  if mine.game is not null then
+    delete from public.queue where id = me;
+    -- Une partie déjà finie ne doit pas revenir quand on cherche un nouvel adversaire.
+    if exists (select 1 from public.games where id = mine.game and status = 'active') then return mine.game; end if;
+  end if;
+  insert into public.queue (id, base, inc, rated, mode) values (me, p_base, p_inc, p_rated, p_mode)
+    on conflict (id) do update set seen = now(), base = p_base, inc = p_inc, rated = p_rated, mode = p_mode,
+      since = case when public.queue.base = p_base and public.queue.inc = p_inc and public.queue.rated = p_rated and public.queue.mode = p_mode then public.queue.since else now() end
+    returning * into mine;
+  select case when p_mode = 'tele' then tele_elo else elo end into my_elo from public.profiles where id = me;
+  select q.id into other from public.queue q join public.profiles p on p.id = q.id,
+      lateral (select case when p_mode = 'tele' then p.tele_elo else p.elo end as elo) e
+    where q.id <> me and q.game is null and q.base = p_base and q.inc = p_inc and q.rated = p_rated and q.mode = p_mode
+      and not public.apart(me, q.id)
+      and abs(e.elo - my_elo) <= 100 + 20 * extract(epoch from now() - least(q.since, mine.since))
+    order by abs(e.elo - my_elo), q.since limit 1;
+  if other is null then return null; end if;
+  g := public.new_game(me, other, p_base, p_inc, true, p_rated, p_mode);
+  delete from public.queue where id = me;
+  update public.queue set game = g, seen = now() + interval '20 seconds' where id = other;
+  return g;
+end $$;
+
+create or replace function public.save_game(g uuid, v int, p jsonb) returns boolean
+language plpgsql set search_path = '' as $$
+declare o public.games; n public.games; ew float; sw float; dw int; db int; gw int; gb int; tele boolean; rw int; rb int;
+begin
+  select * into o from public.games where id = g for update;
+  if not found or o.version <> v then return false; end if;
+  n := jsonb_populate_record(o, p); tele := o.mode = 'tele';
+  if o.status = 'active' and n.status = 'over' and n.reason <> 'cancelled' and n.white is not null and n.black is not null then
+    sw := case n.winner when 'w' then 1 when 'b' then 0 else 0.5 end;
+    if o.rated then
+      select case when tele then tele_elo else elo end, case when tele then tele_games else games end into n.white_elo, gw from public.profiles where id = n.white;
+      select case when tele then tele_elo else elo end, case when tele then tele_games else games end into n.black_elo, gb from public.profiles where id = n.black;
+      ew := 1 / (1 + power(10, (n.black_elo - n.white_elo) / 400.0));
+      dw := round(public.weight(gw) * (sw - ew));
+      db := round(public.weight(gb) * (ew - sw));
+      n.white_delta := dw; n.black_delta := db;
+      if tele then
+        -- Un coup de rang pair est joué par les Blancs : c'est donc Noir qui l'a deviné.
+        select count(*) filter (where x % 2 = 1), count(*) filter (where x % 2 = 0) into rw, rb from unnest(n.reads) x;
+        update public.profiles set tele_elo = greatest(100, tele_elo + dw), tele_games = tele_games + 1, tele_reads = tele_reads + rw where id = n.white;
+        update public.profiles set tele_elo = greatest(100, tele_elo + db), tele_games = tele_games + 1, tele_reads = tele_reads + rb where id = n.black;
+      else
+        update public.profiles set elo = greatest(100, elo + dw), games = games + 1 where id = n.white;
+        update public.profiles set elo = greatest(100, elo + db), games = games + 1 where id = n.black;
+      end if;
+    end if;
+    if o.war is not null then
+      update public.war_players set points = points + sw, games = games + 1 where war = o.war and player = n.white;
+      update public.war_players set points = points + 1 - sw, games = games + 1 where war = o.war and player = n.black;
+    end if;
+  end if;
+  update public.games set white = n.white, black = n.black, moves = n.moves, white_ms = n.white_ms, black_ms = n.black_ms,
+    last_at = n.last_at, status = n.status, winner = n.winner, reason = n.reason, draw_by = n.draw_by, rematch_by = n.rematch_by,
+    rematch_id = n.rematch_id, white_elo = n.white_elo, black_elo = n.black_elo, white_delta = n.white_delta,
+    black_delta = n.black_delta, reads = n.reads, times = n.times, version = v + 1 where id = g;
+  return true;
+end $$;
+
+-- Partie lente : rejoint la plus ancienne qui attend, ou ouvre la sienne. Dix en même temps au maximum.
+create or replace function public.slow_seek(me uuid, p_days int) returns uuid
+language plpgsql set search_path = '' as $$
+declare g public.games; host uuid;
+begin
+  perform pg_advisory_xact_lock(7202);
+  if (select count(*) from public.games where days is not null and status in ('waiting', 'active') and me in (white, black)) >= 10 then return null; end if;
+  select x.* into g from public.games x where x.status = 'waiting' and x.days = p_days and x.invited is null and coalesce(x.white, x.black) <> me
+    and x.created_at > now() - interval '14 days' and not public.apart(me, coalesce(x.white, x.black)) order by x.created_at limit 1;
+  if g.id is null then
+    select id into host from public.games where status = 'waiting' and days = p_days and invited is null and me in (white, black) limit 1;
+    if host is not null then return host; end if;
+    if random() < 0.5 then return public.new_game(me, null, p_days * 86400, 0, false, false, 'classic', p_days); end if;
+    return public.new_game(null, me, p_days * 86400, 0, false, false, 'classic', p_days);
+  end if;
+  update public.games set white = coalesce(white, me), black = coalesce(black, me), status = 'active', last_at = now(), version = version + 1,
+    white_elo = (select elo from public.profiles where id = coalesce(g.white, me)), black_elo = (select elo from public.profiles where id = coalesce(g.black, me)) where id = g.id;
+  return g.id;
+end $$;
+revoke all on function public.new_game, public.seek, public.save_game, public.slow_seek, public.apart from public, anon, authenticated;
+grant execute on function public.new_game, public.seek, public.save_game, public.slow_seek, public.apart to service_role;
+
+-- ── Ce que le navigateur peut demander directement ──────────────────────────
+create or replace function public.member() returns uuid language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if not exists (select 1 from public.profiles where id = me and not banned) then raise exception using errcode = 'P0001', message = 'Choisis d’abord ton pseudo dans Jouer, En ligne.'; end if;
+  return me;
+end $$;
+revoke all on function public.member from public, anon, authenticated;
+
+create or replace function public.block(other uuid, p_on boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member();
+begin
+  if not p_on then delete from public.blocks where a = me and b = other; return; end if;
+  if (select count(*) from public.blocks where a = me) >= 500 then raise exception using errcode = 'P0001', message = 'Tu as déjà bloqué 500 joueurs.'; end if;
+  insert into public.blocks values (me, other) on conflict do nothing;
+  delete from public.friends where (a = me and b = other) or (a = other and b = me);
+end $$;
+create or replace function public.blocked() returns table (id uuid, pseudo text) language sql stable security definer set search_path = '' as $$
+  select p.id, p.pseudo from public.blocks b join public.profiles p on p.id = b.b where b.a = auth.uid() order by lower(p.pseudo)
+$$;
+-- On ne signale qu'un joueur affronté, ou un club. Vingt signalements par jour au maximum.
+create or replace function public.report_send(p_reason text, p_game uuid default null, p_club uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member(); g public.games;
+begin
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '1 day') >= 20 then raise exception using errcode = 'P0001', message = 'Tu as déjà envoyé beaucoup de signalements aujourd’hui.'; end if;
+  if p_club is not null then insert into public.reports (reporter, club, reason) values (me, p_club, p_reason) on conflict do nothing; return; end if;
+  select * into g from public.games where id = p_game and me in (white, black);
+  if g.id is null then raise exception using errcode = 'P0001', message = 'Partie introuvable.'; end if;
+  insert into public.reports (reporter, target, game, reason) values (me, case when g.white = me then g.black else g.white end, g.id, p_reason) on conflict do nothing;
+end $$;
+
+create or replace function public.tele_ranks() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'elo', (select coalesce(jsonb_agg(x), '[]') from (select pseudo, country, avatar, tele_elo as n, tele_games as games, plus_until > now() as plus from public.profiles where tele_games >= 3 and not banned order by tele_elo desc, tele_games desc limit 50) x),
+    'reads', (select coalesce(jsonb_agg(x), '[]') from (select pseudo, country, avatar, round(tele_reads::numeric / tele_games, 1) as n, tele_games as games, plus_until > now() as plus from public.profiles where tele_games >= 10 and not banned order by tele_reads::numeric / tele_games desc limit 50) x),
+    'me', (select jsonb_build_object('elo', tele_elo, 'games', tele_games, 'reads', tele_reads) from public.profiles where id = auth.uid()))
+$$;
+
+-- Points d'un club dans un tournoi : ses cinq meilleurs joueurs. Un petit club peut donc battre un grand.
+create or replace function public.war_scores(p_war uuid) returns table (club uuid, points numeric, players int) language sql stable set search_path = '' as $$
+  select x.club, sum(x.points) filter (where x.r <= 5), count(*)::int from (select club, points, row_number() over (partition by club order by points desc) r from public.war_players where war = p_war and games > 0) x group by x.club
+$$;
+create or replace function public.club_month(m date) returns table (club uuid, points numeric, players int) language sql stable set search_path = '' as $$
+  select s.club, sum(s.points), (select count(distinct p.player)::int from public.war_players p join public.wars v on v.id = p.war where p.club = s.club and p.games > 0 and v.host is null and date_trunc('month', v.starts_at at time zone 'Europe/Paris')::date = m)
+  from public.wars w cross join lateral public.war_scores(w.id) s
+  where w.host is null and date_trunc('month', w.starts_at at time zone 'Europe/Paris')::date = m group by s.club having sum(s.points) > 0
+$$;
+-- Le 1er du mois : le premier club offre trois mois de Plus à ceux qui ont joué pour lui. Il faut au moins trois joueurs.
+create or replace function public.club_award() returns void language plpgsql security definer set search_path = '' as $$
+declare m date := (date_trunc('month', now() at time zone 'Europe/Paris') - interval '1 month')::date; c record;
+begin
+  if exists (select 1 from public.club_titles where month = m) then return; end if;
+  select x.*, k.name into c from public.club_month(m) x join public.clubs k on k.id = x.club where x.players >= 3 order by x.points desc, x.players, k.created_at limit 1;
+  if not found then return; end if;
+  insert into public.club_titles values (m, c.club, c.name, c.points, c.players) on conflict do nothing;
+  if not found then return; end if;
+  update public.profiles set plus_until = greatest(now(), coalesce(plus_until, now())) + interval '3 months'
+    where not banned and id in (select p.player from public.war_players p join public.wars w on w.id = p.war join public.club_members i on i.player = p.player and i.club = p.club
+      where p.club = c.club and p.games > 0 and w.host is null and date_trunc('month', w.starts_at at time zone 'Europe/Paris')::date = m);
+end $$;
+
+create or replace function public.club_save(p_name text, p_tag text, p_about text, p_color int) returns uuid language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member(); c uuid; boss boolean;
+begin
+  select club, chief into c, boss from public.club_members where player = me;
+  if c is not null and not boss then raise exception using errcode = 'P0001', message = 'Seul un chef peut modifier le club.'; end if;
+  if c is null then
+    insert into public.clubs (name, tag, about, color) values (trim(p_name), upper(trim(p_tag)), trim(p_about), p_color) returning id into c;
+    insert into public.club_members (player, club, chief) values (me, c, true);
+  else update public.clubs set name = trim(p_name), tag = upper(trim(p_tag)), about = trim(p_about), color = p_color where id = c; end if;
+  return c;
+exception when unique_violation then raise exception using errcode = 'P0001', message = 'Ce nom ou ce sigle est déjà pris.';
+  when check_violation then raise exception using errcode = 'P0001', message = 'Nom : 3 à 24 lettres ou chiffres. Sigle : 2 à 4 lettres sans accent.';
+end $$;
+create or replace function public.club_join(c uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member();
+begin
+  perform 1 from public.clubs where id = c for update;
+  if not found then raise exception using errcode = 'P0001', message = 'Ce club n’existe plus.'; end if;
+  if exists (select 1 from public.club_members where player = me) then raise exception using errcode = 'P0001', message = 'Quitte d’abord ton club actuel.'; end if;
+  if (select count(*) from public.club_members where club = c) >= 50 then raise exception using errcode = 'P0001', message = 'Ce club est complet : 50 membres.'; end if;
+  insert into public.club_members (player, club) values (me, c);
+end $$;
+-- Partir, ou exclure quelqu'un si l'on est chef. Le plus ancien devient chef s'il n'y en a plus ; un club vide disparaît.
+create or replace function public.club_leave(other uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member(); c uuid; boss boolean; who uuid := coalesce(other, me);
+begin
+  select club, chief into c, boss from public.club_members where player = me;
+  if c is null then return; end if;
+  if who <> me and not boss then raise exception using errcode = 'P0001', message = 'Seul un chef peut exclure un membre.'; end if;
+  perform 1 from public.clubs where id = c for update;
+  delete from public.club_members where player = who and club = c and (who = me or not chief);
+  if not exists (select 1 from public.club_members where club = c) then delete from public.clubs where id = c;
+  elsif not exists (select 1 from public.club_members where club = c and chief) then
+    update public.club_members set chief = true where player = (select player from public.club_members where club = c order by joined_at limit 1); end if;
+end $$;
+create or replace function public.club_chief(other uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member();
+begin update public.club_members set chief = true where player = other and club = (select club from public.club_members where player = me and chief); end $$;
+
+create or replace function public.club_face(c uuid) returns jsonb language sql stable set search_path = '' as $$ select jsonb_build_object('id', id, 'name', name, 'tag', tag, 'color', color) from public.clubs where id = c $$;
+create or replace function public.war_card(w public.wars) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', w.id, 'name', w.name, 'base', w.base, 'inc', w.inc, 'starts_at', w.starts_at, 'ends_at', w.ends_at, 'host', public.club_face(w.host), 'rival', public.club_face(w.rival),
+    'players', (select count(*) from public.war_players where war = w.id and games > 0))
+$$;
+-- Les deux tournois officiels de la semaine naissent ici : mercredi et dimanche, 18 h à Paris, une heure.
+create or replace function public.war_plan() returns void language sql set search_path = '' as $$
+  insert into public.wars (key, name, base, inc, starts_at, ends_at)
+  select d::date::text, case when extract(dow from d) = 0 then 'Tournoi du dimanche' else 'Tournoi du mercredi' end, 180, 2, (d + interval '18 hours') at time zone 'Europe/Paris', (d + interval '19 hours') at time zone 'Europe/Paris'
+  from generate_series(date_trunc('day', now() at time zone 'Europe/Paris'), date_trunc('day', now() at time zone 'Europe/Paris') + interval '7 days', interval '1 day') d
+  where extract(dow from d) in (0, 3) on conflict (key) do nothing
+$$;
+create or replace function public.club_home() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); m date := date_trunc('month', now() at time zone 'Europe/Paris')::date; mine uuid;
+begin
+  perform public.war_plan();
+  select club into mine from public.club_members where player = me;
+  return jsonb_build_object('mine', public.club_face(mine), 'chief', coalesce((select chief from public.club_members where player = me), false),
+    'month', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(s.club) as club, s.points, s.players from public.club_month(m) s order by s.points desc, s.players limit 20) x),
+    'clubs', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(c.id) as club, c.about, (select count(*) from public.club_members where club = c.id) as members from public.clubs c order by 3 desc, c.created_at limit 60) x),
+    'wars', (select coalesce(jsonb_agg(public.war_card(w) order by w.starts_at), '[]') from public.wars w where w.ends_at > now() and (w.rival is null or mine in (w.host, w.rival))),
+    'titles', (select coalesce(jsonb_agg(t order by t.month desc), '[]') from (select * from public.club_titles order by month desc limit 6) t));
+end $$;
+create or replace function public.club_page(c uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select public.club_face(k.id) || jsonb_build_object('about', k.about, 'created_at', k.created_at,
+    'members', (select coalesce(jsonb_agg(x), '[]') from (select p.id, p.pseudo, p.country, p.avatar, p.elo, i.chief, p.plus_until > now() as plus from public.club_members i join public.profiles p on p.id = i.player where i.club = k.id order by i.chief desc, p.elo desc) x),
+    'titles', (select count(*) from public.club_titles where club = k.id),
+    'wars', (select coalesce(jsonb_agg(public.war_card(w) order by w.starts_at desc), '[]') from (select * from public.wars w where exists (select 1 from public.war_players where war = w.id and club = k.id and games > 0) order by starts_at desc limit 8) w))
+  from public.clubs k where k.id = c
+$$;
+-- Un chef organise un tournoi : ouvert à tous les clubs, ou contre un seul.
+create or replace function public.war_new(p_base int, p_inc int, p_wait int, p_long int, p_rival uuid default null) returns uuid language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member(); c uuid; g uuid;
+begin
+  select club into c from public.club_members where player = me and chief;
+  if c is null then raise exception using errcode = 'P0001', message = 'Il faut être chef d’un club pour organiser un tournoi.'; end if;
+  if (p_base, p_inc) not in ((60, 0), (180, 2), (300, 0), (600, 0)) or p_wait not in (10, 60, 1440, 4320) or p_long not in (30, 60, 90) or p_rival = c then raise exception using errcode = 'P0001', message = 'Réglage impossible.'; end if;
+  perform pg_advisory_xact_lock(hashtext(c::text));
+  if (select count(*) from public.wars where host = c and ends_at > now()) >= 2 then raise exception using errcode = 'P0001', message = 'Ton club organise déjà deux tournois. Attends la fin de l’un d’eux.'; end if;
+  insert into public.wars (name, host, rival, base, inc, starts_at, ends_at) values ((select 'Tournoi de ' || name from public.clubs where id = c), c, p_rival, p_base, p_inc, now() + p_wait * interval '1 minute', now() + (p_wait + p_long) * interval '1 minute') returning id into g;
+  return g;
+end $$;
+-- La page d'un tournoi. `p_wait` : je veux jouer. Forme aussi les duels, entre clubs différents.
+create or replace function public.war_page(p_war uuid, p_wait boolean default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); w public.wars; c uuid; a record; b uuid; g uuid; mine public.war_players;
+begin
+  select * into w from public.wars where id = p_war;
+  if w.id is null then return null; end if;
+  select club into c from public.club_members where player = me;
+  if p_wait is not null and me is not null then
+    me := public.member();
+    if p_wait and c is null then raise exception using errcode = 'P0001', message = 'Rejoins d’abord un club.'; end if;
+    if p_wait and w.rival is not null and c not in (w.host, w.rival) then raise exception using errcode = 'P0001', message = 'Ce tournoi est réservé à deux clubs.'; end if;
+    if now() < w.ends_at and (p_wait or exists (select 1 from public.war_players where war = p_war and player = me)) then
+      insert into public.war_players (war, player, club, waiting) values (p_war, me, c, p_wait) on conflict (war, player) do update set waiting = p_wait, seen = now();
+    end if;
+  end if;
+  if now() between w.starts_at and w.ends_at and pg_try_advisory_xact_lock(hashtext('war' || p_war::text)) then
+    for a in select x.* from public.war_players x where x.war = p_war and x.waiting and x.seen > now() - interval '12 seconds' order by x.points desc, x.games loop
+      continue when not (select waiting from public.war_players where war = p_war and player = a.player);
+      -- Une partie déjà en cours ailleurs : on attend qu'elle finisse.
+      if exists (select 1 from public.games where status = 'active' and days is null and a.player in (white, black) and last_at > now() - (greatest(white_ms, black_ms) + 40000) * interval '1 millisecond') then continue; end if;
+      select x.player into b from public.war_players x where x.war = p_war and x.waiting and x.club <> a.club and x.seen > now() - interval '12 seconds' and not public.apart(a.player, x.player)
+        and not exists (select 1 from public.games where status = 'active' and days is null and x.player in (white, black) and last_at > now() - (greatest(white_ms, black_ms) + 40000) * interval '1 millisecond')
+        order by (x.player is not distinct from a.last_foe), abs(x.points - a.points), random() limit 1;
+      if b is null then continue; end if;
+      g := public.new_game(a.player, b, w.base, w.inc, true, false);
+      update public.games set war = p_war where id = g;
+      update public.war_players set waiting = false, last_foe = case when player = a.player then b else a.player end where war = p_war and player in (a.player, b);
+    end loop;
+  end if;
+  select * into mine from public.war_players where war = p_war and player = me;
+  return public.war_card(w) || jsonb_build_object('now', extract(epoch from now()) * 1000, 'club', c, 'open', w.rival is null or c in (w.host, w.rival), 'waiting', coalesce(mine.waiting, false), 'points', mine.points, 'played', mine.games,
+    'game', (select id from public.games where war = p_war and status = 'active' and me in (white, black) limit 1),
+    'here', (select count(*) from public.war_players where war = p_war and waiting and seen > now() - interval '12 seconds'),
+    'clubs', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(s.club) as club, s.points, s.players from public.war_scores(p_war) s order by s.points desc, s.players) x),
+    'best', (select coalesce(jsonb_agg(x), '[]') from (select p.pseudo, p.avatar, k.tag, k.color, q.points, q.games from public.war_players q join public.profiles p on p.id = q.player join public.clubs k on k.id = q.club where q.war = p_war and q.games > 0 order by q.points desc, q.games limit 20) x));
+end $$;
+
+-- ── Vérifier les joueurs (administrateur) ───────────────────────────────────
+-- Des signes, jamais une preuve : temps de réflexion trop réguliers, résultats très au-dessus du niveau, signalements.
+create or replace function public.watchlist() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  return (with plays as (
+      select s.player, g.id, g.created_at, case when g.winner is null then 0.5 when g.winner = s.side then 1 else 0 end as score, s.foe - s.mine as gap,
+        (select stddev_pop(t) / nullif(avg(t), 0) from unnest(g.times) with ordinality u(t, i) where i > 12 and (i % 2 = 1) = (s.side = 'w')) as cv
+      from public.games g cross join lateral (values (g.white, 'w', g.white_elo, g.black_elo), (g.black, 'b', g.black_elo, g.white_elo)) s(player, side, mine, foe)
+      where g.status = 'over' and g.rated and g.mode = 'classic' and g.reason <> 'cancelled' and cardinality(g.moves) >= 20 and g.created_at > now() - interval '30 days'),
+    sums as (select player, count(*)::int as games, sum(score) as won, sum(1 / (1 + power(10, gap / 400.0))) as hoped, avg(cv) as cv, count(cv)::int as timed, (array_agg(id order by created_at desc))[1:5] as ids from plays where player is not null group by player),
+    open as (select target, count(*)::int as n, count(*) filter (where reason = 'triche')::int as cheat, array_agg(distinct reason) as reasons, (array_agg(game order by created_at desc) filter (where game is not null))[1:5] as ids from public.reports where not done and target is not null group by target),
+    marks as (select p.id, p.pseudo, p.elo, p.banned, coalesce(s.games, 0) as games, s.won, round(s.hoped::numeric, 1) as hoped, coalesce(o.n, 0) as reports, coalesce(o.reasons, '{}') as reasons, coalesce(s.ids, o.ids, '{}') as ids,
+        s.games >= 8 and (s.won - s.hoped) > 1.8 * sqrt(s.games) / 2 as rising, s.timed >= 5 and s.cv < 0.35 as steady
+      from public.profiles p left join sums s on s.player = p.id left join open o on o.target = p.id where not p.banned)
+    select jsonb_build_object('players', (select coalesce(jsonb_agg(m order by m.reports + 2 * coalesce(m.rising, false)::int + 2 * coalesce(m.steady, false)::int desc), '[]') from (select * from marks where reports > 0 or rising or steady limit 50) m),
+      'clubs', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(r.club) as club, k.about, count(*)::int as reports from public.reports r join public.clubs k on k.id = r.club where not r.done group by r.club, k.about) x)));
+end $$;
+create or replace function public.verdict(p_ban boolean, p_player uuid default null, p_club uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  update public.reports set done = true where target = p_player or club = p_club;
+  if p_ban and p_player is not null then update public.profiles set banned = true where id = p_player and not admin; end if;
+  if p_ban and p_club is not null then delete from public.clubs where id = p_club; end if;
+end $$;
+create or replace function public.review_games(p_player uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  return (select coalesce(jsonb_agg(x), '[]') from (select id, to_jsonb(moves) as moves, case when white = p_player then 'w' else 'b' end as side, winner, created_at from public.games where p_player in (white, black) and status = 'over' and mode = 'classic' and cardinality(moves) >= 20 order by created_at desc limit 5) x);
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['block', 'blocked', 'report_send', 'tele_ranks', 'club_save', 'club_join', 'club_leave', 'club_chief', 'club_home', 'club_page', 'war_new', 'war_page', 'watchlist', 'verdict', 'review_games'] loop
+    execute format('revoke all on function public.%I from public, anon', f); execute format('grant execute on function public.%I to authenticated', f);
+  end loop;
+  foreach f in array array['war_scores', 'club_month', 'club_award', 'club_face', 'war_card', 'war_plan'] loop execute format('revoke all on function public.%I from public, anon, authenticated', f); end loop;
+end $$;
+select cron.schedule('clubs', '10 4 * * *', $$select public.club_award()$$);
+
+-- Amis : renvoie « asked », « friends », ou la raison du refus.
+-- Un joueur bloqué ne peut plus demander mon amitié. Une partie lente ne me montre pas « en partie ».
+create or replace function public.friend_add(p_pseudo text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); other uuid; f public.friends;
+begin
+  if not exists (select 1 from public.profiles where id = me) then return 'Choisis d’abord ton pseudo.'; end if;
+  select id into other from public.profiles where lower(pseudo) = lower(trim(p_pseudo));
+  if other is null then return 'Aucun joueur ne porte ce pseudo.'; end if;
+  if other = me then return 'C’est ton propre pseudo.'; end if;
+  if public.apart(me, other) then return 'Impossible d’ajouter ce joueur.'; end if;
+  perform pg_advisory_xact_lock(hashtext(least(me, other)::text || greatest(me, other)::text));
+  select * into f from public.friends where (a = me and b = other) or (a = other and b = me);
+  if f.accepted then return 'Vous êtes déjà amis.'; end if;
+  if f.a = me then return 'Ta demande est déjà envoyée.'; end if;
+  if f.a = other then update public.friends set accepted = true where a = other and b = me; return 'friends'; end if;
+  if (select count(*) from public.friends where a = me and not accepted) >= 30 then return 'Tu as déjà 30 demandes en attente.'; end if;
+  insert into public.friends (a, b) values (me, other);
+  return 'asked';
+end $$;
+create or replace function public.friend_list() returns table (id uuid, pseudo text, country text, elo int, state text)
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if not exists (select 1 from public.profiles p where p.id = me) then return; end if;
+  insert into public.presence as x (id) values (me) on conflict on constraint presence_pkey do update set seen = now() where x.seen < now() - interval '3 seconds';
+  return query
+    select p.id, p.pseudo, p.country, p.elo, case
+      when not f.accepted then case when f.a = me then 'sent' else 'received' end
+      when exists (select 1 from public.games g where g.status = 'active' and g.days is null and p.id in (g.white, g.black)
+        and g.last_at > now() - interval '30 minutes') then 'playing'
+      when s.seen > now() - interval '75 seconds' then 'online' else 'offline' end
+    from public.friends f join public.profiles p on p.id = case when f.a = me then f.b else f.a end
+    left join public.presence s on s.id = p.id
+    where me in (f.a, f.b) order by lower(p.pseudo);
+end $$;
+
+revoke all on function public.friend_add, public.friend_remove, public.friend_list from public, anon;
+grant execute on function public.friend_add, public.friend_remove, public.friend_list to authenticated;
+
+-- Un ami te défie, quelqu'un rejoint ma partie, ou c'est à moi dans une partie lente. Un rappel raté ne bloque jamais une partie.
+-- Rappels des parties lentes : « à toi de jouer », sur les appareils qui ont accepté les rappels de défis.
 create or replace function public.remind_game() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare host uuid := coalesce(old.white, old.black); who text;
+declare host uuid := coalesce(old.white, old.black); who text; turn uuid;
 begin
   if new.status = 'waiting' and new.invited is not null and old.invited is null then
     select pseudo into who from public.profiles where id = host;
-    perform public.remind(jsonb_build_object('player', new.invited, 'title', who || ' te défie', 'body', 'Le défi reste ouvert deux minutes.', 'url', '/#invitation=' || new.id, 'tag', 'defi'));
+    perform public.remind(jsonb_build_object('player', new.invited, 'title', who || ' te défie', 'body', case when new.days is null then 'Le défi reste ouvert deux minutes.' else 'Une partie lente : tu as le temps de répondre.' end, 'url', case when new.days is null then '/#invitation=' || new.id else '/#lentes' end, 'tag', case when new.days is null then 'defi' else 'lente' end));
   elsif old.status = 'waiting' and new.status = 'active' and host is not null then
     select pseudo into who from public.profiles where id = case when new.white = host then new.black else new.white end;
-    perform public.remind(jsonb_build_object('player', host, 'title', who || ' a rejoint ta partie', 'body', case when new.white = host then 'À toi de jouer !' else 'La partie commence.' end, 'url', '/#en-ligne', 'tag', 'defi'));
+    perform public.remind(jsonb_build_object('player', host, 'title', who || ' a rejoint ta partie', 'body', case when new.white = host then 'À toi de jouer !' else 'La partie commence.' end, 'url', case when new.days is null then '/#en-ligne' else '/#lentes=' || new.id end, 'tag', case when new.days is null then 'defi' else 'lente' end));
+  elsif new.days is not null and new.status = 'active' and cardinality(new.moves) > cardinality(old.moves) then
+    turn := case when cardinality(new.moves) % 2 = 0 then new.white else new.black end;
+    select pseudo into who from public.profiles where id = case when turn = new.white then new.black else new.white end;
+    perform public.remind(jsonb_build_object('player', turn, 'title', 'À toi de jouer', 'body', coalesce(who, 'Ton adversaire') || ' a joué dans votre partie lente.', 'url', '/#lentes=' || new.id, 'tag', 'lente'));
   end if;
   return new;
 exception when others then return new;
 end $$;
-revoke all on function public.remind_game from public, anon, authenticated;
 drop trigger if exists remind_game on public.games;
 create trigger remind_game after update on public.games for each row
-  when (old.status = 'waiting') execute function public.remind_game();
-select cron.schedule('rappels', '1 * * * *', $$select public.remind('{"tick": true}')$$);
+  when (old.status = 'waiting' or new.days is not null) execute function public.remind_game();
+revoke all on function public.remind_game from public, anon, authenticated;
+
+-- Regarder : les parties classées et de tournoi, en lecture seule, sans rien d'autre que le jeu.
+create or replace function public.watch(p_id uuid default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('now', extract(epoch from now()) * 1000, 'games', coalesce(jsonb_agg(x.g order by x.live desc, x.created_at desc), '[]'))
+  from (
+    select g.status = 'active' as live, g.created_at, jsonb_build_object(
+      'id', g.id, 'base', g.base, 'inc', g.inc, 'moves', to_jsonb(g.moves), 'white_ms', g.white_ms, 'black_ms', g.black_ms,
+      'last_at', g.last_at, 'status', g.status, 'winner', g.winner, 'reason', g.reason, 'cup', g.cup is not null or g.war is not null, 'tele', g.mode = 'tele',
+      'white', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.white_elo) from public.profiles p where p.id = g.white),
+      'black', (select jsonb_build_object('pseudo', p.pseudo, 'country', p.country, 'avatar', p.avatar, 'elo', g.black_elo) from public.profiles p where p.id = g.black)) as g
+    from public.games g
+    where (p_id is null or g.id = p_id) and (g.rated or g.cup is not null or g.war is not null) and g.invited is null
+      and (g.status = 'active' or (g.status = 'over' and cardinality(g.moves) >= 10))
+    order by (g.status = 'active') desc, g.created_at desc limit 24
+  ) x
+$$;
+revoke all on function public.watch from public, anon;
+grant execute on function public.watch to authenticated;

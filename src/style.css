@@ -1576,3 +1576,45 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 
 /* Le clavier n'est rappelé que là où il y en a un */
 .keys-tip { margin: 0 } @media (hover: none), (max-width: 820px) { .keys-tip { display: none } }
+
+/* Télépathie, parties lentes, clubs */
+.how { list-style: none; counter-reset: h; padding: 0; margin: 0; display: grid; gap: 12px }
+.how li { counter-increment: h; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start }
+.how li::before { content: counter(h); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: var(--on); font-weight: 800 }
+.seats > .table { position: relative }
+.lecture { position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; pointer-events: none; animation: lu 1700ms ease-out both }
+.lecture b, .lecture span { background: var(--accent); color: var(--on); font-weight: 900; line-height: 1 }
+.lecture b { font-size: clamp(52px, 9vw, 96px); padding: .16em .4em .2em; border-radius: 16px }
+.lecture span { font-size: 22px; padding: 10px 18px 12px; border-radius: 0 0 12px 12px }
+.lecture.subi b { font-size: clamp(26px, 4vw, 40px); background: var(--text); color: var(--bg) }
+.lecture.subi span { font-size: 16px; background: var(--text); color: var(--bg) }
+@keyframes lu { 0% { opacity: 0; transform: scale(.7) } 12% { opacity: 1; transform: scale(1.04) } 20%, 72% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-12px) } }
+@media (prefers-reduced-motion: reduce) { .lecture { animation: none } }
+.player .lus { flex: none; font-weight: 800; font-size: 16px; padding: 3px 9px; border-radius: 6px; background: var(--fill) }
+.bulle { flex: none; margin-left: auto; padding: 6px 12px; border-radius: 10px; background: var(--accent); color: var(--on); font-weight: 700; font-size: 16px; animation: rise 160ms ease-out }
+.bulle + time { margin-left: 0 }
+.dore { color: light-dark(#8f6400, #f0c65a) }
+.moves .devine { box-shadow: inset 0 -3px 0 var(--accent) }
+.duo-lu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; text-align: center }
+.duo-lu p { margin: 0; padding: 10px; border-radius: 8px; background: var(--fill) }
+.duo-lu b { display: block; font-size: 34px; line-height: 1.1 }
+.duo-lu .cache { grid-column: 1 / -1 }
+.game aside .tools { position: relative }
+.play aside .tools > .says-list { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 10px 30px #0004; color: var(--text) }
+.says-list button { font-size: 16px; min-height: 46px; padding: 6px 10px }
+.says-list .link { grid-column: 1 / -1; background: none; text-align: center }
+.ecusson { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 10px 10px 24px 24px; color: #fff; font-weight: 800; font-size: 14px; letter-spacing: .02em }
+.blason { display: flex; align-items: center; gap: 16px } .blason h2, .blason p { margin: 0 } .blason .ecusson { width: 72px; height: 76px; font-size: 21px; border-radius: 14px 14px 36px 36px }
+.prix { width: 100%; padding: 18px 20px; border-radius: 12px; background: var(--fill); display: grid; gap: 6px } .prix p { margin: 0 } .prix strong { font-size: 21px; line-height: 1.25 }
+.people li { padding: 10px 0; flex-wrap: wrap } .people li > span:not(.ecusson, .avatar) { flex: 1; min-width: 130px } .people small { display: block; color: var(--soft); font-size: 16px }
+.ranks li > b { width: 30px; font-size: 21px; font-variant-numeric: tabular-nums } .ranks em { font-weight: 700; color: var(--text) } .ranks .moi { background: var(--fill); padding-inline: 10px; margin-inline: -10px; border-radius: 8px }
+.teintes button { width: 46px; min-height: 46px; padding: 0 } .teintes button[aria-pressed=true] { outline: 3px solid var(--text); outline-offset: 2px }
+.slows { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px }
+.slow { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--fill); text-decoration: none } .slow .mini { width: 96px; flex: none } .slow small { display: block; color: var(--soft); font-size: 16px } .slow small.mine { color: var(--accent); font-weight: 800 }
+.point { padding: 18px 20px; border-radius: 12px; background: var(--fill) } .point > * { margin: 0 }
+.etapes { display: flex; gap: 5px; width: 100% } .etapes i { flex: 1; height: 8px; border-radius: 4px; background: var(--line) } .etapes .fait { background: var(--accent) } .etapes .ici { background: var(--text) }
+.legal { max-width: 680px } .legal h2 { margin: 14px 0 0; font-size: 23px } .legal p, .legal ul { margin: 0; line-height: 1.55 } .legal ul { padding-left: 1.1em; display: grid; gap: 8px } .legal .vide { color: var(--soft) } .nowrap { white-space: nowrap }
+.feuille .grain, .nacre .grain { display: block }
+.feuille .grain { background: linear-gradient(118deg, #ffe9a800 20%, #fff3c9b3 34%, #c9921f59 47%, #ffe9a800 60%, #fff0b880 78%, #a8741a4d 92%), #d9a93833; mix-blend-mode: hard-light }
+.nacre .grain { background: conic-gradient(from 40deg at 30% 35%, #ffd9ec73, #d3e9ff80, #d8ffe973, #fff6d073, #ead9ff80, #ffd9ec73); mix-blend-mode: soft-light; opacity: 1 }
+@media (max-width: 820px) { .play .aide { display: none } }

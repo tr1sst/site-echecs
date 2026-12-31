@@ -1,0 +1,38 @@
+# Toutes les 15 minutes : le site et le serveur répondent-ils ?
+# En cas de panne, une « issue » est ouverte et GitHub prévient le propriétaire par e-mail. Elle se ferme toute seule au retour.
+name: Surveillance
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  workflow_dispatch:
+permissions: { issues: write }
+concurrency: surveillance
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          SITE: https://site-echecs.vercel.app
+          SERVEUR: https://raozeextmamqrqxcnblo.supabase.co
+        run: |
+          site() { r=$(curl -s -m 20 -w '\n%{http_code}' "$SITE/") || return 1; c=${r##*$'\n'}; { [ "$c" = 401 ] && grep -q 'Site privé' <<< "$r"; } || { [ "$c" = 200 ] && grep -q 'id="root"' <<< "$r"; }; }
+          # Une réponse signée de la fonction, même un refus poli, prouve qu'elle tourne.
+          jeu() { curl -sf -m 20 -X OPTIONS "$SERVEUR/functions/v1/partie" | grep -q ok; }
+          comptes() { c=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$SERVEUR/auth/v1/health"); [ "$c" = 200 ] || [ "$c" = 401 ]; }
+          essai() { for i in 1 2 3; do "$1" && return 0; [ $i = 3 ] || sleep 25; done; return 1; }
+          panne=''
+          essai site || panne+='- Le site ne s’affiche plus.'$'\n'
+          essai jeu || panne+='- Le serveur des parties en ligne ne répond plus.'$'\n'
+          essai comptes || panne+='- La connexion aux comptes ne répond plus.'$'\n'
+          n=$(gh issue list --state open --label panne --json number --jq '.[0].number // empty')
+          if [ -n "$panne" ]; then
+            echo "$panne"
+            [ -n "$n" ] && exit 0
+            gh label create panne --color B60205 --force
+            gh issue create --title 'InCheck est en panne' --label panne --assignee "$OWNER" --body "$panne"$'\n''Cette alerte se fermera toute seule quand tout sera revenu.'
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment 'Tout est revenu à la normale.'
+          else echo 'Tout va bien.'; fi

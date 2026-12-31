@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { cadence } from './games'
 import { locked } from './lock'
-import { ask, challenge, friends, serverNow, type Challenge, type Friend } from './server'
+import { load, save } from './settings'
+import { ask, challenge, friends, serverNow, slows, type Challenge, type Friend } from './server'
 
 /** Sur toutes les pages : signale qu'on est là, et affiche les défis et demandes d'amis. */
 export default function Alerts({ page }: { page: string }) {
@@ -29,11 +30,20 @@ export default function Alerts({ page }: { page: string }) {
     void loop()
     return () => { on = false; clearTimeout(timer) }
   }, [])
+  // Une partie lente où c'est mon tour : une seule fois par coup.
+  const [turn, setTurn] = useState<{ key: string; id: string; foe: string }>()
+  useEffect(() => {
+    let on = true
+    const f = () => { if (!document.hidden && !locked()) slows().then((l) => { const g = l.find((x) => x.mine || x.received); if (on) setTurn(g && { key: g.id + g.moves.length, id: g.id, foe: `${g.received ? '?' : ''}${g.foe?.pseudo ?? 'Ton adversaire'}` }) }, () => {}) }
+    f()
+    const t = setInterval(f, 60_000)
+    return () => { on = false; clearInterval(t) }
+  }, [])
   if (locked()) return null
   if (duel && !later.includes(duel.id)) {
     const close = () => setLater([...later, duel.id])
     return (
-      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie en {cadence(duel.base, duel.inc)}{duel.rated === false && ', en amical'}.</p>
+      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie {duel.mode === 'tele' ? 'en télépathie' : `en ${cadence(duel.base, duel.inc)}`}{duel.rated === false && ', en amical'}.</p>
         <div className="row"><a className="button main" href={`#invitation=${duel.id}`} onClick={close}>Accepter</a><button onClick={() => { close(); void ask('decline', { id: duel.id }).catch(() => {}) }}>Refuser</button></div></div>
     )
   }
@@ -41,6 +51,13 @@ export default function Alerts({ page }: { page: string }) {
     <div className="alert" role="status"><p><strong>{cup.name}</strong> commence bientôt. Ouvre-le pour garder ta place.</p>
       <div className="row"><a className="button main" href={`#tournois=${cup.id}`}>Y aller</a><button onClick={() => setLater([...later, cup.id])}>Plus tard</button></div></div>
   )
+  if (turn && !page.startsWith('#lentes') && !load<string[]>('vulent', []).includes(turn.key) && !later.includes(turn.key)) {
+    const close = () => { save('vulent', [...load<string[]>('vulent', []), turn.key].slice(-30)); setLater([...later, turn.key]) }, asked = turn.foe[0] === '?'
+    return (
+      <div className="alert" role="status"><p>{asked ? <><strong>{turn.foe.slice(1)}</strong> te propose une partie lente.</> : <>À toi de jouer contre <strong>{turn.foe}</strong>, dans votre partie lente.</>}</p>
+        <div className="row"><a className="button main" href={asked ? '#lentes' : `#lentes=${turn.id}`} onClick={close}>{asked ? 'Voir' : 'Jouer'}</a><button onClick={close}>Plus tard</button></div></div>
+    )
+  }
   const f = asks.find((x) => !later.includes(x.id))
   if (!f || page.startsWith('#amis')) return null
   return (

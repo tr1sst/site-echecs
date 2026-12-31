@@ -63,7 +63,7 @@ function ray(g: Chess, m: Move): { front: PieceSymbol; back: PieceSymbol } | und
 export type Tag = 'mate' | 'take' | 'fork' | 'pin' | 'skewer' | 'check' | 'discover'
 
 /** Les cases strictement entre deux cases d'une même ligne ou diagonale. */
-function between(a: Square, b: Square): Square[] {
+export function between(a: Square, b: Square): Square[] {
   const x = a.charCodeAt(0), y = +a[1], dx = b.charCodeAt(0) - x, dy = +b[1] - y, n = Math.max(Math.abs(dx), Math.abs(dy))
   return dx && dy && Math.abs(dx) !== Math.abs(dy) ? [] : Array.from({ length: Math.max(0, n - 1) }, (_, i) => (String.fromCharCode(x + Math.sign(dx) * (i + 1)) + (y + Math.sign(dy) * (i + 1))) as Square)
 }
@@ -161,6 +161,26 @@ export function intent(m: Move): string | undefined {
   return p ? `Tu voulais sans doute ${p}.` : new Chess(m.before).isCheck() ? 'Tu devais répondre à l’échec.' : undefined
 }
 
+/** À quoi sert un bon coup qui ne prend rien : de quoi le retenir, avec des faits du plateau. `next` : mon coup suivant dans la suite du moteur. */
+export function worth(m: Move, next?: Move): string | undefined {
+  const p = purpose(m)
+  if (p) return `Son but : ${p}.`
+  const was = pass(m.before) ? new Chess(m.before) : undefined, free = pass(m.after), foe = other(m.color)
+  if (!was) return m.piece === 'k' ? 'Il sort ton roi de l’échec, vers la case la plus sûre.' : 'Il pare l’échec au mieux.'
+  // Ce qui était en prise et ne l'est plus.
+  const danger = loose(pass(m.before)!)[0]
+  if (danger && !loose(new Chess(m.after)).some((x) => x.square === danger.square)) return `Il protège ${label(danger.type, true)} en ${danger.square}, qui était en danger.`
+  if (next?.captured) return `Il prépare ${french(next.san)}, qui prend ${label(next.captured, false)}.`
+  if (free && 'rbqn'.includes(m.piece)) {
+    const a = was.moves({ square: m.from, verbose: true }).length, b = free.moves({ square: m.to, verbose: true }).length
+    if (m.piece === 'r' && !files(was, m.color)[m.to.charCodeAt(0) - 97]) return `Il place ta tour sur la colonne ${m.to[0]}, libre de tes pions : de là, elle voit loin.`
+    if (b >= a + 2) return `Depuis ${m.to}, ${label(m.piece, true)} a ${b} coups possibles, contre ${a} avant.`
+  }
+  if (m.piece === 'p' && new Chess(m.after).board().flat().some((q) => q && q.color === foe && q.type !== 'p' && new Chess(m.after).attackers(q.square, m.color).includes(m.to))) return 'Ton pion chasse une pièce adverse.'
+  if (m.piece === 'k') return 'Il met ton roi sur une case plus sûre ou plus active.'
+  if (next && /[+#]/.test(next.san)) return `Il prépare ${french(next.san)}.`
+}
+
 /** Bilan matériel d'une suite de coups, du point de vue de `me`. */
 export function material(moves: Move[], me: Color) {
   const n: Record<string, number> = {}
@@ -236,7 +256,7 @@ export function harm(m: Move, punish: Move[], best: Move[]): string[] {
   const hit = punish[0]
   if (!out.length && hit) {
     const p = purpose(hit)
-    if (p) out.push(`tu laisses à l’adversaire ${french(hit.san)}, qui lui permet de ${p.replace('ton roi', 'son roi').replace(/\bton /g, 'son ').replace(/\bta /g, 'sa ').replace('le roi adverse', 'ton roi').replace(/\ble (\w+) adverse/, 'ton $1').replace(/\bla (\w+) adverse/, 'ta $1')}`)
+    if (p && !hit.captured) out.push(`tu laisses à l’adversaire ${french(hit.san)}, qui lui permet de ${p.replace('ton roi', 'son roi').replace(/\bton /g, 'son ').replace(/\bta /g, 'sa ').replace('le roi adverse', 'ton roi').replace(/\ble (\w+) adverse/, 'ton $1').replace(/\bla (\w+) adverse/, 'ta $1')}`)
   }
   return out.slice(0, 2)
 }

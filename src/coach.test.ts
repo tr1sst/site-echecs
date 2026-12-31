@@ -89,3 +89,13 @@ test('juge selon le niveau du joueur', () => {
   expect(at(2300, 'Nc3', -60)).toBe('inaccuracy')
   expect(at(600, 'a3', -900)).toBe('blunder')
 })
+test('explication : nomme la pièce, la case et la raison', () => {
+  const say = (fen: string, san: string, pre: Line[], post: Line[]) => { const m = mv(fen, san); return explain(m, pre, post, judge(m, pre, post, undefined, false)).punish.texts[0] }
+  // Dame posée sur une case attaquée.
+  const queen = say('r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/5Q2/PPPP1PPP/RNB1KBNR w KQkq - 0 4', 'Qh5', [L('f3d3 d7d5', 0)], [L('f6h5 f1c4', 800)])
+  expect(queen).toMatch(/En h5, ta dame est à portée du cavalier adverse en f6, et rien ne la défend\./); expect(queen).not.toMatch(/devine/)
+  // Dame déjà attaquée, oubliée.
+  expect(say('r4rk1/3n1ppp/2p1p3/pb2q3/7Q/1P4P1/nB1R1PBP/1N1K3R b - - 7 21', 'c5', [L('e5c7 d2d7 c7d7', 100)], [L('b2e5 d7e5', 500)])).toMatch(/Ta dame en e5 était déjà attaquée par le fou adverse/)
+  // Ligne ouverte vers la dame.
+  expect(say('rnbqkb1r/pp3ppp/4pn2/2p3B1/2pPP3/2N2N2/PP3PPP/R2QKB1R b KQkq - 1 6', 'Nxe4', [L('c5d4 f3d4', 0)], [L('g5d8 e8d8', 800)])).toMatch(/fermait le passage.*le fou adverse et ta dame en d8/)
+})

@@ -28,7 +28,7 @@ function Clip({ all, at, s, flipped }: { all: Judged[]; at: number; s: Settings;
 }
 
 /** Le menu de fin de partie, posé sur l'échiquier. */
-export function End({ title, why, share, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children, bot }: { bot?: boolean;
+export function End({ title, why, share, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children, bot, extra }: { bot?: boolean; extra?: ReactNode;
   title: string; why: string; share?: { sans: string[]; foe?: string }; elo?: number; delta?: number; all: Judged[]; total: number; me?: 'w' | 'b'; s: Settings; flipped: boolean; won?: boolean
   onReview?: () => void; onClose: () => void; children: ReactNode
 }) {
@@ -50,6 +50,7 @@ export function End({ title, why, share, elo, delta, all, total, me, s, flipped,
         <button className="x" aria-label="Fermer" onClick={onClose}>×</button>
         <h2>{title}</h2><p className="soft">{why}</p>
         {elo !== undefined && <p className="elo"><b>{elo}</b>{!!delta && <span>{delta < 0 ? '−' : '+'}{Math.abs(delta)}</span>}</p>}
+        {extra}
         {best && <Clip all={all} at={best.i} s={s} flipped={flipped} />}
         {total > 0 && <Says mood={!done ? 'think' : won === false ? 'calm' : 'happy'}>{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me && <><strong>{bot && !won ? won === false ? 'La prochaine sera la bonne.' : 'Tu lui as tenu tête.' : bot ? 'Bien joué.' : line(won ? 'win' : won === false ? 'lose' : 'draw', total)}</strong> </>}{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}</>}</Says>}
         {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}

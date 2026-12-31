@@ -17,10 +17,13 @@ const MENU: Top[] = [
     { href: '#double', name: 'Contre ton double', sub: 'Toi d’hier, d’aujourd’hui ou de demain', icon: 'twin' },
     { href: '#ordinateur', name: 'Contre l’ordinateur', sub: 'Règle sa force, de 100 à 3000 Elo', icon: 'bot' },
     { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
+    { href: '#telepathie', name: 'Télépathie', sub: 'Devine ses coups, gagne du temps', icon: 'eye' },
+    { href: '#lentes', name: 'Parties lentes', sub: 'Un coup par jour', icon: 'letter' },
     { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
     { href: '#tournois', name: 'Tournois', sub: 'Tous les soirs dès 19 h', icon: 'cup' },
     { href: '#jouer=deux', name: 'Face à face', sub: 'Deux joueurs, un seul écran', icon: 'duo', on: clearOver }] },
   { id: 'exercices', name: 'Exercices', icon: 'puzzle', color: '#7c5be6', items: [
+    { href: '#seance', name: 'Ma séance', sub: '10 minutes, faites pour toi', icon: 'flag' },
     { href: '#problemes', name: 'Problèmes', sub: 'Trouve le meilleur coup', icon: 'puzzle', on: all },
     { href: '#problemes=jour', name: 'Problème du jour', sub: 'Le même pour tout le monde', icon: 'bulb' },
     { href: '#problemes', name: 'Mes erreurs', sub: 'Rejoue les positions ratées', icon: 'undo', on: redo },
@@ -33,7 +36,9 @@ const MENU: Top[] = [
   { id: 'regarder', name: 'Regarder', icon: 'eye', color: '#dd4f86', items: [
     { href: '#regarder', name: 'En direct', sub: 'Grands tournois et meilleurs joueurs', icon: 'eye' },
     { href: '#regarder=legendes', name: 'Parties de légende', sub: 'Expliquées coup par coup', icon: 'cup' }] },
-  { id: 'amis', name: 'Amis', icon: 'friend', color: '#e08a1e', href: '#amis' },
+  { id: 'amis', name: 'Amis', icon: 'friend', color: '#e08a1e', items: [
+    { href: '#amis', name: 'Mes amis', sub: 'Les défier, les regarder jouer', icon: 'friend' },
+    { href: '#clubs', name: 'Clubs', sub: 'Joue en équipe contre les autres clubs', icon: 'shield' }] },
   { id: 'analyse', name: 'Analyse', icon: 'search', color: '#1c97a4', items: [
     { href: '#analyse', name: 'Échiquier libre', sub: 'Teste une position', icon: 'board' },
     { href: '#charger', name: 'Mes parties', sub: 'Charge et analyse une partie', icon: 'search' },
@@ -41,7 +46,7 @@ const MENU: Top[] = [
     { href: '#ouvertures', name: 'Explorateur', sub: 'Le nom de chaque ouverture', icon: 'fork' }] },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#telepathie': 'jouer', '#lentes': 'jouer', '#clubs': 'amis', '#clash': 'amis', '#seance': 'exercices', '#reglement': 'amis', '#plus': 'amis', '#mentions': 'parametres', '#confidentialite': 'parametres', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {

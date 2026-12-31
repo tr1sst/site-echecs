@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cadence, speed, type Entry } from './games'
+import { guard } from './lock'
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_KEY
 /** Vrai si l'on arrive par le lien « mot de passe oublié ». À lire avant que Supabase ne nettoie l'adresse. */
@@ -14,12 +15,16 @@ server?.auth.onAuthStateChange((_, session) => { setTimeout(() => void import('.
 /** La connexion Google n'est proposée que si elle est vraiment réglée sur le serveur. */
 export const googleReady = () => fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } }).then((r) => r.json()).then((x) => !!x.external?.google, () => false)
 
-export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number; avatar?: string | null; admin?: boolean; banned?: boolean }
+export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number; avatar?: string | null; admin?: boolean; banned?: boolean; tele_elo?: number; tele_games?: number; tele_reads?: number; plus_until?: string | null }
+/** Vrai tant que l’abonnement InCheck Plus court. */
+export const isPlus = (p?: { plus_until?: string | null }) => !!p?.plus_until && Date.parse(p.plus_until) > serverNow()
 export type OnlineGame = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: 'w' | 'b' | null; reason: string | null
   draw_by: 'w' | 'b' | null; rematch_by: 'w' | 'b' | null; rematch_id: string | null
   white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null; rated?: boolean; cup?: string | null; round?: number | null
+  /** Télépathie : `reads` donne les numéros des coups devinés. `days` : partie lente. */
+  mode?: 'classic' | 'tele'; days?: number | null; war?: string | null; reads?: number[]; say?: number | null; say_at?: string | null
 }
 
 /** Écart entre l'horloge du serveur et celle de l'appareil. */
@@ -79,9 +84,10 @@ export const report = async (id: string) => refuse((await server!.from('lesson_r
 
 /** Amis. */
 export type Friend = { id: string; pseudo: string; country: string; elo: number; state: 'online' | 'playing' | 'offline' | 'sent' | 'received' }
-const call = async <T>(name: string, args = {}) => {
+/** P0001 : un refus écrit par la base, lisible tel quel. */
+export const call = async <T>(name: string, args = {}) => {
   const { data, error } = await server!.rpc(name, args)
-  if (error) throw Error('Ça n’a pas marché. Réessaie dans un instant.')
+  if (error) throw Error(error.code === 'P0001' ? error.message : 'Ça n’a pas marché. Réessaie dans un instant.')
   return data as T
 }
 type Side = { pseudo: string; country: string; avatar?: string | null; elo: number | null } | null
@@ -97,14 +103,14 @@ export const friendAdd = async (pseudo: string) => {
 export const friendRemove = (other: string) => call('friend_remove', { other })
 /** Un défi reste valable deux minutes. */
 export const CHALLENGE_MS = 120_000
-export type Challenge = { id: string; base: number; inc: number; rated?: boolean; pseudo: string }
+export type Challenge = { id: string; base: number; inc: number; rated?: boolean; mode?: string; pseudo: string }
 export async function challenge(): Promise<Challenge | undefined> {
   const me = await account()
   if (!me) return
-  const { data } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('invited', me).eq('status', 'waiting')
+  const { data } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('invited', me).eq('status', 'waiting').is('days', null)
     .gt('created_at', new Date(serverNow() - CHALLENGE_MS).toISOString()).order('created_at', { ascending: false }).limit(1)
-  const g = data?.[0] as unknown as { id: string; base: number; inc: number; rated?: boolean; w: { pseudo: string } | null; b: { pseudo: string } | null } | undefined
-  return g && { id: g.id, base: g.base, inc: g.inc, rated: g.rated, pseudo: (g.w ?? g.b)!.pseudo }
+  const g = data?.[0] as unknown as { id: string; base: number; inc: number; rated?: boolean; mode?: string; w: { pseudo: string } | null; b: { pseudo: string } | null } | undefined
+  return g && { id: g.id, base: g.base, inc: g.inc, rated: g.rated, mode: g.mode, pseudo: (g.w ?? g.b)!.pseudo }
 }
 
 /** Mes parties en ligne finies, prêtes à être revues. */
@@ -115,6 +121,23 @@ export async function played(): Promise<Entry[]> {
   if (error) throw error
   return (data as (OnlineGame & { w: { pseudo: string } | null; b: { pseudo: string } | null })[]).map((r) => {
     const side = r.white === me ? 'w' : 'b', elo = side === 'w' ? r.white_elo : r.black_elo, names: [string, string] = [r.w?.pseudo ?? 'Compte supprimé', r.b?.pseudo ?? 'Compte supprimé']
-    return { id: r.id, at: Date.parse(r.created_at), names, kind: `En ligne, ${speed(r.base, r.inc).toLowerCase()} ${cadence(r.base, r.inc)}`, foe: (side === 'w' ? r.black_elo : r.white_elo) ?? undefined, elo: r.rated === false || !elo ? undefined : elo + ((side === 'w' ? r.white_delta : r.black_delta) ?? 0), review: { id: r.id, sans: r.moves, me: side, names, result: outcome(r, side) } }
+    return { id: r.id, at: Date.parse(r.created_at), names, kind: r.days ? 'Partie lente' : r.mode === 'tele' ? 'Télépathie' : `En ligne, ${speed(r.base, r.inc).toLowerCase()} ${cadence(r.base, r.inc)}`, foe: r.mode === 'tele' ? undefined : (side === 'w' ? r.black_elo : r.white_elo) ?? undefined, elo: r.rated === false || r.mode === 'tele' || !elo ? undefined : elo + ((side === 'w' ? r.white_delta : r.black_delta) ?? 0), review: { id: r.id, sans: r.moves, me: side, names, result: outcome(r, side) } }
   })
+}
+
+/** Mes parties lentes : en cours, proposées et reçues. */
+type Someone = { id: string; pseudo: string; country: string; avatar: string | null; plus_until: string | null } | null
+export type Slow = OnlineGame & { days: number; w: Someone; b: Someone; me: 'w' | 'b'; foe: Someone; mine: boolean; received: boolean }
+export async function slows(): Promise<Slow[]> {
+  const me = await account()
+  if (!me) return []
+  const who = 'id, pseudo, country, avatar, plus_until'
+  const { data, error } = await server!.from('games').select(`*, w:profiles!games_white_fkey(${who}), b:profiles!games_black_fkey(${who})`).not('days', 'is', null).in('status', ['waiting', 'active']).order('last_at')
+  if (error) throw Error('Pas de réponse du serveur. Nouvel essai dans quelques secondes…')
+  const list = (data as unknown as Slow[]).map((g) => {
+    const side: 'w' | 'b' = g.white === me || (g.white === null && g.invited === me) ? 'w' : 'b'
+    return { ...g, me: side, foe: side === 'w' ? g.b : g.w, mine: g.status === 'active' && (g.moves.length % 2 ? 'b' : 'w') === side, received: g.status === 'waiting' && g.invited === me }
+  })
+  guard(list)
+  return list
 }

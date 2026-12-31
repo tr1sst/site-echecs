@@ -19,6 +19,7 @@ import { competes, daily, dailyName, daySteps, enter, flame, mirror, player, sol
 import { fetchAll, slips, type Puzzle } from './puzzles'
 import { MAX, MIN } from './levels'
 import { load, save, type Settings } from './settings'
+import { plan } from './Seance'
 
 export const Way = ({ href, k, dark, title, sub, onClick }: { href: string; k: string; dark?: boolean; title: string; sub: ReactNode; onClick?: () => void }) => (
   <a className="way" href={href} onClick={onClick}><Cell k={k} dark={dark} /><span><strong>{title}</strong><small>{sub}</small></span></a>
@@ -52,7 +53,7 @@ function Daily() {
 
 /** Trois petites choses à faire aujourd'hui. */
 function Today({ lesson }: { lesson: string }) {
-  const d = daySteps(), steps = [[d.puzzle, '#problemes=jour', 'Le problème du jour'], [d.lesson, lesson, 'Une leçon ou une révision'], [d.game, '#jouer', 'Une partie jusqu’au bout']] as const, n = steps.filter((x) => x[0]).length
+  const d = daySteps(), steps = [[d.puzzle, '#problemes=jour', 'Le problème du jour'], [d.lesson, plan() || !d.lesson ? '#seance' : lesson, 'Ta séance ou une leçon'], [d.game, '#jouer', 'Une partie jusqu’au bout']] as const, n = steps.filter((x) => x[0]).length
   return (
     <section className="today">
       <div className="head"><h2>Ta journée</h2><span className="soft">{n === 3 ? 'Journée parfaite !' : `${n} sur 3`}</span></div>
@@ -67,6 +68,13 @@ function Again() {
   if (!x) return null
   const black = x.fen.split(' ')[1] === 'b'
   return <a className="way again" href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}><Art name="encore" /><span><strong>Refais l’histoire</strong><small>Une de tes erreurs, avec les {black ? 'Noirs' : 'Blancs'}</small></span></a>
+}
+
+/** La séance de dix minutes, tant qu'elle n'est pas finie. */
+function Coached() {
+  const p = plan(), done = !!p && p.at >= p.items.length
+  if (done) return <Again />
+  return <a className="way again" href="#seance"><Art name="apprendre" /><span><strong>Ta séance du jour</strong><small>{p?.at ? `Exercice ${p.at + 1} sur ${p.items.length}` : slips().length ? '10 minutes, faites avec tes erreurs' : '10 minutes, à ton niveau'}</small></span></a>
 }
 
 const QUICK = [[180, 0], [600, 0], [60, 0]]
@@ -91,6 +99,7 @@ function Start({ s, me }: { s: Settings; me: Player }) {
         <div className="choices">
           <a href="#double"><Icon name="twin" color="#0b9c94" />Contre ton double<small>{level}</small></a>
           <a href="#ordinateur"><Icon name="bot" color="#3f74f2" />Contre l’ordinateur</a>
+          {hasServer && <a href="#telepathie"><Icon name="eye" color="#7a4fe0" />Télépathie</a>}
           {hasServer && <a href="#amis"><Icon name="friend" color="#dd4f86" />Avec un ami</a>}
           <a href="#jouer=deux" onClick={clearOver}><Icon name="duo" color="#1c97a4" />Face à face</a>
         </div>
@@ -114,7 +123,7 @@ export function Home({ s }: { s: Settings }) {
             <Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Trouve le bon coup" />
             <Tile href={later ? '#apprendre=revoir' : '#apprendre'} art={<Art name="apprendre" />} title="Apprendre" sub={later ? `${later} à revoir` : 'Une leçon courte'} />
           </div>
-          <Again />
+          <Coached />
         </div>
         <div className="side-col">
           <header><Week /><a className="gear mug" href="#profil" aria-label="Mon profil"><Avatar src={who.photo} name={who.name} /></a><a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a></header>

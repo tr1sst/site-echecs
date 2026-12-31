@@ -28,6 +28,8 @@ const DEFAULTS = {
 export type Settings = typeof DEFAULTS
 /** Matières du plateau. Les noms servent aussi de classes dans le style. */
 export const MATS: [string, string][] = [['uni', 'Uni'], ['bois', 'Bois'], ['marbre', 'Marbre'], ['papier', 'Papier'], ['relief', 'Relief'], ['trait', 'Quadrillé']]
+/** Matières offertes avec InCheck Plus. Sans lui, le plateau redevient uni. */
+export const FINE: [string, string][] = [['feuille', 'Feuille d’or'], ['nacre', 'Nacre']]
 /** Fonds de tout le site : teinte, intensité et clarté. Le premier garde les couleurs d'origine. */
 export const SKINS: Record<string, [number, number]> = { InCheck: [190, 0], Bleu: [275, 1], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
 function dress(root: CSSStyleDeclaration, name: string) {
@@ -78,6 +80,7 @@ export function useSettings() {
     }
     // Une seule fois : les coachs ont laissé la place à ton double.
     if (load('version', 0) < 6) { delete (old as { guide?: string }).guide; localStorage.removeItem('voix'); save('version', 6) }
+    if (FINE.some(([k]) => k === old.mat) && load('plus', 0) < Date.now()) delete old.mat
     return { ...DEFAULTS, ...old }
   })
   // Les réglages reçus d'un autre appareil.

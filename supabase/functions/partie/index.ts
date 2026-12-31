@@ -15,6 +15,11 @@ const STARTS = [300, 400, 500, 1000, 1500, 2000]
 const FIRST_MS = 30_000
 /** Un défi à un ami reste valable deux minutes. */
 const CHALLENGE_MS = 120_000
+const SLOW_MS = 14 * 86_400_000
+/** Télépathie : cinq minutes par joueur, cinq secondes par coup deviné, une minute gagnée au plus. */
+const TELE = { base: 300, gain: 5000, max: 12 }
+/** Nombre de messages tout prêts. Le site en a la liste : aucun texte libre ne circule. */
+const SAYS = 8
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 
@@ -23,6 +28,7 @@ type Game = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: Color | null; reason: string | null
   draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null; rated: boolean; cup: string | null; round: number | null
+  mode: 'classic' | 'tele'; days: number | null; war: string | null; reads: number[]; times: number[]; say_at: string | null
 }
 class Refus extends Error {}
 const no = (m: string): never => { throw new Refus(m) }
@@ -33,7 +39,12 @@ const over = (winner: Color | null, reason: string) => ({ status: 'over' as cons
 /** Ce que dit la pendule du serveur : temps restant du joueur au trait, et fin de partie éventuelle. */
 function clock(g: Game, now: number) {
   const turn: Color = g.moves.length % 2 ? 'b' : 'w', spent = now - Date.parse(g.last_at)
-  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > FIRST_MS ? (g.cup ? over(turn === 'w' ? 'b' : 'w', 'absent') : over(null, 'cancelled')) : undefined }
+  // Partie lente : le délai repart à chaque coup.
+  if (g.days) {
+    const left = g.days * 86_400_000 - spent
+    return { turn, left, end: left > 0 ? undefined : g.moves.length < 2 ? over(null, 'cancelled') : over(turn === 'w' ? 'b' : 'w', 'time') }
+  }
+  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > FIRST_MS ? (g.cup || g.war ? over(turn === 'w' ? 'b' : 'w', 'absent') : over(null, 'cancelled')) : undefined }
   const left = (turn === 'w' ? g.white_ms : g.black_ms) - spent
   if (left > 0) return { turn, left, end: undefined }
   // Au temps, il faut que l'adversaire ait encore de quoi mater.
@@ -61,9 +72,9 @@ async function rpc(name: string, args: Record<string, unknown>) {
 }
 /** Une seule partie à la fois. Une partie dont le temps est écoulé est d'abord close. */
 async function current(me: string): Promise<string | undefined> {
-  const { data, error } = await db.from('games').select().eq('status', 'active').or(`white.eq.${me},black.eq.${me}`)
+  const { data, error } = await db.from('games').select().eq('status', 'active').is('days', null).or(`white.eq.${me},black.eq.${me}`)
   if (error) throw error
-  for (const g of (data as Game[]).sort((a, b) => +!!b.cup - +!!a.cup)) {
+  for (const g of (data as Game[]).sort((a, b) => +!!(b.cup || b.war) - +!!(a.cup || a.war))) {
     const { end } = clock(g, Date.now())
     if (!end) return g.id
     await store(g, end).catch(() => {})
@@ -138,6 +149,12 @@ async function evenings() {
 const playingCup = async (me: string) => {
   const { data } = await db.from('cup_players').select('losses, c:cups!inner(status)').eq('player', me).lt('losses', 2).eq('c.status', 'live')
   return !!data?.length
+}
+
+async function friendly(me: string, friend: string) {
+  if (!/^[0-9a-f-]{36}$/.test(friend)) no('Ami introuvable.')
+  const { data: f } = await db.from('friends').select('a').eq('accepted', true).or(`and(a.eq.${me},b.eq.${friend}),and(a.eq.${friend},b.eq.${me})`)
+  if (!f?.length) no('Vous n’êtes pas amis.')
 }
 
 async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
@@ -225,31 +242,45 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   if (b.action === 'current') return { id: await current(me) }
   if (b.action === 'unseek') { await db.from('queue').delete().eq('id', me).is('game', null); return {} }
 
+  if (b.action === 'slow') {
+    const days = Number(b.days)
+    if (days !== 1 && days !== 3) no('Choisis un jour ou trois jours par coup.')
+    if (!b.friend) return { id: (await rpc('slow_seek', { me, p_days: days })) ?? no('Tu as déjà dix parties lentes. Finis-en une d’abord.') }
+    await friendly(me, String(b.friend))
+    const { count } = await db.from('games').select('id', { count: 'exact', head: true }).not('days', 'is', null).in('status', ['waiting', 'active']).or(`white.eq.${me},black.eq.${me}`)
+    if (count! >= 10) no('Tu as déjà dix parties lentes. Finis-en une d’abord.')
+    const { data: open } = await db.from('games').select('id').eq('status', 'waiting').eq('invited', String(b.friend)).not('days', 'is', null).or(`white.eq.${me},black.eq.${me}`).limit(1)
+    if (open?.length) no('Tu as déjà proposé une partie lente à cet ami.')
+    const id = await rpc('new_game', { ...seats(me, b.color), p_base: days * 86_400, p_inc: 0, p_rated: false, p_days: days })
+    const { error } = await db.from('games').update({ invited: String(b.friend) }).eq('id', id)
+    if (error) throw error
+    return { id }
+  }
+  // Télépathie : cadence unique, toujours classée quand on cherche un adversaire.
+  const tele = b.mode === 'tele', rules = () => (tele ? { p_base: TELE.base, p_inc: 0, p_rated: b.action === 'seek' || b.rated !== false, p_mode: 'tele' } : pace(b))
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
     if (await playingCup(me)) no('Tu joues un tournoi. Reviens-y, ton prochain duel arrive.')
-    const p = pace(b)
+    const p = rules()
     if (b.action === 'seek') return { id: await rpc('seek', { me, ...p }) }
-    await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
+    await db.from('games').delete().eq('status', 'waiting').is('days', null).or(`white.eq.${me},black.eq.${me}`)
     return { id: await rpc('new_game', { ...p, ...seats(me, b.color) }) }
   }
 
   if (b.action === 'challenge') {
     const id = await current(me)
     if (id) return { id }
-    const p = pace(b)
+    const p = rules()
     const friend = String(b.friend)
-    if (!/^[0-9a-f-]{36}$/.test(friend)) no('Ami introuvable.')
-    const { data: f } = await db.from('friends').select('a').eq('accepted', true).or(`and(a.eq.${me},b.eq.${friend}),and(a.eq.${friend},b.eq.${me})`)
-    if (!f?.length) no('Vous n’êtes pas amis.')
+    await friendly(me, friend)
     if (await current(friend)) no('Ton ami joue déjà une partie.')
     // S'il vient de me défier aussi, on accepte simplement son défi.
-    const { data: his } = await db.from('games').select('id').eq('status', 'waiting').eq('invited', me).or(`white.eq.${friend},black.eq.${friend}`)
+    const { data: his } = await db.from('games').select('id').eq('status', 'waiting').eq('invited', me).is('days', null).or(`white.eq.${friend},black.eq.${friend}`)
       .gt('created_at', new Date(now - CHALLENGE_MS).toISOString()).limit(1)
     if (his?.length) b = { action: 'join', id: his[0].id }
     else {
-      await db.from('games').delete().eq('status', 'waiting').or(`white.eq.${me},black.eq.${me}`)
+      await db.from('games').delete().eq('status', 'waiting').is('days', null).or(`white.eq.${me},black.eq.${me}`)
       const id = await rpc('new_game', { ...p, ...seats(me, b.color) })
       const { error } = await db.from('games').update({ invited: friend }).eq('id', id)
       if (error) throw error
@@ -262,11 +293,12 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (g.white === me || g.black === me) return { id: g.id }
     if (g.status !== 'waiting') no('Cette invitation n’est plus disponible.')
     if (g.invited && g.invited !== me) no('Ce défi ne t’est pas adressé.')
-    if (now - Date.parse(g.created_at) > (g.invited ? CHALLENGE_MS : 3_600_000)) no('Cette invitation a expiré.')
-    const busy = await current(me)
+    if (now - Date.parse(g.created_at) > (g.days ? SLOW_MS : g.invited ? CHALLENGE_MS : 3_600_000)) no('Cette invitation a expiré.')
+    if (await rpc('apart', { x: me, y: (g.white ?? g.black)! })) no('Vous ne pouvez pas jouer ensemble.')
+    const busy = !g.days && await current(me)
     if (busy) return { id: busy }
-    const { data: p } = await db.from('profiles').select('id, elo').in('id', [me, (g.white ?? g.black)!])
-    const elo = (id: string) => p!.find((x) => x.id === id)!.elo
+    const { data: p } = await db.from('profiles').select('id, elo, tele_elo').in('id', [me, (g.white ?? g.black)!])
+    const elo = (id: string) => p!.find((x) => x.id === id)![g.mode === 'tele' ? 'tele_elo' : 'elo']
     const pair = g.white ? { white: g.white, black: me } : { white: me, black: g.black! }
     await store(g, { ...pair, white_elo: elo(pair.white), black_elo: elo(pair.black), status: 'active', last_at: new Date(now).toISOString() } as Partial<Game>)
     return { id: g.id }
@@ -285,14 +317,25 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     await db.from('games').delete().eq('id', g.id).eq('status', 'waiting')
     return {}
   }
+  if (b.action === 'say') {
+    const k = Number(b.k)
+    if (!Number.isInteger(k) || k < 0 || k >= SAYS) no('Message inconnu.')
+    if (g.status === 'waiting' || (g.say_at && now - Date.parse(g.say_at) < 1500)) return {}
+    if (g.white && g.black && await rpc('apart', { x: g.white, y: g.black })) return {}
+    const { error } = await db.from('games').update({ say: k * 2 + +(side === 'b'), say_at: new Date(now).toISOString() }).eq('id', g.id)
+    if (error) throw error
+    return {}
+  }
   if (b.action === 'rematch') {
+    if (g.war) no('Pas de revanche dans un tournoi.')
     if (g.cup) no('Pas de revanche dans un tournoi.')
     if (g.status !== 'over') no('La partie n’est pas finie.')
     if (g.rematch_id) return { id: g.rematch_id }
     if (g.rematch_by !== foe) { await store(g, { rematch_by: side }); return {} }
     if (!g.white || !g.black) no('Ton adversaire n’est plus là.')
-    if ((await current(g.white!)) || (await current(g.black!))) no('L’un de vous joue déjà une autre partie.')
-    const id = await rpc('new_game', { a: g.black, b: g.white, p_base: g.base, p_inc: g.inc, p_rated: g.rated, shuffle: false })
+    if (await rpc('apart', { x: g.white, y: g.black })) no('Vous ne pouvez pas jouer ensemble.')
+    if (!g.days && ((await current(g.white!)) || (await current(g.black!)))) no('L’un de vous joue déjà une autre partie.')
+    const id = await rpc('new_game', { a: g.black, b: g.white, p_base: g.base, p_inc: g.inc, p_rated: g.rated, p_mode: g.mode, p_days: g.days, shuffle: false })
     await store(g, { rematch_id: id })
     return { id }
   }
@@ -303,7 +346,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   switch (b.action) {
     case 'clock': return {}
     case 'resign':
-      await store(g, g.moves.length < 2 && !g.cup ? over(null, 'cancelled') : over(foe, 'resign'))
+      await store(g, g.moves.length < 2 && !g.cup && !g.war ? over(null, 'cancelled') : over(foe, 'resign'))
       return {}
     case 'draw':
       if (g.moves.length < 2) no('Trop tôt pour proposer la nulle.')
@@ -312,13 +355,29 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     case 'refuse':
       if (g.draw_by === foe) await store(g, { draw_by: null })
       return {}
+    // Je prédis le coup de l'autre pendant qu'il réfléchit. Rien n'est renvoyé, ni à lui ni à moi, avant son coup.
+    case 'guess': {
+      if (g.mode !== 'tele' || turn === side || b.n !== g.moves.length) return {}
+      const c = board(g), legal = c.moves({ verbose: true }), m = legal.find((x) => x.from + x.to === String(b.move).slice(0, 4))
+      if (!m || legal.length < 2) return {}
+      const { error } = await db.from('guesses').upsert({ game: g.id, n: g.moves.length, move: m.from + m.to })
+      if (error) throw error
+      return {}
+    }
     case 'move': {
       if (turn !== side) no('Ce n’est pas ton tour.')
       if (b.n !== g.moves.length) no('La partie a changé entre-temps.')
-      const c = board(g)
+      const c = board(g), choices = c.moves().length
       const move = (() => { try { return c.move(String(b.move)) } catch { return no('Coup illégal.') } })()
-      const p: Partial<Game> = { moves: [...g.moves, move.san], last_at: new Date(now).toISOString() }
-      if (g.moves.length >= 2) p[side === 'w' ? 'white_ms' : 'black_ms'] = Math.round(left) + g.inc * 1000
+      const p: Partial<Game> = { moves: [...g.moves, move.san], last_at: new Date(now).toISOString(), times: [...g.times, now - Date.parse(g.last_at)].map((x) => Math.min(x, 2e9)) }
+      if (g.moves.length >= 2 && !g.days) p[side === 'w' ? 'white_ms' : 'black_ms'] = Math.round(left) + g.inc * 1000
+      if (g.mode === 'tele' && choices > 1) {
+        const n = g.moves.length, { data } = await db.from('guesses').select('move').eq('game', g.id).eq('n', n).maybeSingle()
+        if (data?.move === move.from + move.to) {
+          p.reads = [...g.reads, n]
+          if (g.reads.filter((x) => x % 2 === n % 2).length < TELE.max) p[foe === 'w' ? 'white_ms' : 'black_ms'] = (foe === 'w' ? g.white_ms : g.black_ms) + TELE.gain
+        }
+      }
       if (g.draw_by === foe) p.draw_by = null
       if (c.isGameOver()) Object.assign(p, c.isCheckmate() ? over(side, 'mate')
         : over(null, c.isStalemate() ? 'stalemate' : c.isInsufficientMaterial() ? 'material' : c.isThreefoldRepetition() ? 'repetition' : 'fifty'))

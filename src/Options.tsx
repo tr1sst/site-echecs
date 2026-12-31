@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
+import { BOARDS, FINE, load, MATS, PIECES, SKINS, type Settings } from './settings'
 import { Keep } from './Keep'
 import { Portrait } from './photo'
 import { canBuzz, play } from './sound'
@@ -21,7 +21,7 @@ function Pick<T extends string | number | boolean>({ label, value, options, onPi
 const Group = ({ label, children }: { label: string; children: ReactNode }) => <fieldset><legend>{label}</legend><div className="row">{children}</div></fieldset>
 
 export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
-  const [moved, setMoved] = useState(false)
+  const [moved, setMoved] = useState(false), plus = load('plus', 0) > Date.now()
   const onOff: [boolean, string][] = [[true, 'Oui'], [false, 'Non']]
   return (
     <main className="options">
@@ -41,6 +41,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           ))}
         </Group>
         <Pick label="Matière du plateau" value={s.mat} options={MATS as [string, string][]} onPick={(mat) => set({ mat })} />
+        <Group label="Matières InCheck Plus">{FINE.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: k })}>{n}</button>)}{!plus && <a className="soft small" href="#plus">Comment les obtenir ?</a>}</Group>
         <Group label="Couleurs libres">
           <label><input type="color" value={s.light} onChange={(e) => set({ light: e.target.value })} /> Cases claires</label>
           <label><input type="color" value={s.dark} onChange={(e) => set({ dark: e.target.value })} /> Cases foncées</label>
@@ -62,7 +63,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
-        <a className="soft small" href="/licences.txt" target="_blank" rel="noreferrer">Mentions légales</a>
+        <p className="row small"><a className="soft" href="#mentions">Mentions légales</a><a className="soft" href="#confidentialite">Confidentialité</a></p>
       </div>
     </main>
   )
