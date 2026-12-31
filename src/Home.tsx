@@ -93,6 +93,7 @@ export function Home() {
             {game && <Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Trouve le bon coup" />}
             <Tile href="#analyse" art={<Art name="explorer" />} title="Analyse" sub="Tester une position" />
           </div>
+          <Again />
         </div>
         <div className="side-col">
           <Daily />
@@ -100,7 +101,6 @@ export function Home() {
           <p className="dare"><small>Défi du jour</small>{g.achieved ? 'Réussi ! Le prochain arrive demain.' : g.text}</p>
         </div>
       </div>
-      <Again />
       <Games key={today() + String(signedIn())} />
     </main>
   )

@@ -1,1 +1,80 @@
-{}
+{
+ "Akiba Rubinstein": {
+  "file": "akiba-rubinstein.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:Akiba-RubinsteinC.jpg"
+ },
+ "Adolf Anderssen": {
+  "file": "adolf-anderssen.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:Anderssen,_Adolf_%22-5%22_-_DPLA_-_9ca464339f18b3d8be87fccc68c3ee73_(cropped).jpg"
+ },
+ "Bobby Fischer": {
+  "file": "bobby-fischer.webp",
+  "by": "Bert Verhoeff for Anefo",
+  "licence": "CC0",
+  "url": "https://commons.wikimedia.org/wiki/File:Bobby_Fischer_1972.jpg"
+ },
+ "Duc de Brunswick et comte Isouard": {
+  "file": "duc-de-brunswick-et-comte-isouard.webp",
+  "by": "auteur inconnu",
+  "licence": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:CarlBraunsweichWelf.jpg"
+ },
+ "Jean Dufresne": {
+  "file": "jean-dufresne.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:Dufresne_jean.jpg"
+ },
+ "Garry Kasparov": {
+  "file": "garry-kasparov.webp",
+  "by": "Fryta 73 from Strzegom",
+  "licence": "CC BY-SA 2.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Garri_Kasparow_(18776605665)_(cropped)_2.jpg"
+ },
+ "Miguel Najdorf": {
+  "file": "miguel-najdorf.webp",
+  "by": "Bert Verhoeff / Anefo",
+  "licence": "CC0",
+  "url": "https://commons.wikimedia.org/wiki/File:Hoogoven-schaaktoernooi_Wijk_aan_Zee,_nummer_7_Najdorf;_Bestanddeelnr_926-1759.jpg"
+ },
+ "Jan Timman": {
+  "file": "jan-timman.webp",
+  "by": "GFHund",
+  "licence": "CC BY 3.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Jan_Timman_1984_Saloniki.jpg"
+ },
+ "Savielly Tartakower": {
+  "file": "savielly-tartakower.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:Ksawery_Tartakower.jpg"
+ },
+ "Nigel Short": {
+  "file": "nigel-short.webp",
+  "by": "GibChess",
+  "licence": "CC BY 3.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Nigel_Short_(2018).jpg"
+ },
+ "Paul Morphy": {
+  "file": "paul-morphy.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:PaulCharlesMorphy.jpg"
+ },
+ "Richard Réti": {
+  "file": "richard-reti.webp",
+  "by": "auteur inconnu",
+  "licence": "domaine public",
+  "url": "https://commons.wikimedia.org/wiki/File:RichardReti.jpg"
+ },
+ "Veselin Topalov": {
+  "file": "veselin-topalov.webp",
+  "by": "Przemysław Jahr",
+  "licence": "CC BY-SA 3.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Veselin_Topalov_2013.jpg"
+ }
+}

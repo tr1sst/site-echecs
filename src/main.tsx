@@ -76,7 +76,7 @@ function App() {
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
       : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} set={set} day={id === 'jour'} />
       : here === '#coach' ? <Play key="coach" s={s} set={set} pick />
-      : here === '#regarder' ? <Watch key={id} s={s} id={id} />
+      : here === '#regarder' ? <Watch key={id} s={s} set={set} id={id} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} />}
       </Suspense>
       {hasServer && localStorage.getItem('compte') && <Suspense><Alerts page={page} /></Suspense>}

@@ -140,6 +140,8 @@ export function material(moves: Move[], me: Color) {
     if (m.captured) { n[m.captured] = (n[m.captured] ?? 0) + s; net += s * VALUE[m.captured] }
     if (m.promotion) net += s * (VALUE[m.promotion] - 1)
   }
+  // Un cavalier contre un fou, c'est un échange égal : on ne parle que de ce qui reste.
+  while ((n.b ?? 0) * (n.n ?? 0) < 0) { const s = Math.sign(n.b); n.b -= s; n.n += s }
   const list = (s: number) => (['q', 'r', 'b', 'n', 'p'] as const).filter((t) => (n[t] ?? 0) * s > 0).map((t) => {
     const k = Math.abs(n[t])
     return k > 1 ? `${k} ${NAME[t][0]}s` : `${fem(t) ? 'une' : 'un'} ${NAME[t][0]}`

@@ -32,5 +32,5 @@ Tes données
   tes parties, tes tournois, tes amis et les leçons que tu publies.
   Tu peux le supprimer depuis la page En ligne.
 
-Portraits des coachs : images originales créées avec un outil de génération d’images pour ce site.
+Portraits des coachs : dessins originaux faits pour ce site.
 Photos des joueurs célèbres : Wikimedia Commons. Auteur et licence sont indiqués sous chaque partie.

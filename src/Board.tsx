@@ -105,7 +105,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
 
   const down = (e: PointerEvent) => {
     mouse.current = true
-    if (e.button === 2) {
+    if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
       const q = square(point(e))
       if (q) { e.currentTarget.setPointerCapture(e.pointerId); setDraw({ from: q }); setSel(undefined); setDrag(undefined) }
       return
@@ -221,6 +221,27 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
 }
 
 type XY = { x: number; y: number }
+/** Flèches et cases au clic droit pour les échiquiers à part (éditeur, casse-têtes). `reset` : tout ce qui les efface en changeant. */
+export function Marks({ reset }: { reset: unknown }) {
+  const box = useRef<HTMLDivElement>(null), from = useRef<XY>(undefined), [list, setList] = useState<{ a: XY; b: XY }[]>([])
+  useEffect(() => setList([]), [reset])
+  useEffect(() => {
+    const el = box.current!.parentElement!
+    const at = (e: globalThis.PointerEvent) => { const r = el.getBoundingClientRect(), x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8); return x >= 0 && y >= 0 && x < 8 && y < 8 ? { x, y } : undefined }
+    const down = (e: globalThis.PointerEvent) => { if (e.button === 2) from.current = at(e); else if (!e.button) setList([]) }
+    const up = (e: globalThis.PointerEvent) => {
+      const a = from.current, b = at(e); from.current = undefined
+      if (e.button !== 2 || !a || !b) return
+      const same = (m: { a: XY; b: XY }) => m.a.x === a.x && m.a.y === a.y && m.b.x === b.x && m.b.y === b.y
+      setList((l) => (l.some(same) ? l.filter((m) => !same(m)) : [...l, { a, b }]))
+    }
+    const menu = (e: Event) => e.preventDefault()
+    el.addEventListener('pointerdown', down); addEventListener('pointerup', up); el.addEventListener('contextmenu', menu)
+    return () => { el.removeEventListener('pointerdown', down); removeEventListener('pointerup', up); el.removeEventListener('contextmenu', menu) }
+  }, [])
+  return <div ref={box} className="marks" aria-hidden>{list.map(({ a, b }, i) => (a.x === b.x && a.y === b.y ? <i key={i} style={{ left: a.x * 12.5 + '%', top: a.y * 12.5 + '%' }} /> : <Arrow key={i} a={a} b={b} kind="mine" />))}</div>
+}
+
 function Arrow({ a, b, kind }: { a: XY; b: XY; kind: string }) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d
   const p = (along: number, side: number) => `${a.x + 0.5 + ux * along - uy * side},${a.y + 0.5 + uy * along + ux * side}`

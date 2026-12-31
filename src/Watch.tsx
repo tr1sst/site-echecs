@@ -9,18 +9,17 @@ import { french, replay } from './rules'
 import { outcome, watch, type OnlineGame, type Watched } from './server'
 import type { Settings } from './settings'
 import { Steps } from './Steps'
-import { Says, Talk } from './Coach'
-import { Champion, Credits } from './Champion'
-import { comment, TALES } from './recits'
+import { Champion } from './Champion'
+import { Free } from './Free'
 
 const flag = (c?: string) => c && <img className="flag" src={`/flags/${c}.svg`} alt="" />
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** Regarder les parties des autres, en direct ou terminées. Lecture seule. */
-export function Watch({ s, id }: { s: Settings; id?: string }) {
+export function Watch({ s, set, id }: { s: Settings; set: (p: Partial<Settings>) => void; id?: string }) {
   const legend = LEGENDS.find((x) => x.id === id)
   if (id === 'legendes') return <Legends />
-  if (legend) return <Show s={s} sans={legend.moves} title={legend.title} text={`${legend.year}. ${legend.white} contre ${legend.black}`} names={[legend.white, legend.black]} end={legend.end} peak={legend.key} tale={legend.id} intro={legend.text} />
+  if (legend) return <Free key={legend.id} s={s} set={set} story={{ id: legend.id, title: legend.title, year: legend.year, names: [legend.white, legend.black], sans: legend.moves, peak: legend.key, intro: legend.text, end: legend.end }} />
   return id ? <Live key={id} s={s} id={id} /> : <Lobby />
 }
 
@@ -79,36 +78,32 @@ const Legends = () => (
   </main>
 )
 
-function Show({ s, sans, live, title, text, names, clocks, end, peak, tale, intro }: { s: Settings; sans: string[]; live?: boolean; title: string; text: string; names: [string, string]; clocks?: [number, number]; end?: string; peak?: number; tale?: string; intro?: string }) {
+function Show({ s, sans, live, title, text, names, clocks, end }: { s: Settings; sans: string[]; live?: boolean; title: string; text: string; names: [string, string]; clocks?: [number, number]; end?: string }) {
   const moves = useMemo(() => replay(sans).history({ verbose: true }) as Move[], [sans.length]) // eslint-disable-line
   const [ply, setPly] = useState<number | undefined>(live ? undefined : 0), [flip, setFlip] = useState(false), [run, setRun] = useState(false)
-  const at = Math.min(ply ?? moves.length, moves.length), last = moves[at - 1], said = tale ? (at ? comment(tale, at, last!, moves[at - 2]) + (at === moves.length ? ` ${end}` : '') : `${intro} ${TALES[tale].why}`) : '', go = (n: number) => setPly(live && n === moves.length ? undefined : n)
+  const at = Math.min(ply ?? moves.length, moves.length), last = moves[at - 1], go = (n: number) => setPly(live && n === moves.length ? undefined : n)
   useArrows(at, moves.length, go)
   useEffect(() => {
     if (!run) return
     if (at === moves.length) return setRun(false)
-    const t = setTimeout(() => go(at + 1), tale ? 1200 + said.length * 38 : 1100)
+    const t = setTimeout(() => go(at + 1), 1100)
     return () => clearTimeout(t)
   }, [run, at]) // eslint-disable-line
-  const side = (i: 0 | 1) => <div className="player">{tale && <Champion name={names[i]} />}<strong>{names[i]}</strong><span className="soft">{i ? 'Noirs' : 'Blancs'}</span>{clocks && <time className={live && moves.length % 2 === i ? 'on' : ''}>{clock(clocks[i])}</time>}</div>
+  const side = (i: 0 | 1) => <div className="player"><strong>{names[i]}</strong><span className="soft">{i ? 'Noirs' : 'Blancs'}</span>{clocks && <time className={live && moves.length % 2 === i ? 'on' : ''}>{clock(clocks[i])}</time>}</div>
   return (
     <main className="play nobar online">
-      <div className="table">{side(flip ? 0 : 1)}<Board fen={last?.after ?? replay([]).fen()} last={last} flipped={flip} s={s} badge={peak && at === peak && last ? { sq: last.to, cat: 'brilliant' } : undefined} />{side(flip ? 1 : 0)}</div>
+      <div className="table">{side(flip ? 0 : 1)}<Board fen={last?.after ?? replay([]).fen()} last={last} flipped={flip} s={s} />{side(flip ? 1 : 0)}</div>
       <aside>
         <p className="status">{title}</p><p>{text}</p>
-        {tale && <Says mood={at === peak ? 'wow' : at === moves.length ? 'happy' : 'calm'}><div aria-live="polite"><Talk key={at} keep={at ? 4 : 2} small={at ? `Coup ${Math.ceil(at / 2)}, ${at % 2 ? 'Blancs' : 'Noirs'}${at === peak ? ' : le moment de légende' : ''}` : undefined}>{said}</Talk></div></Says>}
-        {tale && at === moves.length && <div className="care"><Talk keep={4}>{`Pourquoi c’est une légende. ${TALES[tale].why}`}</Talk></div>}
-        {end && !tale && at === moves.length && <p className="lesson">{end}</p>}
+        {end && at === moves.length && <p className="lesson">{end}</p>}
         <Steps at={at} end={moves.length} go={go} />
         <div className="row">
           {!live && <button className="main" onClick={() => { if (at === moves.length) setPly(0); setRun(!run) }}>{run ? 'Pause' : at === moves.length ? 'Revoir' : 'Lecture'}</button>}
           {live && ply !== undefined && <button className="main" onClick={() => setPly(undefined)}>Revenir au direct</button>}
-          {peak && <button onClick={() => { setRun(false); setPly(peak - 1) }}>Moment clé</button>}
-          {tale && <a className="button" href={`#libre=${encodeURIComponent(last?.after ?? replay([]).fen())}`}>Essayer moi-même</a>}
-          <button onClick={() => setFlip(!flip)}>Retourner</button>
+            <button onClick={() => setFlip(!flip)}>Retourner</button>
         </div>
         {moves.length > 0 && <ol className="moves">{moves.map((m, i) => <li key={i}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button aria-current={i === at - 1 || undefined} onClick={() => go(i + 1)}>{french(m.san)}</button></li>)}</ol>}
-        <a href={tale ? '#regarder=legendes' : '#regarder'}>Toutes les parties</a>{tale && <Credits names={names} />}
+        <a href="#regarder">Toutes les parties</a>
       </aside>
     </main>
   )

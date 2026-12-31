@@ -10,7 +10,7 @@ import { EvalBar, Factors, type Eval } from './EvalBar'
 import { Clocks, PACES, type Pace } from './Clocks'
 import { End } from './End'
 import { coach, COACHS, habit } from './coachs'
-import { Face, Talk, tint } from './Coach'
+import { Face, Talk } from './Coach'
 import { Icon } from './Icon'
 import { OPENINGS } from './openings'
 import { Free } from './Free'
@@ -367,10 +367,9 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
   const pool = OPENINGS.filter((o) => who.plays.includes(o.id)).slice(0, 3).map((o) => o.name)
   return (
     <div className="setup wide">
-      <section className="stage" style={{ background: tint(who.id) }}>
-        <Face who={who.id} mood="happy" />
-        <div><h1>{who.name}</h1><p className="role">{who.trait}</p><blockquote>{who.hello}</blockquote>
-          <dl><div><dt>Style</dt><dd>{STYLE[who.taste]}</dd></div><div><dt>Ses ouvertures</dt><dd>{pool.join(', ')}</dd></div></dl></div>
+      <section className="stage">
+        <div className="meet-coach"><Face who={who.id} mood="happy" /><blockquote key={who.id}>{who.hello}</blockquote></div>
+        <div className="about"><h1>{who.name}</h1><p>{who.trait}. Style {STYLE[who.taste].toLowerCase()} : {pool.join(', ')}.</p></div>
         <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} />{c.name}</button>)}</div>
       </section>
       <section className="setup form">

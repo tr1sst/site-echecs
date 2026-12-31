@@ -1,6 +1,6 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Board } from './Board'
+import { Board, Marks } from './Board'
 import { Says } from './Coach'
 import { coach } from './coachs'
 import { Engine } from './engine'
@@ -92,7 +92,7 @@ export function Solo({ s, kind }: { s: Settings; kind: Kind }) {
         return <button key={i} aria-label={name(i) + (on ? (tour ? ', cavalier' : ', dame') : seen ? ', visitée' : '')} className={((i % 8) + (i >> 3)) % 2 ? 'dark' : ''} onClick={() => tap(i)}>
           {on ? <img className={bad.includes(i) ? 'bad' : ''} src={`/pieces/${s.pieces}/w${tour ? 'N' : 'Q'}.svg`} alt="" /> : seen ? <i>{path.indexOf(i) + 1}</i> : tour && at !== undefined && can(i) && <b />}
         </button>
-      })}</div>
+      })}<Marks reset={kind} /></div>
       <aside>
         <h1>{GAMES[kind].name}</h1>
         <Says mood={done ? 'wow' : stuck || bad.length ? 'think' : 'calm'}><p role="status">{done ? 'Tu as réussi ! Très peu de joueurs vont jusqu’au bout.' : stuck ? 'Plus aucune case libre à portée. Annule quelques sauts : les coins se visitent tôt.' : bad.length ? 'Les dames marquées en rouge s’attaquent.' : path.length ? (tour ? 'Vise d’abord les cases qui ont le moins de sorties.' : 'Continue, aucune ne s’attaque.') : GAMES[kind].how}</p></Says>
