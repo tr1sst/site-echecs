@@ -118,7 +118,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
           <div className="versus">{story.names.map((n, i) => <span key={n}><Champion name={n} /><strong>{n}</strong><small>{i ? 'Noirs' : 'Blancs'}</small></span>)}</div>
           <p className="status">{story.title} <span className="soft">{story.year}</span></p>
           {told && <Says mood={ply === story.peak ? 'wow' : ply === story.sans.length ? 'happy' : 'calm'}><div aria-live="polite"><Talk key={ply} keep={ply ? 4 : 2} small={ply ? `Coup ${Math.ceil(ply / 2)}, ${ply % 2 ? 'Blancs' : 'Noirs'}${ply === story.peak ? ' : le moment de légende' : ''}` : undefined}>{said}</Talk></div></Says>}
-          {told && ply === story.sans.length && <div className="care"><Talk keep={4}>{`Pourquoi c’est une légende. ${TALES[story.id].why}`}</Talk></div>}
+          {told && ply === story.sans.length && <div className="care"><Talk keep={4} quiet>{`Pourquoi c’est une légende. ${TALES[story.id].why}`}</Talk></div>}
           <div className="row">
             {astray ? <button className="main" onClick={home}>Revenir à la partie</button> : <button className="main" onClick={() => { if (ply === sans.length) setPly(0); setRun(!run) }}>{run ? 'Pause' : ply === sans.length ? 'Revoir' : 'Lecture'}</button>}
             {!astray && <button onClick={() => { setRun(false); setPly(story.peak - 1) }}>Moment clé</button>}

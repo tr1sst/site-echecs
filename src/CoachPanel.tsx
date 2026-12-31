@@ -11,7 +11,7 @@ import { Steps } from './Steps'
 import { Mini } from './Mini'
 import { moments } from './judge'
 import { moodOf, Says, Talk } from './Coach'
-import { coach, quip } from './coachs'
+import { coach, line, quip } from './coachs'
 import { goal, streaks, type Judged } from './progress'
 
 /** Un dessin par catégorie, tous sur la même grille de 24. */
@@ -50,7 +50,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, onExplain, onBest
           {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}
           {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
         </div>
-      ) : <Says mood="think"><p>Je regarde ton coup…</p></Says>}
+      ) : <Says mood="think"><p>{line('think')}</p></Says>}
       {news.map((x) => <p key={x} className="news">{x}</p>)}
     </section>
   )
@@ -105,7 +105,7 @@ export function Welcome({ elo, streak }: { elo: number; streak: number }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
   return (
     <section className="coach">
-      <Says mood="happy"><Talk small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${coach().hello.replace(/ ([A-ZÀ-Ý])/g, (x) => x)}`}</Talk></Says>
+      <Says mood="happy"><Talk keep={4} small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${coach().hello.replace(/ ([A-ZÀ-Ý])/g, (x) => x)}`}</Talk></Says>
       <p className="fine">{w ? <>À travailler en ce moment : <b>{MECH[w].weak}</b>.</> : 'Je commente chacun de tes coups.'}{streak > 1 && ` ${streak}e jour de suite.`}</p>
     </section>
   )

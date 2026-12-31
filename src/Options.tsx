@@ -3,6 +3,7 @@ import { Board } from './Board'
 import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
 import { Portrait } from './photo'
 import { play } from './sound'
+import { setVoice, useFrench, useVoice } from './voice'
 
 const A = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1'
 const B = 'r1bqkbnr/pppp1ppp/2B5/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1'
@@ -56,6 +57,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Conseils du coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
+        <Pick label={useFrench() ? 'Voix du coach' : 'Voix du coach (aucune voix française sur cet appareil)'} value={useVoice()} options={onOff} onPick={setVoice} />
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
         <a className="soft small" href="/licences.txt" target="_blank" rel="noreferrer">Mentions légales</a>

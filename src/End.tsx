@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Board } from './Board'
 import { CATS, isError, type Cat } from './coach'
-import { Face } from './Coach'
+import { Says } from './Coach'
+import { line } from './coachs'
 import { Badge, strength } from './CoachPanel'
 import { moments } from './judge'
 import { streaks, type Judged } from './progress'
@@ -45,7 +46,7 @@ export function End({ title, why, elo, delta, all, total, me, s, flipped, won, o
         <h2>{title}</h2><p className="soft">{why}</p>
         {elo !== undefined && <p className="elo"><b>{elo}</b>{!!delta && <span>{delta < 0 ? '−' : '+'}{Math.abs(delta)}</span>}</p>}
         {best && <Clip all={all} at={best.i} s={s} flipped={flipped} />}
-        {total > 0 && <div className="says"><Face mood={!done ? 'think' : won === false ? 'calm' : 'happy'} /><div className="bubble">{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}{won === false && ' On regarde ensemble ce qui a manqué ?'}</>}</div></div>}
+        {total > 0 && <Says mood={!done ? 'think' : won === false ? 'calm' : 'happy'}>{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me && <><strong>{line(won ? 'win' : won === false ? 'lose' : 'draw', total)}</strong> </>}{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}</>}</Says>}
         {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}
         {onReview && <button className="main big" onClick={onReview}>Voir le bilan</button>}
         <div className="row three">{children}</div>

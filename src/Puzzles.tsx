@@ -4,6 +4,7 @@ import { Board } from './Board'
 import { ended, explain, judge, type Explanation } from './coach'
 import { Engine } from './engine'
 import { Says, Talk } from './Coach'
+import { line as remark } from './coachs'
 import { clue, describe, reason } from './facts'
 import { Free } from './Free'
 import { french } from './rules'
@@ -180,7 +181,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
             </p>
             {wrong && !solved && (
               <>
-                <div aria-live="polite"><Talk>{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</Talk></div>
+                <div aria-live="polite"><Talk small={remark('worry', cur.id.charCodeAt(1))}>{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</Talk></div>
                 {track && track.moves.length > 0 && (
                   <div className="row">
                     <Steps at={wrong.step} end={track.moves.length} go={(n) => setWrong({ ...wrong, step: n })} />
@@ -189,7 +190,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
                 )}
               </>
             )}
-            {target && <div className="care"><Talk>{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</Talk></div>}
+            {target && <div className="care"><Talk small={hint < 3 ? remark('hint', hint - 1) : undefined}>{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</Talk></div>}
             {solved && (
               <>
                 <Says mood={reveal ? 'calm' : 'happy'}><Talk>{word}</Talk></Says>

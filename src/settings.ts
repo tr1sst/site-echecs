@@ -21,7 +21,7 @@ const DEFAULTS = {
   mat: 'uni', skin: 'Bleu',
   pieces: 'lisse', coords: true, sound: true, speed: 170,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
-  coach: true, guide: 'gaston',
+  coach: true, guide: 'marcel',
   side: 'w' as 'w' | 'b' | 'turn',
 }
 export type Settings = typeof DEFAULTS

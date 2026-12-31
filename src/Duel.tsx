@@ -53,7 +53,7 @@ export function Duel({ s, kind }: { s: Settings; kind: Kind }) {
       <Board fen={g.fen()} last={last} flipped={false} s={s} peek="all" own="w" onMove={turn && !over ? add : undefined} />
       <aside>
         <h1>{GAMES[kind].name}</h1>
-        <Says mood={won ? 'wow' : lost ? 'worry' : over ? 'calm' : 'happy'}><p role="status">{won ? 'Gagné ! Belle partie.' : lost ? 'Cette fois, c’est pour moi. On remet ça ?' : over ? 'Match nul. On ne s’est pas lâchés.' : sans.length ? (turn ? `À toi${g.isCheck() ? ' : ton roi est en échec' : ''}.` : `${who} réfléchit.`) : GAMES[kind].how}</p></Says>
+        <Says quiet={!over && sans.length > 0} mood={won ? 'wow' : lost ? 'worry' : over ? 'calm' : 'happy'}><p role="status">{won ? 'Gagné ! Belle partie.' : lost ? 'Cette fois, c’est pour moi. On remet ça ?' : over ? 'Match nul. On ne s’est pas lâchés.' : sans.length ? (turn ? `À toi${g.isCheck() ? ' : ton roi est en échec' : ''}.` : `${who} réfléchit.`) : GAMES[kind].how}</p></Says>
         {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}
         <div className="row">
           {(over || sans.length > 1) && <button className={over ? 'main' : ''} onClick={() => { setStart(STARTS[kind]()); setSans([]) }}>{over ? 'Encore une partie' : 'Recommencer'}</button>}

@@ -9,8 +9,9 @@ import { Steps } from './Steps'
 import { EvalBar, Factors, type Eval } from './EvalBar'
 import { Clocks, PACES, type Pace } from './Clocks'
 import { End } from './End'
-import { coach, COACHS, habit } from './coachs'
-import { Face, Talk } from './Coach'
+import { coach, COACHS, habit, line, named as coachOf } from './coachs'
+import { Face, Talk, Mute } from './Coach'
+import { hush, speak } from './voice'
 import { Icon } from './Icon'
 import { OPENINGS } from './openings'
 import { Free } from './Free'
@@ -281,7 +282,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
                 onExplain={() => { if (why) { setShown({ x: why, track: 'punish', step: 0 }); scrollTo({ top: 0, behavior: 'smooth' }) } }} />
             )}
             {care && !why && !tip && <div className="care"><Talk>{care.text}</Talk></div>}
-            {tip && hints < 3 && <div className="care"><Talk>{clue(new Chess(fen).move(tip), hints)}</Talk></div>}
+            {tip && hints < 3 && <div className="care"><Talk small={line('hint', hints - 1)}>{clue(new Chess(fen).move(tip), hints)}</Talk></div>}
             {tip && hints > 2 && <p className="care">{describe(new Chess(fen).move(tip), game.me).text.replace('Tu joues', 'Je jouerais')}</p>}
             {sans.length > 0 && (
               <>
@@ -339,7 +340,8 @@ function mark({ verdict }: Judged) {
 }
 
 function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; guide: string; set: (p: Partial<Settings>) => void; two?: boolean; resume?: () => void; onStart: (g: Game) => void }) {
-  const mine = player(), who = COACHS.find((c) => c.id === guide) ?? COACHS[0]
+  const mine = player(), who = coachOf(guide)
+  useEffect(() => hush, [])
   // L'adversaire proposé suit le classement du joueur, partie après partie.
   const [elo, setElo] = useState(() => Math.max(MIN, Math.min(MAX, Math.round((mine?.elo ?? 500) / 50) * 50)))
   const [time, setTime] = useState(() => load('temps', 0))
@@ -368,9 +370,9 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
   return (
     <div className="setup wide">
       <section className="stage">
-        <div className="meet-coach"><Face who={who.id} mood="happy" /><blockquote key={who.id}>{who.hello}</blockquote></div>
-        <div className="about"><h1>{who.name}</h1><p>{who.trait}. Style {STYLE[who.taste].toLowerCase()} : {pool.join(', ')}.</p></div>
-        <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === guide} onClick={() => set({ guide: c.id })}><Face who={c.id} />{c.name}</button>)}</div>
+        <div className="meet-coach"><button className="again-say" aria-label={`Écouter ${who.name}`} title="Écouter" onClick={() => speak(who.hello, who.id)}><Face who={who.id} mood="happy" live /></button><blockquote key={who.id}>{who.hello}</blockquote><Mute /></div>
+        <div className="about"><h1>{who.name}, <span>{who.title[0].toLowerCase() + who.title.slice(1)}</span></h1><p>{who.trait}. Style de jeu : {STYLE[who.taste].toLowerCase()}. Ouvertures : {pool.join(', ')}.</p></div>
+        <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === who.id} onClick={() => { set({ guide: c.id }); speak(c.hello, c.id) }}><Face who={c.id} />{c.name}</button>)}</div>
       </section>
       <section className="setup form">
         {resume && <div className="banner"><span>Partie en cours</span><button className="main" onClick={resume}>Reprendre</button></div>}
