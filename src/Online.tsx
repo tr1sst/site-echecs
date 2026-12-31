@@ -63,7 +63,7 @@ export function Online({ s, invite, social, cup, admin, quick }: { quick?: boole
   if (me && id && !recovery && !admin) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh() }} />
   return (
     <main className="page">
-      <h1>{admin ? 'Photos à vérifier' : cup ? 'Tournois' : social ? 'Jouer avec un ami' : 'En ligne'}</h1>
+      <h1>{admin ? 'Photos à vérifier' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
         : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : admin ? <Moderate /> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} fast={fast} onFast={() => setFast(false)} />)}
@@ -183,19 +183,23 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
       <button onClick={() => setSeeking(false)}>Annuler</button>
     </section>
   )
+  const options = <>
+    <TimePick value={{ base, inc }} onPick={(p) => pick(p!)} />
+    <Switch label="Mode de jeu" value={rated ? 'c' : 'n'} options={[['n', 'Non compétitive'], ['c', 'Compétitive']]} onPick={(v) => pick({ rated: v === 'c' })} />
+    <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
+  </>
   return (
     <section>
       <p className="who"><Avatar src={me.avatar} name={me.pseudo} /><Flag c={me.country} /><strong>{me.pseudo}</strong><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
-      <TimePick value={{ base, inc }} onPick={(p) => pick(p!)} />
-      <Switch label="Mode de jeu" value={rated ? 'c' : 'n'} options={[['n', 'Non compétitive'], ['c', 'Compétitive']]} onPick={(v) => pick({ rated: v === 'c' })} />
-      <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
+      {!social && options}
       {note && <p role="alert">{note}</p>}
-      {social ? <>
-        <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
-        <Friends pace={c} onGame={onGame} />
-        <h2>Pas encore sur le site ?</h2>
-        <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Créer un lien d’invitation</button>
-      </> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
+      {social ? <Friends pace={c} onGame={onGame} settings={<>
+        <details className="offer"><summary><span><strong>La partie proposée</strong><small>{speed(base, inc)} {cadence(base, inc)}, {rated ? 'compétitive' : 'non compétitive'}</small></span><b>Modifier</b></summary>
+          {options}
+          <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
+        </details>
+        <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
+      </>} /> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
       {!social && <a className="button" href="#tournois">Voir les tournois</a>}
       {!social && <Photo me={me} onDone={refresh} />}
       {!social && (

@@ -1521,3 +1521,20 @@ nav.pair { display: none }
 .story time, .article time { font-size: inherit; font-weight: 500; padding: 0; background: none; white-space: nowrap }
 .news > .stories { margin-top: 14px } .news > section { margin-top: 28px } .news h2, .article h2 { font-size: 26px }
 .article > section { margin-top: 30px; width: 100% }
+
+/* Amis */
+.pals { display: grid; gap: 10px; width: 100% } .pals h2 { margin: 10px 0 0; font-size: 22px }
+.friends .flag { vertical-align: -2px; margin-left: 4px }
+.friends li > .pal { flex: none; min-width: 0; position: relative; display: flex }
+.pal::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; border-radius: 50%; border: 3px solid var(--fill); background: #8b90a8 }
+.pal.online::after { background: #22a06b } .pal.playing::after { background: #e08a1e } .pal.sent::after, .pal.received::after { display: none }
+.offer { width: 100%; border-radius: 12px; background: var(--fill); padding: 0 16px }
+.offer summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; cursor: pointer; list-style: none } .offer summary::-webkit-details-marker { display: none }
+.offer small { display: block; font-size: 15px; color: var(--soft) } .offer summary b { color: #2b8a5e }
+.offer[open] { padding-bottom: 18px } .offer[open] > :not(summary) { margin-top: 14px } .offer .paces button, .offer .either > div, .offer .row button { background-color: var(--bg) } .offer .either button { background: none }
+.offer .paces button[aria-pressed=true], .offer .either button[aria-pressed=true] { background: #2b8a5e } .offer .row button[aria-pressed=true] { background: var(--accent) }
+@media (max-width: 820px) { nav:not(.pair) .top { padding-inline: 0; min-width: 0; font-size: 11px; letter-spacing: -.01em } }
+@media (max-width: 370px) { nav:not(.pair) .top { font-size: 10px } }
+.friends .avatar, .friends a.button { background: var(--bg) }
+.friends button, .friends a.button { padding-inline: 14px }
+@media (max-width: 820px) { .friends li { padding: 10px } .friends li > span:not(.pal) { min-width: 84px } .friends button, .friends a.button { padding-inline: 11px; font-size: 16px } nav:not(.pair) { padding-inline: 0 } nav:not(.pair) .top .icon { width: 24px; height: 24px } }

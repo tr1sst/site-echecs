@@ -30,6 +30,7 @@ const MENU: Top[] = [
     { href: '#regarder', name: 'En direct', sub: 'Les plus forts joueurs du moment', icon: 'eye' },
     { href: '#actualites', name: 'Actualités', sub: 'Les dernières infos des échecs', icon: 'news' },
     { href: '#regarder=legendes', name: 'Parties de légende', sub: 'Expliquées coup par coup', icon: 'cup' }] },
+  { id: 'amis', name: 'Amis', icon: 'friend', color: '#e08a1e', href: '#amis' },
   { id: 'analyse', name: 'Analyse', icon: 'search', color: '#1c97a4', items: [
     { href: '#analyse', name: 'Échiquier libre', sub: 'Teste une position', icon: 'board' },
     { href: '#charger', name: 'Mes parties', sub: 'Charge et analyse une partie', icon: 'search' },
@@ -38,7 +39,7 @@ const MENU: Top[] = [
   { id: 'actualites', name: 'Actualités', icon: 'news', color: '#3d8b3d', href: '#actualites', wide: true },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'jouer', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#actualites': 'actualites', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#actualites': 'actualites', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {
