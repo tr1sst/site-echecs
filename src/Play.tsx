@@ -11,7 +11,7 @@ import { Clocks, PACES, type Pace } from './Clocks'
 import { End } from './End'
 import { coach, COACHS, habit, line, named as coachOf } from './coachs'
 import { Face, Talk, Mute } from './Coach'
-import { hush, speak } from './voice'
+import { hush, prepare, speak } from './voice'
 import { Icon } from './Icon'
 import { OPENINGS } from './openings'
 import { Free } from './Free'
@@ -341,7 +341,7 @@ function mark({ verdict }: Judged) {
 
 function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; guide: string; set: (p: Partial<Settings>) => void; two?: boolean; resume?: () => void; onStart: (g: Game) => void }) {
   const mine = player(), who = coachOf(guide)
-  useEffect(() => hush, [])
+  useEffect(() => { prepare(); return hush }, [])
   // L'adversaire proposé suit le classement du joueur, partie après partie.
   const [elo, setElo] = useState(() => Math.max(MIN, Math.min(MAX, Math.round((mine?.elo ?? 500) / 50) * 50)))
   const [time, setTime] = useState(() => load('temps', 0))

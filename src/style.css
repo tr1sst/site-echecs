@@ -1105,37 +1105,13 @@ header .week li { font-size: 16px }
 @media (max-width: 820px) { .versus > span > :first-child { width: 44px; height: 44px } }
 .stage > .meet-coach, .stage > .about { grid-column: 1 / -1 }
 
-/* Coachs vivants : respiration, clignement, bouche et gestes propres à chacun */
-.face.face, .meet-coach .face.face, .hero .face.face, .stage .coaches .face.face { position: relative; overflow: hidden; background: #3b3935; aspect-ratio: 1; padding: 0 }
+/* Coachs vivants : tête, corps, paupières et lèvres sont animés dans Coach.tsx */
+.face.face, .meet-coach .face.face, .hero .face.face, .stage .coaches .face.face { position: relative; overflow: hidden; background: #3b3935; aspect-ratio: 1; padding: 0; animation: none; display: block }
 .meet-coach .face.face { border-radius: 18px }
-.face .bust { position: absolute; inset: 0; transform-origin: 50% 100%; animation: breathe 4.200s ease-in-out infinite }
-.face .bust img, .face .bust svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
-.face .lids { opacity: 0; animation: lids 5.200s infinite }
-.is-marcel .lids { animation-duration: 6.800s }
-.is-yuna .lids { animation-duration: 4.100s }
-.is-octave .lids { animation-duration: 7.400s }
-.face .mouth { opacity: 0 }
-.talks .mouth { opacity: 1 }
-.talks .jaw { animation: jaw .520s ease-in-out infinite }
-.talks .beak { animation: beak .420s ease-in-out infinite }
-.is-marcel.talks .jaw { animation-duration: .700s }
-.is-amara.talks .jaw { animation-duration: .420s }
-.is-ines.talks .bust { animation: say-ines 1.700s ease-in-out infinite }
-.is-marcel.talks .bust { animation: say-marcel 3.200s ease-in-out infinite }
-.is-yuna.talks .bust { animation: say-yuna 1.900s ease-in-out infinite }
-.is-octave.talks .bust { animation: say-octave 2.600s steps(1) infinite }
-.is-octave .bust { transition: transform .160s }
-.is-amara.talks .bust { animation: say-amara .900s ease-in-out infinite }
-.coaches .face *, .faces .face * { animation: none !important }
-@keyframes breathe { 0%, 100% { transform: scale(1.030) } 50% { transform: scale(1.045) } }
-@keyframes lids { 0%, 95.500%, 100% { opacity: 0 } 96%, 98.500% { opacity: 1 } }
-@keyframes jaw { 0%, 100% { transform: scaleY(.480) } 22% { transform: scaleY(1) } 45% { transform: scaleY(.600) } 70% { transform: scaleY(.880) } }
-@keyframes beak { 0%, 100% { transform: translateY(-9px) } 50% { transform: none } }
-@keyframes say-ines { 0%, 60%, 100% { transform: scale(1.040) } 20% { transform: scale(1.040) translateY(1.600%) } 38% { transform: scale(1.050) } }
-@keyframes say-marcel { 0%, 100% { transform: scale(1.050) rotate(-1.600deg) } 50% { transform: scale(1.050) rotate(1.600deg) } }
-@keyframes say-yuna { 0%, 100% { transform: scale(1.060) rotate(2.600deg) } 45% { transform: scale(1.060) rotate(-2deg) } 70% { transform: scale(1.070) rotate(-2.400deg) translateY(-.800%) } }
-@keyframes say-octave { 0% { transform: scale(1.080) } 25% { transform: scale(1.080) rotate(-4deg) } 55% { transform: scale(1.090) translateY(1%) } 75% { transform: scale(1.080) rotate(4deg) } }
-@keyframes say-amara { 0%, 100% { transform: scale(1.040) } 40% { transform: scale(1.075) translateY(-.800%) rotate(1deg) } 70% { transform: scale(1.045) rotate(-1deg) } }
+.face img, .face svg, .face .tete { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0 }
+.face .corps { transform-origin: 50% 100% }
+.face .corps, .face .tete { will-change: transform; transform: translateY(1.2%) scale(1.035) }
+.face .nue, .face .lips, .face .lid { opacity: 0 }
 .speaker { display: grid; justify-items: center; gap: 4px; flex: none }
 .again-say.again-say { display: block; width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 18px; cursor: pointer }
 .mute.mute { display: grid; place-items: center; width: 40px; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--soft) }
@@ -1147,7 +1123,8 @@ header .week li { font-size: 16px }
 .stage .about h1 span { font-weight: 500; color: #c9c6c1 }
 .stage .coaches.coaches { grid-template-columns: repeat(5, minmax(0, 1fr)) }
 @media (max-width: 820px) { .meet-coach { gap: 12px } .stage .coaches.coaches { gap: 8px 6px } }
-@media (prefers-reduced-motion: reduce) { .face * { animation: none !important } }
 .meet-coach .again-say { flex: none }
 .meet-coach .mute.mute { flex: none }
 @media (max-width: 820px) { .meet-coach .again-say { width: 112px } .meet-coach .face.face { width: 112px; height: 112px } .meet-coach { position: relative } .meet-coach .mute.mute { position: absolute; right: -6px; top: calc(100% + 12px) } }
+.mute.mute { grid-auto-flow: column; gap: 4px; width: auto; min-width: 40px }
+.mute small { font-size: 12px; font-weight: 600 }

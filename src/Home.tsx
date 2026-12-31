@@ -79,7 +79,7 @@ export function Home() {
       <div className="board-home">
         <div className="main-col">
           <a className="hero" href={game ? '#jouer' : '#coach'} onClick={game ? undefined : clearOver} style={{ background: tint(coach().id) }}>
-            <Face mood="happy" />
+            <Face mood="happy" live />
             <span><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${coach().name}` : 'à deux'}` : `${me.elo} Elo`}</small><strong>{game ? 'Ta partie t’attend' : `Jouer contre ${coach().name}`}</strong><em>{game ? 'Reprendre' : 'Jouer'}</em></span>
           </a>
           <div className="tiles">

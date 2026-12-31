@@ -32,5 +32,8 @@ Tes données
   tes parties, tes tournois, tes amis et les leçons que tu publies.
   Tu peux le supprimer depuis la page En ligne.
 
-Portraits des coachs : dessins fournis par le propriétaire du site. Leur voix est celle de ton navigateur.
+Portraits des coachs : dessins fournis par le propriétaire du site.
+Voix des coachs, calculée sur ton appareil : modèle Piper « fr_FR-upmc-medium » (données UPMC, CC BY-SA 4.0,
+  https://github.com/marytts/upmc-pierre-data), prononciation eSpeak NG (GPL 3, https://github.com/espeak-ng/espeak-ng,
+  paquet npm espeak-ng 1.0.2 réduit au français), calcul ONNX Runtime Web (MIT).
 Photos des joueurs célèbres : Wikimedia Commons. Auteur et licence sont indiqués sous chaque partie.
