@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon'
 import { RULES } from './regles'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
 import { Face, Says, Talk } from './Coach'
+import { line } from './coachs'
 import { hasServer } from './lock'
 import { again, due, memory, OPENINGS, remember, today, type Opening } from './openings'
 import { french } from './rules'
@@ -62,7 +63,7 @@ function Home() {
   return (
     <main className="page wide learn">
       <h1>Apprendre</h1>
-      {(later > 0 || next) && <div className="says"><Face mood="happy" /><div className="bubble"><Talk>{later > 0 ? `${later} variante${later > 1 ? 's' : ''} à revoir aujourd’hui. Deux minutes suffisent pour ne plus les oublier.` : `Je te conseille : ${LESSONS.find((l) => l.id === next)!.title}. C’est la suite de ton parcours.`}</Talk><a className="button main" href={later > 0 ? '#apprendre=revoir' : `#apprendre=lecon/${next}`}>{later > 0 ? 'Réviser' : 'Commencer la leçon'}</a></div></div>}
+      {(later > 0 || next) && <div className="says"><Face mood="happy" live /><div className="bubble"><Talk>{later > 0 ? `${later} variante${later > 1 ? 's' : ''} à revoir aujourd’hui. Deux minutes suffisent pour ne plus les oublier.` : `Je te conseille : ${LESSONS.find((l) => l.id === next)!.title}. C’est la suite de ton parcours.`}</Talk><a className="button main" href={later > 0 ? '#apprendre=revoir' : `#apprendre=lecon/${next}`}>{later > 0 ? 'Réviser' : 'Commencer la leçon'}</a></div></div>}
       <div className="doors">{rows.map(([href, icon, name, sub, n]) => <a key={href} href={href}><Icon name={icon} /><span><strong>{name}</strong><small>{sub}</small></span><b>{n}</b></a>)}</div>
       <p><a href="#apprendre=miennes">Leçons des joueurs et créer la tienne</a></p>
     </main>
@@ -238,7 +239,7 @@ function Series({ s, id }: { s: Settings; id: string }) {
   if (lesson === 'failed') return <main className="page"><p role="alert">Les exercices n’ont pas pu être chargés. Recharge la page.</p>{back}</main>
   if (!lesson) return <main className="page"><p className="soft">Chargement…</p></main>
   return <Player s={s} lesson={lesson} onEnd={(misses) => { if (due === undefined) { finish(id); setDue(remember('lecon/' + id, misses < 2).due - today()) } }}
-    extra={due !== undefined && <Says mood="happy"><p>Série terminée, niveau {level + 1}. Cette leçon revient {days(due)}, avec des exercices nouveaux.</p></Says>} />
+    extra={due !== undefined && <Says mood="happy"><p><strong>{line('happy', level)}</strong> Série terminée, niveau {level + 1}. Cette leçon revient {days(due)}, avec des exercices nouveaux.</p></Says>} />
 }
 
 /** Une finale à gagner, ou à tenir, contre Stockfish. */
@@ -261,7 +262,7 @@ function Endgame({ s, d }: { s: Settings; d: Drill }) {
       <Board fen={g.fen()} last={last} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
       <aside>
         <div><p className="status">{d.name}</p><p className="soft">{d.goal === 'mat' ? 'Va jusqu’au mat.' : 'Ne perds pas.'} Coup {Math.ceil((sans.length + 1) / 2)}</p></div>
-        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? 'Réussi ! Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : 'Ça s’est échappé. Reprends la méthode et recommence.') : d.tip}</p></Says>
+        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : d.tip}</p></Says>
         <div className="row">
           {over && <button className="main" onClick={() => setSans([])}>Recommencer</button>}
           {won && next && <a className="button main" href={`#apprendre=finale/${next.id}`}>Finale suivante</a>}

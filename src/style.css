@@ -1128,3 +1128,17 @@ header .week li { font-size: 16px }
 @media (max-width: 820px) { .meet-coach .again-say { width: 112px } .meet-coach .face.face { width: 112px; height: 112px } .meet-coach { position: relative } .meet-coach .mute.mute { position: absolute; right: -6px; top: calc(100% + 12px) } }
 .mute.mute { grid-auto-flow: column; gap: 4px; width: auto; min-width: 40px }
 .mute small { font-size: 12px; font-weight: 600 }
+
+/* Coachs animés : pas de cadre, le buste sort du bas ; le salut et les cheveux peuvent dépasser (rig.ts) */
+.face.free.free, .meet-coach .face.free.free, .hero .face.free.free { background: none; overflow: visible; border-radius: 0; clip-path: inset(-30% -30% 0 -14%) }
+.face .bust { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; will-change: transform }
+.face .bust > img, .face canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.face canvas { visibility: hidden }
+.face.glass canvas { visibility: visible }
+.face.glass .tete > img { visibility: hidden }
+.face .over { overflow: visible; pointer-events: none }
+.face .pleine.nue { opacity: 1 }
+::highlight(reste) { color: transparent }
+.says .bubble { border-radius: 14px }
+.says .bubble::before { content: ''; position: absolute; left: -11px; top: 38px; border: solid #0000; border-width: 9px 12px 9px 0; border-right-color: var(--fill) }
+.talk > .said { font-size: .95em; font-weight: 800; color: var(--text) }

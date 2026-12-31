@@ -10,8 +10,8 @@ import { EvalBar, Factors, type Eval } from './EvalBar'
 import { Clocks, PACES, type Pace } from './Clocks'
 import { End } from './End'
 import { coach, COACHS, habit, line, named as coachOf } from './coachs'
-import { Face, Talk, Mute } from './Coach'
-import { hush, prepare, speak } from './voice'
+import { Face, Talk, Mute, Written } from './Coach'
+import { hush, prepare, speak, voiced } from './voice'
 import { Icon } from './Icon'
 import { OPENINGS } from './openings'
 import { Free } from './Free'
@@ -341,7 +341,8 @@ function mark({ verdict }: Judged) {
 
 function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; guide: string; set: (p: Partial<Settings>) => void; two?: boolean; resume?: () => void; onStart: (g: Game) => void }) {
   const mine = player(), who = coachOf(guide)
-  useEffect(() => { prepare(); return hush }, [])
+  useEffect(() => prepare(guide), [guide])
+  useEffect(() => hush, [])
   // L'adversaire proposé suit le classement du joueur, partie après partie.
   const [elo, setElo] = useState(() => Math.max(MIN, Math.min(MAX, Math.round((mine?.elo ?? 500) / 50) * 50)))
   const [time, setTime] = useState(() => load('temps', 0))
@@ -370,8 +371,8 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
   return (
     <div className="setup wide">
       <section className="stage">
-        <div className="meet-coach"><button className="again-say" aria-label={`Écouter ${who.name}`} title="Écouter" onClick={() => speak(who.hello, who.id)}><Face who={who.id} mood="happy" live /></button><blockquote key={who.id}>{who.hello}</blockquote><Mute /></div>
-        <div className="about"><h1>{who.name}, <span>{who.title[0].toLowerCase() + who.title.slice(1)}</span></h1><p>{who.trait}. Style de jeu : {STYLE[who.taste].toLowerCase()}. Ouvertures : {pool.join(', ')}.</p></div>
+        <div className="meet-coach"><button className="again-say" aria-label={`Écouter ${who.name}`} title="Écouter" onClick={() => speak(who.hello, who.id)}><Face who={who.id} mood="happy" live /></button><blockquote key={who.id}><Written>{who.hello}</Written></blockquote><Mute who={who.id} /></div>
+        <div className="about"><h1>{who.name}, <span>{who.title[0].toLowerCase() + who.title.slice(1)}</span></h1><p>{who.trait}. Style de jeu : {STYLE[who.taste].toLowerCase()}. Ouvertures : {pool.join(', ')}.{!voiced(who.id) && ' Sa voix n’est pas encore enregistrée.'}</p></div>
         <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === who.id} onClick={() => { set({ guide: c.id }); speak(c.hello, c.id) }}><Face who={c.id} />{c.name}</button>)}</div>
       </section>
       <section className="setup form">

@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { aloud } from './voice'
+import { COACHS } from './coachs'
+import { recorded, voiced } from './voice'
 
-it('lit les coups comme on les dit', () => {
-  expect(aloud('La réponse : Cxe5+.')).toBe('La réponse : cavalier prend e 5, échec.')
-  expect(aloud('Tu joues Df7#')).toBe('Tu joues dame f 7, échec et mat')
-  expect(aloud('O-O puis e8=D')).toBe('petit roque puis e 8 promotion en dame')
-  expect(aloud('Tbd1 et exd5')).toBe('tour b d 1 et e prend d 5')
+it('chaque réplique d’un coach qui a une voix est enregistrée', () => {
+  for (const c of COACHS.filter((x) => voiced(x.id))) for (const t of [c.hello, ...Object.entries(c.words).filter(([k]) => k !== 'think').flatMap(([, l]) => l)]) {
+    const r = recorded(`Avant. ${t} Après.`, c.id)
+    expect(r?.[0], `${c.id} : ${t}`).toBe(t)
+    expect(existsSync(`public/voix/${r![1][0]}`)).toBe(true)
+  }
 })
