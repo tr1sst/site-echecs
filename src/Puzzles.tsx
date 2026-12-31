@@ -10,7 +10,7 @@ import { Free } from './Free'
 import { french } from './rules'
 import type { Line } from './levels'
 import { choose, fetchAll, mark, seen as viewed, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
-import { daily, solvedToday, solveToday } from './player'
+import { daily, dailyName, solvedToday, solveToday } from './player'
 import { Icon } from './Icon'
 import { Steps } from './Steps'
 import { Tools } from './Tools'
@@ -146,7 +146,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
         arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 2 ? { from: target.from, to: target.to, bad: false } : undefined} />
       <aside>
         <p className="tally">{cur?.rating && <span>Problème <b>{cur.rating}</b></span>}<span>Toi <b>{score.score}</b></span>{score.streak > 1 && <span>Série <b>{score.streak}</b></span>}</p>
-        {day ? <h1>Problème du jour</h1> : <div className="filters">
+        {day ? <div className="named"><p className="soft">Problème du jour</p><h1>{dailyName()}</h1></div> : <div className="filters">
           <label>Thème
             <select value={filter.theme} onChange={(e) => change({ ...filter, theme: e.target.value })}>
               <option value="all">Tous</option>

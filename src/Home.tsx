@@ -13,7 +13,7 @@ import { Face } from './Coach'
 import { coach } from './coachs'
 import { Art } from './Art'
 import { Tile } from './Tile'
-import { daily, daySteps, enter, flame, player, solvedToday, STARTS, today, type Player } from './player'
+import { competes, daily, dailyName, daySteps, enter, flame, player, solvedToday, STARTS, today, type Player } from './player'
 import { fetchAll, slips, type Puzzle } from './puzzles'
 import { MAX, MIN } from './levels'
 import { load, save, type Settings } from './settings'
@@ -43,7 +43,7 @@ function Daily() {
   return (
     <a className="daily" href="#problemes=jour">
       {at ? <Mini fen={at.fen()} flipped={at.turn() === 'b'} /> : <span className="mini" />}
-      <span><strong>Problème du jour</strong><small>{solvedToday() ? 'Résolu, bravo' : at ? `Aux ${at.turn() === 'w' ? 'Blancs' : 'Noirs'} de jouer` : ' '}</small></span>
+      <span><small>Problème du jour</small><strong>{dailyName()}</strong><small>{solvedToday() ? 'Résolu, bravo' : at ? `Aux ${at.turn() === 'w' ? 'Blancs' : 'Noirs'} de jouer` : ' '}</small></span>
     </a>
   )
 }
@@ -69,7 +69,7 @@ function Again() {
 const QUICK = [[180, 0], [600, 0], [60, 0]]
 /** Un vrai échiquier dès l'arrivée, et de quoi jouer en un clic. */
 function Start({ s, me }: { s: Settings; me: Player }) {
-  const game = running(), who = coach(), level = Math.max(MIN, Math.min(MAX, Math.round(me.elo / 50) * 50)), self = useMe()
+  const rated = competes(), game = running(), who = coach(), level = Math.max(MIN, Math.min(MAX, Math.round(me.elo / 50) * 50)), self = useMe()
   const [pace, setPace] = useState(() => ({ base: 600, inc: 0, rated: true, ...load<{ base?: number; inc?: number; rated?: boolean }>('rythme', {}) }))
   const chips = QUICK.some(([b, i]) => b === pace.base && i === pace.inc) ? QUICK : [[pace.base, pace.inc], ...QUICK.slice(0, 2)]
   const go = () => begin(level, load<'w' | 'b' | '?'>('couleur', 'w') === 'b' ? 'b' : 'w')
@@ -83,7 +83,8 @@ function Start({ s, me }: { s: Settings; me: Player }) {
         {hasServer && <div className="online">
           <h2>Jouer en ligne</h2>
           <div className="chips" role="group" aria-label="Temps par joueur">{chips.map(([base, inc]) => <button key={base + '+' + inc} aria-pressed={pace.base === base && pace.inc === inc} onClick={() => { const n = { ...load('rythme', {}), ...pace, base, inc }; setPace(n); save('rythme', n) }}>{inc ? cadence(base, inc) : `${base === 30 ? '½' : base / 60} min`}</button>)}</div>
-          <a className={'button big' + (game ? '' : ' main')} href="#en-ligne=vite">Commencer la partie<small>{pace.rated ? 'classée' : 'amicale'}{signedIn() ? '' : ', avec un compte'}</small></a>
+          <a className={'button big' + (game ? '' : ' main')} href="#en-ligne=vite" onClick={() => save('rythme', { ...load('rythme', {}), base: pace.base, inc: pace.inc, rated })}>Commencer la partie <small>({rated ? 'compétitive' : 'non compétitive'})</small></a>
+          {!signedIn() && <p className="soft fine">Il te faut un compte gratuit pour jouer en ligne.</p>}
         </div>}
         <div className="choices">
           {!game && <button onClick={go}><Icon name="bot" color="#3f74f2" />Contre {who.name}<small>{level}</small></button>}

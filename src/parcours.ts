@@ -1,4 +1,3 @@
-import { Chess } from 'chess.js'
 import { DRILLS } from './cours'
 import { past } from './history'
 import { done, LESSONS } from './lessons'
@@ -17,16 +16,15 @@ export const UNITS: { name: string; text: string; color: string; ids: string }[]
   { name: 'La stratégie', text: 'Quoi faire quand il n’y a rien à prendre.', color: '#3d8b3d', ids: 'plan avant-poste colonne septieme pions passe fou echanger *12' },
   { name: 'Les finales', text: 'Transformer un avantage en victoire.', color: '#6a6fd1', ids: 'mat-tour >tour opposition >pion carre percee derriere mauvais-fou lucena >lucena philidor >philidor >fous' },
 ]
-export type Node = { id: string; name: string; text: string; href: string; ok: boolean; piece?: string; icon?: 'puzzle' | 'cup' | 'knight'; action: string }
+export type Node = { id: string; name: string; text: string; href: string; ok: boolean; fen?: string; action: string }
 
 function node(id: string): Node {
   const k = id[0], x = id.slice(1), over = done()
-  if (k === '*') return { id, name: `Avoir fini ${x} partie${+x > 1 ? 's' : ''}`, text: 'Mets en pratique ce que tu viens d’apprendre.', href: '#coach', ok: past().length >= +x, icon: 'knight', action: 'Jouer une partie' }
-  if (k === '!') { const l = LESSONS.find((y) => y.id === x)!; return { id, name: `Exercices : ${l.title}`, text: 'Six positions tirées de vraies parties, à ton niveau.', href: `#apprendre=serie/${x}`, ok: (memory()['lecon/' + x]?.box ?? -1) >= 0, icon: 'puzzle', action: 'M’entraîner' } }
-  if (k === '>') { const d = DRILLS.find((y) => y.id === x)!; return { id, name: d.name, text: 'À jouer jusqu’au bout contre Stockfish.', href: `#apprendre=finale/${x}`, ok: over.includes('finale-' + x), icon: 'cup', action: 'Jouer la finale' } }
+  if (k === '*') return { id, name: `Avoir fini ${x} partie${+x > 1 ? 's' : ''}`, text: 'Mets en pratique ce que tu viens d’apprendre.', href: '#coach', ok: past().length >= +x, action: 'Jouer une partie' }
+  if (k === '!') { const l = LESSONS.find((y) => y.id === x)!; return { id, name: `Exercices : ${l.title}`, text: 'Six positions tirées de vraies parties, à ton niveau.', href: `#apprendre=serie/${x}`, ok: (memory()['lecon/' + x]?.box ?? -1) >= 0, action: 'M’entraîner' } }
+  if (k === '>') { const d = DRILLS.find((y) => y.id === x)!; return { id, name: d.name, text: 'À jouer jusqu’au bout contre Stockfish.', fen: d.fen, href: `#apprendre=finale/${x}`, ok: over.includes('finale-' + x), action: 'Jouer la finale' } }
   const rule = RULES.find((y) => y.id === id), l = rule ?? LESSONS.find((y) => y.id === id)!, s = l.steps.find((y) => y.moves.length)
-  const m = s && new Chess(s.fen).move(s.moves[0])
-  return { id, name: l.title, text: l.steps[0].text.split(/(?<=[.!?]) /)[0], href: rule ? `#regles=${id}` : `#apprendre=lecon/${id}`, ok: over.includes(id), piece: m ? m.color + m.piece.toUpperCase() : 'wK', action: 'Commencer' }
+  return { id, name: l.title, text: l.steps[0].text.split(/(?<=[.!?]) /)[0], href: rule ? `#regles=${id}` : `#apprendre=lecon/${id}`, ok: over.includes(id), fen: (s ?? l.steps[0]).fen, action: 'Commencer' }
 }
 export const units = () => UNITS.map((u) => ({ ...u, nodes: u.ids.split(' ').map(node) }))
 /** Ce qui vient après une leçon dans le parcours. */

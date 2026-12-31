@@ -90,7 +90,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
         {track !== 'mech' && onTry && <button onClick={onTry}>Tester ma suite</button>}
         {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
         {track === 'mech' && m.theme && <a className="button" href="#problemes" onClick={() => save('filtre', { theme: m.theme, level: 'mine' })}>M’entraîner</a>}
-        <button onClick={onClose}>Revenir à ma partie</button>
+        <button onClick={onClose}>Compris</button>
       </div>
     </section>
   )

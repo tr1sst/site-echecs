@@ -55,7 +55,7 @@ function Lobby() {
         {data === null ? <p>Connecte-toi pour voir les parties des autres joueurs. <a href="#en-ligne">Se connecter</a></p>
           : failed ? <p role="alert">Pas de réponse du serveur. Nouvel essai dans quelques secondes…</p>
           : !data ? <p className="soft">Chargement…</p>
-          : live.length ? <div className="bouts">{live.map(row)}</div> : <p>Personne ne joue en ce moment. Les parties classées et les tournois apparaissent ici tout seuls.</p>}
+          : live.length ? <div className="bouts">{live.map(row)}</div> : <p>Personne ne joue en ce moment. Les parties compétitives et les tournois apparaissent ici tout seuls.</p>}
       </section>
       {over.length > 0 && <section><h2>Parties terminées</h2><div className="bouts">{over.map(row)}</div></section>}
       <a className="legend-link" href="#regarder=legendes"><span className="duo"><Champion name="Paul Morphy" /><Champion name="Bobby Fischer" /><Champion name="Garry Kasparov" /></span><span><strong>Parties de légende</strong><small>Les plus belles parties de l’histoire, expliquées coup par coup</small></span></a>
@@ -68,7 +68,7 @@ function Live({ s, id }: { s: Settings; id: string }) {
   useEffect(() => { if (!on) return; const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [on])
   if (!g) return <main className="page"><h1>Regarder</h1><p>{data === null ? 'Connecte-toi pour regarder cette partie.' : failed ? 'Pas de réponse du serveur. Nouvel essai…' : data ? 'Cette partie n’est pas visible.' : 'Chargement…'}</p><a href="#regarder">Toutes les parties</a></main>
   const turn = g.moves.length % 2 ? 'b' : 'w', left = (c: 'w' | 'b') => { const ms = c === 'w' ? g.white_ms : g.black_ms; return on && c === turn && g.moves.length >= 2 ? Math.max(0, ms - (Date.now() + data!.skew - Date.parse(g.last_at))) : ms }
-  return <Show s={s} sans={g.moves} live={on} title={on ? 'En direct' : 'Partie terminée'} text={`${g.cup ? 'Tournoi, ' : ''}${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}, classée`} names={[g.white?.pseudo ?? 'Compte supprimé', g.black?.pseudo ?? 'Compte supprimé']} clocks={[left('w'), left('b')]} end={on ? undefined : outcome(g as unknown as OnlineGame)} />
+  return <Show s={s} sans={g.moves} live={on} title={on ? 'En direct' : 'Partie terminée'} text={`${g.cup ? 'Tournoi, ' : ''}${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}, compétitive`} names={[g.white?.pseudo ?? 'Compte supprimé', g.black?.pseudo ?? 'Compte supprimé']} clocks={[left('w'), left('b')]} end={on ? undefined : outcome(g as unknown as OnlineGame)} />
 }
 
 const Legends = () => (

@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { units } from './parcours'
+import { UNITS, units } from './parcours'
 import { check, LESSONS } from './lessons'
 import { QUIZ, RULES } from './regles'
 import { ALL, GAPS, OPENINGS, review } from './openings'
@@ -29,4 +29,9 @@ describe('apprendre', () => {
     for (const gap of [...GAPS, 60]) { m = review(m, 'a', true, day); expect(m.a.due).toBe(day + gap); expect(review(m, 'a', true, day)).toBe(m); day = m.a.due }
     expect(review(m, 'a', false, day).a).toEqual({ box: 0, due: day + 1 })
   })
+})
+it('chaque étape du parcours a son propre dessin', async () => {
+  const { drawn, MIX } = await import('./Glyph'), ids = UNITS.flatMap((u) => u.ids.split(' '))
+  expect(ids.filter((id) => !drawn(id))).toEqual([])
+  expect(new Set(Object.values(MIX)).size).toBe(Object.keys(MIX).length)
 })

@@ -1329,7 +1329,7 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 }
 
 /* Mon parcours : le chemin en diagonale sur l'échiquier */
-.course { --q: min(112px, 19vw); display: grid; grid-template-columns: minmax(0, 420px) calc(var(--q) * 5); justify-content: center; gap: 56px; padding: 32px 32px 80px }
+.course { --k: 1.080px; display: grid; grid-template-columns: minmax(0, 420px) calc(490 * var(--k)); justify-content: center; gap: 56px; padding: 32px 32px 80px }
 .lead-in { position: sticky; top: 32px; align-self: start; display: grid; gap: 18px }
 .course .says .face { width: 116px; height: 116px }
 .course .bubble strong { font-size: 21px; line-height: 1.250 }
@@ -1340,31 +1340,71 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .beside { display: grid; gap: 4px }
 .beside a { display: flex; align-items: center; gap: 14px; min-height: 46px; font-weight: 700; text-decoration: none; color: var(--soft) }
 .beside a:hover { color: var(--text) }
-.trail { display: grid; gap: 36px }
-.trail header { display: grid; grid-template-columns: 1fr auto; padding: 14px 20px; border-radius: 12px; background: var(--c); color: #fff }
-.trail header h2 { margin: 0; font-size: 21px }
+/* Un échiquier vu de biais : chaque rangée fait 92 unités, chaque colonne 122. */
+.trail { display: grid; gap: 40px; width: calc(490 * var(--k)) }
+.trail header { position: sticky; top: 14px; z-index: 4; display: grid; grid-template-columns: 1fr auto; padding: 14px 20px 16px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 88%, #fff), var(--c)); color: #fff; box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 66%, #000), 0 14px 28px -10px color-mix(in srgb, var(--c) 60%, transparent) }
+.trail header small { font-weight: 800; opacity: .85; font-size: 15px }
+.trail header h2 { margin: 0; font-size: 22px; line-height: 1.200; grid-column: 1 }
 .trail header p { grid-column: 1; font-size: 16px; line-height: 1.350 }
-.trail header b { grid-area: 1 / 2 / 3; align-self: center }
-.trail section > ol:not(.path) { list-style: none; margin-top: 14px; padding: 0; border-radius: 12px; background: repeating-conic-gradient(color-mix(in srgb, var(--c) 9%, var(--bg)) 0 25%, color-mix(in srgb, var(--c) 17%, var(--bg)) 0 50%) 0 0 / calc(var(--q) * 2) calc(var(--q) * 2) }
-.trail .path { grid-template-columns: minmax(0, 1fr); margin-top: 8px }
-.trail li { position: relative }
-.trail ol:not(.path) > li { display: grid; grid-template-columns: repeat(5, var(--q)); grid-template-rows: var(--q) }
-.trail li > button { position: relative; grid-row: 1; margin: 8% 8% 14%; padding: 0; display: grid; place-items: center; min-height: 0; border-radius: 14px; background: color-mix(in srgb, var(--c) 34%, var(--bg)); box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 50%, var(--bg)); color: color-mix(in srgb, var(--c) 72%, var(--text)); transition: transform 100ms }
-.trail li > button:active { transform: translateY(4px) }
-.trail li > button > img { width: 72%; opacity: .62 }
-.trail li > button .icon { width: 46%; height: 46%; stroke-width: 1.800 }
-.trail .ok > button, .trail .next > button { background: var(--c); box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 68%, #000); color: #fff }
-.trail .ok > button > img, .trail .next > button > img { opacity: 1 }
-.trail .on > button { outline: 4px solid var(--text); outline-offset: 2px }
-.trail li > button i { position: absolute; right: -7px; top: -7px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #2b8a5e; border: 3px solid var(--bg) }
-.trail li > button i svg { width: 14px; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round }
-.trail li > button em { position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; padding: 5px 14px; border-radius: 8px; background: var(--text); color: var(--bg); font-style: normal; font-weight: 800; font-size: 16px; animation: bob 1.600s ease-in-out infinite }
-.trail .deco { grid-row: 1; width: 78%; place-self: center; opacity: .9; pointer-events: none }
+.trail header b { grid-area: 1 / 2 / 4; align-self: center; font-size: 19px }
+.trail progress { grid-column: 1 / -1; width: 100%; height: 9px; margin-top: 10px; appearance: none; border: 0; border-radius: 9px; overflow: hidden; background: #0003 }
+.trail progress::-webkit-progress-bar { background: transparent }
+.trail progress::-webkit-progress-value { background: #fff; border-radius: 9px }
+.trail progress::-moz-progress-bar { background: #fff; border-radius: 9px }
+.trail section > ol:not(.path) { list-style: none; margin: 34px 0 0; padding: 0 0 calc(70 * var(--k)) }
+.trail .path { grid-template-columns: minmax(0, 1fr); margin-top: 14px }
+.trail ol:not(.path) > li { position: relative; height: calc(92 * var(--k)) }
+.trail li.edge::before, .trail li.edge::after { content: ''; position: absolute; top: calc(-27 * var(--k)); left: calc(1 * var(--k)); width: calc(244 * var(--k)); height: calc(184 * var(--k)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, var(--bg)), color-mix(in srgb, var(--c) 11%, var(--bg))) }
+.trail li.edge::after { left: calc(245 * var(--k)) }
+.trail li > button, .cap { position: absolute; z-index: 1; top: 0; left: calc((160 + var(--x) * 122) * var(--k)); width: calc(170 * var(--k)); height: calc(146 * var(--k)); padding: 0; min-height: 0; background: none; pointer-events: none; border-radius: 40px; color: #fff }
+.trail li > button:hover { background: none }
+.rhomb, .cap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.rhomb path { stroke-width: 18; stroke-linejoin: round; pointer-events: auto; cursor: pointer }
+.rhomb .side { fill: var(--low); stroke: var(--low) } .rhomb .top { fill: var(--face); stroke: var(--face); transition: transform 110ms }
+.rhomb .shine { fill: none; stroke: #fff; stroke-opacity: var(--gloss); stroke-width: 4; stroke-linecap: round; transform: translateY(-3px); pointer-events: none }
+.trail li { --face: color-mix(in srgb, var(--c) 46%, var(--bg)); --low: color-mix(in srgb, var(--c) 62%, var(--bg)); --gloss: .22; --ink: color-mix(in srgb, var(--c) 72%, var(--text)) }
+.trail li.ok { --face: var(--c); --low: color-mix(in srgb, var(--c) 62%, #000); --gloss: .5; --ink: #fff }
+.trail li.next { --face: color-mix(in srgb, var(--c) 78%, #fff); --low: color-mix(in srgb, var(--c) 78%, #000); --gloss: .8; --ink: #fff }
+.trail .glyph { position: absolute; left: 50%; top: calc(65 * var(--k)); width: calc(70 * var(--k)); height: calc(70 * var(--k)); translate: -50% -50%; color: var(--ink); overflow: visible; filter: drop-shadow(0 calc(2.500 * var(--k)) 0 color-mix(in srgb, var(--low) 70%, transparent)) }
+.glyph .mark circle { fill: var(--ink) } .glyph .mark text { fill: var(--low); font: 800 17px 'Red Hat Display', sans-serif }
+.trail li:not(.ok, .next) .mark text { fill: var(--bg) }
+.trail li > button .shine, .trail li > button .glyph, .trail li > button .top { transition: transform 110ms }
+.trail li > button:active :is(.top, .shine, .glyph) { transform: translateY(calc(8 * var(--k))) }
+.trail li > button:focus-visible { outline: none } .trail li > button:focus-visible .top, .trail .on .top { stroke: color-mix(in srgb, var(--face) 80%, #fff) }
+.trail .on .rhomb { filter: drop-shadow(0 0 0 var(--text)) drop-shadow(0 3px 0 var(--text)) drop-shadow(0 -3px 0 var(--text)) drop-shadow(3px 0 0 var(--text)) drop-shadow(-3px 0 0 var(--text)) }
+.trail li.next::marker { content: '' }
+.trail li.next > button { z-index: 3 }
+.trail li > button i { position: absolute; right: calc(16 * var(--k)); top: calc(14 * var(--k)); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 var(--low) }
+.trail li > button i svg { width: 15px; fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round }
+.trail li > button em { position: absolute; z-index: 5; bottom: calc(100% - 4px); left: 50%; translate: -50% 0; padding: 7px 18px; border-radius: 10px; background: var(--text); color: var(--bg); font-style: normal; font-weight: 800; font-size: 18px; animation: bob 1.600s ease-in-out infinite }
+.trail li > button em::after { content: ''; position: absolute; left: 50%; top: calc(100% - 5px); width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px }
+.trail .deco { position: absolute; z-index: 1; left: calc((245 - var(--x) * 122 - 46) * var(--k)); top: calc(-52 * var(--k)); width: calc(92 * var(--k)); height: calc(138 * var(--k)); pointer-events: none; filter: drop-shadow(0 calc(6 * var(--k)) calc(5 * var(--k)) #0b135438) }
+.cap .side { fill: var(--low) } .cap .top { fill: var(--face) } .cap .shine { fill: none; stroke: #fff; stroke-opacity: var(--gloss); stroke-width: 3 }
+.cap .hat { fill: color-mix(in srgb, var(--c) 58%, var(--bg)); stroke: var(--low); stroke-width: 2; stroke-linejoin: round } .cap .under { fill: var(--low) } .cap .tassel { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round } .cap .knob { fill: var(--ink) }
+.cap.ok { --face: var(--c); --low: color-mix(in srgb, var(--c) 62%, #000); --gloss: .5; --ink: #ffc93c } .cap.ok .hat { fill: #fff } .cap.ok .under { fill: #d7dcec }
+.peek { width: min(240px, 100%); border-radius: 12px; overflow: hidden }
+.peek .mini { width: 100% }
+@media (max-height: 820px) { .peek { display: none } }
+.go .big { background: var(--c) !important; box-shadow: 0 5px 0 color-mix(in srgb, var(--c) 66%, #000) }
+.go .big:active { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 66%, #000) }
+.course .bubble { animation: present 260ms ease-out }
+
+/* Demander quelque chose au coach */
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 0; width: 100%; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line) }
+.ask:focus-within { border-color: var(--text) }
+.ask input { min-width: 0; min-height: 48px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; outline: none }
+.ask > button { min-height: 0; padding: 0; display: grid; place-items: center; background: none !important; color: var(--text) !important }
+.ask > button:disabled { opacity: .35 }
+.ideas-row { grid-column: 1 / -1; display: none; flex-wrap: wrap; gap: 8px; padding: 0 10px 10px }
+.ask.open .ideas-row, .ask:focus-within .ideas-row { display: flex }
+.ideas-row button { min-height: 38px !important; padding: 4px 14px !important; border-radius: 19px !important; font-size: 15px !important; font-weight: 700 }
+.named p { margin: 0 } .named h1 { margin: 0 }
+.daily small:first-child { display: block }
 .about { animation: present 420ms ease-out }
 @keyframes present { from { opacity: 0; transform: translateX(-18px) } }
 @keyframes bob { 50% { transform: translateY(-5px) } }
 @media (prefers-reduced-motion: reduce) { .about, .trail em { animation: none !important } }
-@media (max-width: 1000px) and (min-width: 821px) { .course { grid-template-columns: minmax(0, 300px) calc(var(--q) * 5); gap: 24px } }
+@media (max-width: 1000px) and (min-width: 821px) { .course { --k: 1px; grid-template-columns: minmax(0, 300px) calc(490 * var(--k)); gap: 24px } }
 @media (max-width: 820px) {
   .course { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 0 0 170px }
   .lead-in { display: contents }
@@ -1377,7 +1417,7 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
   .go .big { min-height: 54px }
   .beside { order: 3; width: 100%; padding: 0 20px }
   .course .score { margin: 4px 0 }
-  .trail { width: calc(var(--q) * 5) }
+  .course { --k: min(1.080px, calc((100vw - 16px) / 490)) } .peek { display: none } .trail header { position: relative; top: 0 }
 }
 @media (min-width: 1001px) { .board-home { grid-template-columns: minmax(0, 2.500fr) minmax(280px, 1fr) } }
 @media (max-width: 820px) {
@@ -1394,3 +1434,9 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
   .play.game .mute { position: absolute; left: -12px; bottom: -14px; min-height: 0; padding: 6px; opacity: .8 }
 }
 @media (max-width: 820px) and (max-height: 720px) { .play.game .says .face { width: 58px; height: 58px } .play.game .bubble { font-size: 16px; margin-bottom: 4px } .gamebar { min-height: 44px } }
+.stage .ask { max-width: none; justify-self: stretch; background: #fff; color: #17171f; border: 0 } .stage .ask input { color: #17171f } .stage .ask input::placeholder { color: #5c6070 } .stage .ask > button { color: #17171f !important }
+.stage .ideas-row button { background: #e9ebf3; color: #17171f }
+.stage .ask { grid-column: 1 / -1; width: auto }
+.trail section > ol:not(.path) { margin-top: 56px }
+@media (max-width: 820px) { .stage .ideas-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none } .ideas-row button { flex: none; white-space: nowrap } }
+.ask { overflow: hidden } .ideas-row { min-width: 0 }

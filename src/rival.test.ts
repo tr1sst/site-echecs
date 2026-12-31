@@ -6,9 +6,8 @@ import { choose } from './puzzles'
 import { RULES } from './regles'
 import { Chess, type Move } from 'chess.js'
 import { expect, it } from 'vitest'
-import { COACHS, habit } from './coachs'
+import { habit } from './repertoire'
 import { level, type Line } from './levels'
-import { OPENINGS } from './openings'
 import { answer } from './rival'
 
 const flat = (g: Chess): Line[] => g.moves({ verbose: true }).map((m) => ({ move: m.lan, pv: [], depth: 1, score: { cp: 0 } }))
@@ -28,8 +27,7 @@ it('il ne promène pas son roi au début, même tout petit', () => {
   expect(rate(g, 300, (m) => m === 'e8e7')).toBeLessThan(0.05)
 })
 it('chaque coach a ses ouvertures, jouables', () => {
-  for (const c of COACHS) for (const id of c.plays) expect(OPENINGS.some((o) => o.id === id), `${c.id} ${id}`).toBe(true)
-  const m = habit([], 1500, () => 0); if (m) new Chess().move(m)
+  const m = habit([], 1500, undefined, () => 0); if (m) new Chess().move(m)
 })
 it('les parties de légende vont jusqu’au mat', () => {
   for (const x of LEGENDS) { const g = new Chess(); for (const m of x.moves) expect(g.move(m).san, x.id).toBe(m); expect(x.key, x.id).toBeLessThanOrEqual(x.moves.length); expect(g.isCheckmate(), x.id).toBe(/^Mat/.test(x.end) || ['opera', 'immortelle', 'toujours-jeune'].includes(x.id)) }

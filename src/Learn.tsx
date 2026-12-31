@@ -6,6 +6,7 @@ import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Le
 import { CHAPTERS, DRILLS, PLANS, THEME, type Drill } from './cours'
 import { Engine } from './engine'
 import { Icon } from './Icon'
+import { Glyph } from './Glyph'
 import { Mini } from './Mini'
 import { player } from './player'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
@@ -54,18 +55,28 @@ const lessonRow = (id: string): Step1 => {
 }
 const LAST = CHAPTERS.filter((c) => c.name === 'Finales')
 
-/** Le parcours : une petite leçon par case, en diagonale, comme un fou qui traverse l'échiquier. */
-const WAY = [2, 3, 4, 3, 2, 1, 0, 1]
+/** Le parcours : des cases en relief qui descendent en zigzag sur un échiquier vu de biais. */
+const SIDE = [0, 1, 0, -1]
+/** La case en losange, avec son épaisseur. Tout le relief est dans le dessin. */
+const Rhomb = () => <svg className="rhomb" viewBox="0 0 170 146" aria-hidden><path className="side" d="M85 24 159 78 85 132 11 78Z" /><path className="top" d="M85 11 159 65 85 119 11 65Z" /><path className="shine" d="M14 61 85 9 156 61" /></svg>
+function Cap({ ok, name }: { ok: boolean; name: string }) {
+  return (
+    <span className={'cap' + (ok ? ' ok' : '')} role="img" aria-label={ok ? `${name} : chapitre terminé` : `${name} : diplôme à gagner`}>
+      <svg viewBox="0 0 170 146" aria-hidden><path className="side" d="M15 68v16c0 26 31 46 70 46s70-20 70-46V68z" /><ellipse className="top" cx="85" cy="68" rx="70" ry="46" /><ellipse className="shine" cx="85" cy="66" rx="64" ry="41" />
+        <path className="hat under" d="M55 60v26c8 12 52 12 60 0V60L85 74z" /><path className="hat" d="M85 24 137 48 85 74 33 48z" /><path className="tassel" d="M85 48 125 55V82" /><circle className="knob" cx="125" cy="85" r="5" /></svg>
+    </span>
+  )
+}
 function Home() {
   const all = useMemo(units, []), flat = all.flatMap((u) => u.nodes), first = flat.find((n) => !n.ok) ?? flat[0]
-  const [pick, setPick] = useState(first.id), [list, setList] = useState(false), later = due().length, sel = flat.find((n) => n.id === pick)!, dir = load<{ pieces?: string }>('reglages', {}).pieces ?? 'lisse'
+  const [pick, setPick] = useState(first.id), [list, setList] = useState(false), later = due().length, sel = flat.find((n) => n.id === pick)!, tint = all.find((u) => u.nodes.includes(sel))!.color
   useEffect(() => { document.querySelector('.trail .next')?.scrollIntoView({ block: 'center' }) }, [list])
-  let row = 0
   return (
-    <main className="course">
+    <main className="course" style={{ '--c': tint } as React.CSSProperties}>
       <h1 className="hush">Mon parcours</h1>
       <div className="lead-in">
-        <div className="says"><Face mood="happy" live /><div className="bubble"><strong>{sel.name}</strong><p>{sel.text}</p></div></div>
+        <div className="says"><Face mood="happy" live /><div className="bubble" key={sel.id}><strong>{sel.name}</strong><p>{sel.text}</p></div></div>
+        {sel.fen && <a className="peek" href={sel.href} aria-label={`Ouvrir : ${sel.name}`}><Mini fen={sel.fen} flipped={sel.fen.split(' ')[1] === 'b'} /></a>}
         <div className="go">
           <button aria-label={list ? 'Voir le parcours' : 'Voir la liste'} aria-pressed={list} onClick={() => setList(!list)}><Icon name="list" /></button>
           <a className="button main big" href={sel.href}>{sel.id === first.id && sel.action === 'Commencer' ? 'Leçon suivante' : sel.ok ? 'Refaire' : sel.action}</a>
@@ -76,25 +87,25 @@ function Home() {
           <a href="#apprendre=ouvertures"><Icon name="fork" />Ouvertures</a><a href="#apprendre=finales"><Icon name="cup" />Finales</a><a href="#regles=defi"><Icon name="rules" />Défi des règles</a><a href="#apprendre=miennes"><Icon name="friend" />Leçons des joueurs</a>
         </div>
       </div>
-      <div className="trail">{all.map((u) => {
+      <div className="trail">{all.map((u, k) => {
         const over = u.nodes.filter((n) => n.ok).length
         return (
           <section key={u.name} style={{ '--c': u.color } as React.CSSProperties}>
-            <header><h2>{u.name}</h2><p>{u.text}</p><b>{over} / {u.nodes.length}</b></header>
+            <header><small>Chapitre {k + 1}</small><h2>{u.name}</h2><p>{u.text}</p><b>{over} / {u.nodes.length}</b><progress value={over} max={u.nodes.length} aria-label="Avancement du chapitre" /></header>
             {list ? <Path list={u.nodes.map((n) => ({ href: n.href, name: n.name, ok: n.ok }))} /> : (
               <ol>{u.nodes.map((n, i) => {
-                const x = WAY[row++ % 8], far = x > 2 ? 0 : x < 2 ? 4 : row % 16 > 8 ? 0 : 4
+                const x = SIDE[i % 4]
                 return (
-                  <li key={n.id} className={(n.ok ? 'ok' : n.id === first.id ? 'next' : '') + (n.id === pick ? ' on' : '')}>
-                    <button style={{ gridColumn: x + 1 }} aria-label={n.name + (n.ok ? ', fait' : '')} aria-pressed={n.id === pick} onClick={() => (n.id === pick ? (location.hash = n.href) : setPick(n.id))}>
-                      {n.piece ? <img src={`/pieces/${dir}/${n.piece}.svg`} alt="" loading="lazy" /> : <Icon name={n.icon!} />}
+                  <li key={n.id} className={(n.ok ? 'ok' : n.id === first.id ? 'next' : '') + (n.id === pick ? ' on' : '') + (x ? ' edge' : '')} style={{ '--x': x } as React.CSSProperties}>
+                    {x !== 0 && <img className="deco" src={`/parcours/${'RBNQKP'[((i >> 1) + k * 2) % 6]}.webp`} alt="" width="240" height="360" loading="lazy" />}
+                    <button aria-label={n.name + (n.ok ? ', fait' : '')} aria-pressed={n.id === pick} onClick={() => (n.id === pick ? (location.hash = n.href) : setPick(n.id))}>
+                      <Rhomb /><Glyph id={n.id} />
                       {n.ok && <i aria-hidden><svg viewBox="0 0 24 24"><path d="m5 13 5 5 9-11" /></svg></i>}
                       {n.id === first.id && <em>Suivant</em>}
                     </button>
-                    {i % 4 === 2 && <img className="deco" style={{ gridColumn: far + 1 }} src={`/pieces/${dir}/w${'RBNQKP'[(row >> 2) % 6]}.svg`} alt="" loading="lazy" />}
                   </li>
                 )
-              })}</ol>
+              })}<li className={SIDE[u.nodes.length % 4] ? 'edge' : ''} style={{ '--x': SIDE[u.nodes.length % 4] } as React.CSSProperties}><Cap ok={over === u.nodes.length} name={u.name} /></li></ol>
             )}
           </section>
         )
@@ -202,16 +213,16 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
       <aside>
         <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
         {!test ? <>
-          <p className="story" role="status">{last ? <><strong>{french(last.san)}</strong><br />{said ?? ''}</> : o.idea}</p>
+          <div className="story"><Says><Talk keep={3}>{last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea}</Talk></Says></div>
           <Steps at={at} end={moves.length} go={go} />
           {at === moves.length && PLANS[o.id] && <div className="lesson"><strong>Et maintenant ?</strong> {PLANS[o.id].goal}<ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></div>}
           <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
         </> : end === undefined ? <>
-          <p className="story" role="status">{note?.text ?? (mineToPlay ? 'Quel est ton coup ?' : 'L’adversaire joue…')}</p>
+          <div className="story" role="status"><Says mood={note ? 'worry' : 'calm'}><p>{note?.text ?? (mineToPlay ? 'Quel est ton coup ?' : 'L’adversaire joue…')}</p></Says></div>
           {mineToPlay && !note?.show && <button onClick={() => { setSlips(slips + 1); setNote({ text: `Le coup est ${french(want.san)}.`, show: true }) }}>Montrer le coup</button>}
           <button onClick={() => { setTest(false); setNote(undefined) }}>Revoir les explications</button>
         </> : <>
-          <p className="story" role="status">{slips ? `${slips} hésitation${slips > 1 ? 's' : ''}. C’est normal : ça rentre en répétant.` : 'Parfait, tout de mémoire !'}</p>
+          <div className="story" role="status"><Says mood={slips ? 'calm' : 'wow'}><p>{slips ? `${slips} hésitation${slips > 1 ? 's' : ''}. C’est normal : ça rentre en répétant.` : 'Parfait, tout de mémoire !'}</p></Says></div>
           <p>Prochaine révision {days(end)}.</p>
           <button className="main big" onClick={next}>Continuer</button>
           <button onClick={start}>Recommencer</button>
@@ -252,8 +263,8 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
       <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
-        <div className="story"><Talk keep={3}>{step.text}</Talk></div>
-        {step.moves.length > 0 && <p role="status"><strong>{!want ? 'Bravo, c’est ça !' : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
+        <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3}>{step.text}</Talk></Says></div>
+        {step.moves.length > 0 && <p role="status"><strong>{!want ? line('happy', i) : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
         {wrong > 1 && want && !show && <button onClick={() => { setShow(true); setMisses(new Set(misses).add(i)) }}>Montrer le coup</button>}
         <div className="row">
           {i > 0 && <button onClick={() => change(i - 1)}>Étape précédente</button>}

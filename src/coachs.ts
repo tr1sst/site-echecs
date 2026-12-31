@@ -1,13 +1,12 @@
-import { OPENINGS } from './openings'
 import type { Taste } from './rival'
 import { load } from './settings'
 import type { Mood } from './Coach'
 
 type Moment = Mood | 'hint' | 'win' | 'lose' | 'draw'
-type Coach = { id: string; name: string; title: string; trait: string; hello: string; taste: Taste; plays: string[]; words: Record<Moment, string[]> }
-/** Chaque coach a son portrait, ses mots, sa voix (voice.ts), ses ouvertures et sa façon de jouer. */
+type Coach = { id: string; name: string; title: string; trait: string; hello: string; taste: Taste; words: Record<Moment, string[]> }
+/** Chaque coach a son portrait, ses mots, sa voix (voice.ts), et sa façon de jouer. */
 export const COACHS: Coach[] = [
-  { id: 'ines', name: 'Inès', title: 'L’exigeante', trait: 'Précise et directe, elle ne laisse rien passer', hello: 'On vise juste, coup après coup. Je serai franche, et tu vas progresser.', taste: 'solid', plays: ['gambit-dame', 'catalane', 'espagnole', 'nimzo'],
+  { id: 'ines', name: 'Inès', title: 'L’exigeante', trait: 'Précise et directe, elle ne laisse rien passer', hello: 'On vise juste, coup après coup. Je serai franche, et tu vas progresser.', taste: 'solid',
     words: {
       happy: ['Correct. On continue.', 'Précis. C’est ce que j’attends.', 'Bien. Garde ce niveau.'],
       wow: ['Excellent. Et je ne dis pas ça souvent.', 'Voilà du travail de haut niveau.'],
@@ -19,7 +18,7 @@ export const COACHS: Coach[] = [
       lose: ['Tu as tenu bon. On corrige, et on revient.'],
       draw: ['Partie sérieuse, partage logique.'],
     } },
-  { id: 'marcel', name: 'Marcel', title: 'Le sage', trait: 'Doux et patient, il prend le temps d’expliquer', hello: 'Installe-toi, mon ami. Aux échecs comme dans la vie, rien ne presse.', taste: 'trade', plays: ['italienne', 'espagnole', 'francaise', 'caro-kann'],
+  { id: 'marcel', name: 'Marcel', title: 'Le sage', trait: 'Doux et patient, il prend le temps d’expliquer', hello: 'Installe-toi, mon ami. Aux échecs comme dans la vie, rien ne presse.', taste: 'trade',
     words: {
       happy: ['Voilà qui est bien joué, mon ami.', 'Sage décision.'],
       wow: ['Mon ami, quelle merveille !'],
@@ -31,7 +30,7 @@ export const COACHS: Coach[] = [
       lose: ['Belle bataille, mon ami. On en refait une ?'],
       draw: ['Partage amical.'],
     } },
-  { id: 'yuna', name: 'Yuna', title: 'La maligne', trait: 'Joueuse et taquine, elle adore les pièges', hello: 'Hé hé, j’ai caché deux ou trois pièges. Tu les trouves ?', taste: 'attack', plays: ['viennoise', 'gambit-roi', 'sicilienne', 'scandinave'],
+  { id: 'yuna', name: 'Yuna', title: 'La maligne', trait: 'Joueuse et taquine, elle adore les pièges', hello: 'Hé hé, j’ai caché deux ou trois pièges. Tu les trouves ?', taste: 'attack',
     words: {
       happy: ['Hé hé, pas bête !', 'Oh, tu l’avais vu !', 'Malin, ça. J’aime bien.'],
       wow: ['Attends, quoi ? Trop fort !', 'Alors là, tu m’as eue !'],
@@ -43,7 +42,7 @@ export const COACHS: Coach[] = [
       lose: ['Je t’ai eu ! Revanche ?'],
       draw: ['Égalité ! Aussi malins l’un que l’autre.'],
     } },
-  { id: 'octave', name: 'Octave', title: 'Le hibou', trait: 'Savant et un peu théâtral, il voit tout de haut', hello: 'Du haut de ma branche, je vois tout l’échiquier.', taste: 'none', plays: ['anglaise', 'londres', 'slave', 'russe'],
+  { id: 'octave', name: 'Octave', title: 'Le hibou', trait: 'Savant et un peu théâtral, il voit tout de haut', hello: 'Du haut de ma branche, je vois tout l’échiquier.', taste: 'none',
     words: {
       happy: ['Fort judicieux !', 'Observation exacte, cher élève.', 'Mon monocle approuve.'],
       wow: ['Prodigieux !', 'Mes plumes en frémissent !'],
@@ -55,7 +54,7 @@ export const COACHS: Coach[] = [
       lose: ['La nuit porte conseil.'],
       draw: ['Équilibre parfait.'],
     } },
-  { id: 'amara', name: 'Amara', title: 'La motivante', trait: 'Pleine d’énergie, elle te pousse vers le haut', hello: 'Allez, on y va ! Aujourd’hui, tu vas te surprendre !', taste: 'pawns', plays: ['italienne', 'ecossaise', 'est-indienne', 'pirc'],
+  { id: 'amara', name: 'Amara', title: 'La motivante', trait: 'Pleine d’énergie, elle te pousse vers le haut', hello: 'Allez, on y va ! Aujourd’hui, tu vas te surprendre !', taste: 'pawns',
     words: {
       happy: ['Oui ! Continue comme ça !', 'Super, tu es dedans !', 'Allez, on ne lâche rien !'],
       wow: ['Waouh, mais quel coup !', 'Incroyable ! Tu es en feu !'],
@@ -77,10 +76,3 @@ export const line = (when: Moment, n = 0) => { const w = coach().words[when]; re
 /** Un petit mot à lui avant l'explication. Pas à chaque bon coup, pour ne pas lasser. */
 export const quip = (mood: Mood, n: number) => (mood !== 'happy' || n % 3 === 1 ? line(mood, Math.floor(n / 2)) + ' ' : '')
 
-/** Le prochain coup d'une de ses ouvertures, tant que la partie la suit. */
-export function habit(sans: string[], elo: number, random = Math.random) {
-  if (sans.length >= (elo < 500 ? 4 : elo < 900 ? 6 : 12)) return
-  const side = sans.length % 2 ? 'b' : 'w'
-  const lines = OPENINGS.filter((o) => o.side === side && coach().plays.includes(o.id)).flatMap((o) => o.lines).filter((l) => l.moves.length > sans.length && sans.every((m, i) => l.moves[i] === m))
-  return lines[Math.floor(random() * lines.length)]?.moves[sans.length]
-}

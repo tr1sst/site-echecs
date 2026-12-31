@@ -18,6 +18,20 @@ export function Written({ children }: { children: string }) {
 export const COLOR: Record<string, string> = { ines: '#8fb6dc', marcel: '#a9c79a', yuna: '#7fd6cb', octave: '#f0bf86', amara: '#bda4ee' }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || load<{ speed?: number }>('reglages', {}).speed === 0
 
+const TIPS = ['M-20 -34Q-30 -58 -38 -72', 'M-9 -40Q-15 -72 -19 -91', 'M4 -41Q4 -76 4 -98', 'M16 -37Q21 -68 25 -87'], CURL = ['M-20 -38L-17 -21', 'M-9 -44L-8 -22', 'M4 -45L3 -22', 'M16 -41L13 -21']
+/** Les doigts levés, du petit doigt à l'index, puis le pouce : chaque coach a son geste. */
+const HANDS: Record<string, [string, boolean]> = { ines: ['0001', false], marcel: ['1111', true], yuna: ['0011', false], amara: ['0000', false] }
+function Fingers({ up: [up, thumb], skin, shade }: { up: [string, boolean]; skin: string; shade: string }) {
+  const on = (i: number) => up[i] === '1', dark = { filter: 'brightness(.84)' }
+  return (
+    <g fill="none" strokeLinecap="round">
+      <g stroke={skin} strokeWidth="14.500">{TIPS.map((d, i) => on(i) && <path key={d} d={i === 3 && up === '0011' ? 'M16 -37Q29 -64 38 -82' : i === 2 && up === '0011' ? 'M4 -41Q-1 -74 -4 -95' : d} strokeWidth={i ? 14.5 : 13} />)}{thumb && <path d="M18 -8C32 -14 40 -26 47 -41" strokeWidth="15.500" />}</g>
+      {CURL.map((d, i) => !on(i) && <g key={d}><path d={d} stroke={shade} strokeWidth="16" style={dark} /><path d={d} stroke={skin} strokeWidth="13" /></g>)}
+      {!thumb && <g><path d="M20 -2C14 -14 4 -17 -8 -16" stroke={shade} strokeWidth="17" style={dark} /><path d="M20 -2C14 -14 4 -17 -8 -16" stroke={skin} strokeWidth="14" /></g>}
+      {thumb && <g stroke={shade} strokeWidth="2.600" style={dark}><path d="M-14 -45L-15 -53M-3 -47V-55M10 -45L12 -53" /><path d="M21 -8C8 -8 1 2 1 15" /><path d="M-23 -22C-10 -30 4 -30 15 -25" /></g>}
+    </g>
+  )
+}
 /** La main qui salue, paume vers toi. Le hibou lève l'aile. */
 function Arm({ who }: { who: string }) {
   const { arm: [cloth, cuff], skin: [skin, shade], mouth } = LOOKS[who]
@@ -33,8 +47,7 @@ function Arm({ who }: { who: string }) {
       <path d="M-25 22C-30 70 -22 130 -6 190H58C46 130 34 70 25 20Z" fill={cloth} /><path d="M-26 18C-8 28 10 28 27 16L29 34C10 45 -10 45 -28 36Z" fill={cuff} />
       <g className="hand">
         <path d="M-17 26C-17 8 -23 -2 -27 -16C-31 -34 -24 -47 -4 -48C16 -49 27 -38 25 -20C24 -6 17 6 17 25C8 31 -8 31 -17 26Z" fill={skin} />
-        <g fill="none" stroke={skin} strokeLinecap="round" strokeWidth="14.500"><path d="M-20 -34Q-30 -58 -38 -72" strokeWidth="13" /><path d="M-9 -40Q-15 -72 -19 -91" /><path d="M4 -41Q4 -76 4 -98" /><path d="M16 -37Q21 -68 25 -87" /><path d="M18 -8C32 -14 40 -26 47 -41" strokeWidth="15.500" /></g>
-        <g fill="none" stroke={shade} strokeLinecap="round" strokeWidth="2.600" style={{ filter: 'brightness(.86)' }}><path d="M-14 -45L-15 -53M-3 -47V-55M10 -45L12 -53" /><path d="M21 -8C8 -8 1 2 1 15" /><path d="M-23 -22C-10 -30 4 -30 15 -25" /></g>
+        <Fingers up={HANDS[who]} skin={skin} shade={shade} />
       </g>
     </g>
   )

@@ -52,3 +52,12 @@ export const learnedToday = () => save('appris', today())
 export const daySteps = () => ({ game: load('joue', 0) === today(), lesson: load('appris', 0) === today(), puzzle: solvedToday() })
 export const solvedToday = () => load('jour', 0) === today()
 export const solveToday = () => save('jour', today())
+
+/** Un nom différent chaque jour, pendant plus de trois ans. Il ne donne aucun indice sur la solution. */
+const FIRST = ['Le secret', 'La promesse', 'L’énigme', 'Le murmure', 'Le rendez-vous', 'La lettre', 'Le vertige', 'La ruse', 'Le serment', 'L’éclipse', 'Le mirage', 'La dernière danse', 'Le réveil', 'La traversée', 'L’orage', 'Le silence', 'La parade', 'Le duel', 'L’étincelle', 'La tempête', 'Le coup de théâtre', 'La nuit blanche', 'Le grand saut', 'L’embuscade', 'La clé', 'Le labyrinthe', 'L’héritage', 'La revanche', 'Le passage', 'La flamme', 'L’audace', 'Le pari']
+const THEN = ['du vieux château', 'de Samarcande', 'du café de la Régence', 'des quatre vents', 'de minuit', 'du jardin d’hiver', 'de Saint-Pétersbourg', 'du dernier train', 'des neiges', 'du phare', 'de Venise', 'du bout du monde', 'des deux royaumes', 'du vieux maître', 'de la salle des miroirs', 'du port de Riga', 'des étoiles', 'du sablier', 'de Grenade', 'du marchand', 'de la forêt noire', 'du premier matin', 'des sept collines', 'de l’horloger', 'du théâtre vide', 'de Reykjavik', 'du pont de pierre', 'des bibliothécaires', 'de La Havane', 'du voyageur', 'de la mer Baltique', 'des ombres', 'du grand hôtel', 'de Bagdad', 'du cartographe', 'de l’île perdue', 'des lanternes']
+export const dailyName = (day = today()) => `${FIRST[(day * 5) % FIRST.length]} ${THEN[(day * 11) % THEN.length]}`
+
+/** L'habitude du joueur, en compétitif ou non : ses derniers choix comptent. */
+export const competes = () => load('habitude', 0) > 0
+export const lean = (rated: boolean) => save('habitude', Math.max(-2, Math.min(2, load('habitude', 0) + (rated ? 1 : -1))))

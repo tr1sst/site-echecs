@@ -11,13 +11,26 @@ const START = new Chess().fen()
 const cat = (before: number, after: number, book = false) => judge(mv(START, 'a3'), [L('e2e4', before)], [L('e7e5', -after)], undefined, book).cat
 
 test('catégories selon la perte', () => {
-  expect([[30, 30], [30, 20], [30, -10], [30, -50], [30, -130], [30, -500]].map(([a, b]) => cat(a, b))).toEqual(['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'])
+  expect([[30, 20], [30, -10], [30, -50], [30, -130], [30, -500]].map(([a, b]) => cat(a, b))).toEqual(['excellent', 'good', 'inaccuracy', 'mistake', 'blunder'])
   expect(cat(30, 20, true)).toBe('book')
   expect(cat(30, -500, true)).toBe('blunder')
 })
 test('très bon : seul bon coup, sauf simple reprise', () => {
   const m = mv(START, 'e4'), pre = [L('e2e4', 50), L('d2d4', -300)]
   expect(judge(m, pre, [L('e7e5', -50)], undefined, false).cat).toBe('great')
+})
+test('reprendre ou prendre une pièce offerte : « meilleur », jamais « très bon »', () => {
+  // Le fou noir vient de prendre en c3 : on le reprend.
+  const g = new Chess('rnbqk1nr/pppp1ppp/4p3/8/1b1PP3/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 3'), took = g.move('Bxc3+'), back = g.move('bxc3')
+  const prev = { move: took, verdict: { cat: 'good', loss: 0, before: 0.5, after: 0.5, score: { cp: 0 } } as Verdict }
+  expect(judge(back, [L('b2c3', 60), L('c1d2', -250)], [L('g8f6', -60)], prev, false).cat).toBe('best')
+  // Un fou posé sans défense, sans prise au coup d'avant.
+  const free = mv('4k3/8/8/3b4/8/8/8/3RK3 w - - 0 1', 'Rxd5')
+  expect(judge(free, [L('d1d5', 900), L('e1e2', 100)], [L('e8e7', -900)], undefined, false).cat).toBe('best')
+})
+test('« meilleur » est réservé au coup de Stockfish, et gagner lentement n’est pas une erreur', () => {
+  expect(cat(30, 30)).toBe('excellent')
+  expect(judge(mv(START, 'a3'), [L('e2e4', { mate: 3 })], [L('e7e5', -900)], undefined, false).cat).toMatch(/good|excellent/)
 })
 test('occasion manquée, mais gaffe si on se met à perdre', () => {
   const prev = { move: mv(START, 'e4'), verdict: { cat: 'blunder', loss: 0.3, before: 0.5, after: 0.2, score: { cp: -376 } } as Verdict }

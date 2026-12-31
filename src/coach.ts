@@ -44,20 +44,32 @@ function sacrifice(m: Move) {
   return loose(new Chess(m.after)).some((p) => p.gain - taken >= 2 && (p.square === m.to ? !old.has(m.from) : !old.has(p.square)))
 }
 
+/** Un bon coup que tout le monde voit : une prise qui gagne nettement, le seul coup légal, une promotion simple. */
+function obvious(m: Move) {
+  const g = new Chess(m.before)
+  if (g.moves().length === 1 || m.promotion === 'q' || m.san.endsWith('#')) return true
+  return !!m.captured && VALUE[m.captured] - Math.max(0, exchange(new Chess(m.after), m.to)) >= 1
+}
+
 export function judge(m: Move, pre: Line[], post: Line[], prev: { move: Move; verdict: Verdict } | undefined, book: boolean, elo = 2200): Verdict {
   const k = slack(elo)
-  const isBest = m.lan === pre[0].move
-  const score = isBest ? pre[0].score : negate(post[0].score)
+  // Même recherche pour les deux premiers coups : leurs notes se comparent sans bruit.
+  const isBest = m.lan === pre[0].move, twin = pre.find((l) => l.move === m.lan)
+  const score = m.san.endsWith('#') ? { mate: 1 } : twin?.score ?? negate(post[0].score)
   const before = win(pre[0].score), after = Math.min(before, win(score)), loss = before - after
   const v = (cat: Cat): Verdict => ({ cat, loss, before, after, score })
-  if (loss <= 0.02 && after >= 0.5 && (!pre[1] || win(pre[1].score) < 0.95) && sacrifice(m)) return v('brilliant')
+  const retake = !!prev?.move.captured && !!m.captured && prev.move.to === m.to
+  // Reprendre, prendre une pièce offerte, répondre au seul coup possible ou faire une dame : juste, mais pas un exploit.
+  const plainGood = retake || obvious(m)
+  if (!plainGood && loss <= 0.02 && after >= 0.5 && (!pre[1] || win(pre[1].score) < 0.95) && sacrifice(m)) return v('brilliant')
   if (book && loss < 0.1 && !m.san.endsWith('#')) return v('book')
-  const retake = prev?.move.captured && m.captured && prev.move.to === m.to
-  if (isBest && pre[1] && !retake && before >= 0.4 && before - win(pre[1].score) >= 0.15) return v('great')
+  if (isBest && pre[1] && !plainGood && before >= 0.4 && before - win(pre[1].score) >= 0.15) return v('great')
   // L'adversaire venait de se tromper, et ce coup lui rend simplement l'avantage offert.
   if (prev && prev.verdict.loss >= 0.1 && loss >= 0.1 * k && after >= 1 - prev.verdict.before - 0.05) return v('missed')
   if (elo < 2000 && loss > 0.02 && loss <= 0.07 * k && natural(m)) return v('good')
-  return v(loss < 0.0005 ? 'best' : loss <= 0.02 * k ? 'excellent' : loss <= 0.05 * k ? 'good' : loss <= 0.1 * k ? 'inaccuracy' : loss <= Math.min(0.3, 0.2 * k) ? 'mistake' : 'blunder')
+  // Toujours gagnant : un détour n'est pas une faute.
+  if (after >= 0.93 && loss > 0.05 * k) return v('good')
+  return v(isBest || (twin && loss < 0.0005) ? 'best' : loss <= 0.02 * k ? 'excellent' : loss <= 0.05 * k ? 'good' : loss <= 0.1 * k ? 'inaccuracy' : loss <= Math.min(0.3, 0.2 * k) ? 'mistake' : 'blunder')
 }
 
 /** Précision de 0 à 100 : moyenne des coups, selon la courbe publiée par Lichess. */

@@ -13,7 +13,7 @@ import { Cups } from './Cups'
 import { Avatar, Moderate, Photo } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
-import { playedToday } from './player'
+import { lean, playedToday } from './player'
 import { ask, CHALLENGE_MS, googleReady, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
 import { cadence, speed } from './games'
 import { player as local, STARTS } from './player'
@@ -164,6 +164,7 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
   const [sure, setSure] = useState(false)
   useEffect(() => {
     if (!seeking) return
+    if (!fast) lean(rated)
     let on = true, timer = 0
     const poll = async () => {
       try {
@@ -178,7 +179,7 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
   }, [seeking]) // eslint-disable-line
   if (seeking) return (
     <section className="seeking">
-      <p className="pace"><b>{cadence(base, inc)}</b> {speed(base, inc)}, {rated ? 'classée' : 'amicale'}</p>
+      <p className="pace"><b>{cadence(base, inc)}</b> {speed(base, inc)}, {rated ? 'compétitive' : 'non compétitive'}</p>
       <p role="status">Recherche d’un adversaire de ton niveau…</p>
       {note ? <p role="alert">{note}</p> : <p className="soft">Il faut qu’un autre joueur cherche la même cadence en même temps. Sinon, invite un ami.</p>}
       <button onClick={() => setSeeking(false)}>Annuler</button>
@@ -198,8 +199,8 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
         </div>
       )}
       <div className="row three">
-        <button aria-pressed={rated} onClick={() => pick({ rated: true })}>Classée</button>
-        <button aria-pressed={!rated} onClick={() => pick({ rated: false })}>Amicale</button>
+        <button aria-pressed={rated} onClick={() => pick({ rated: true })}>Compétitive</button>
+        <button aria-pressed={!rated} onClick={() => pick({ rated: false })}>Non compétitive</button>
       </div>
       <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
       {note && <p role="alert">{note}</p>}
@@ -365,7 +366,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         <p className="status" role="status">
           {!active ? outcome(g, mine) : !live ? `Coup ${at} sur ${sans.length}` : turn === mine ? `À toi de jouer${chess.isCheck() ? ' : échec au roi' : ''}` : 'À ton adversaire'}
         </p>
-        <p className="soft">{speed(g.base, g.inc)} {cadence(g.base, g.inc)}, {g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'amicale' : 'classée'}</p>
+        <p className="soft">{speed(g.base, g.inc)} {cadence(g.base, g.inc)}, {g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
         {note && <p role="alert">{note}</p>}
