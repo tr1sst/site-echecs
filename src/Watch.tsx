@@ -45,7 +45,7 @@ type Seat = { name: string; title?: string; elo?: number; ms: number; face?: Rea
 /** Une partie que l'on suit coup par coup sans l'ouvrir. */
 function Card({ s, href, fen, last, flipped = false, white, black, live, note }: { s: Settings; href: string; fen: string; last?: { from: Square; to: Square }; flipped?: boolean; white: Seat; black: Seat; live?: boolean; note: string }) {
   const turn = fen.split(' ')[1], row = (p: Seat, c: 'w' | 'b') => <span className="who">{p.face}{p.title && <b className="gm">{p.title}</b>}<strong>{p.name}</strong>{!!p.elo && <span className="soft">{p.elo}</span>}{live && <time className={turn === c ? 'on' : ''}>{clock(p.ms)}</time>}</span>
-  return <a className="live-card" href={href} aria-label={`${white.name} contre ${black.name}, ouvrir en grand`}>{flipped ? row(white, 'w') : row(black, 'b')}<Board fen={fen} last={last} flipped={flipped} s={{ ...s, coords: false }} />{flipped ? row(black, 'b') : row(white, 'w')}<small className="soft">{live && <i className="dot" aria-hidden />}{note}</small></a>
+  return <a className="live-card" href={href} aria-label={`${white.name} contre ${black.name}, ouvrir en grand`}>{flipped ? row(white, 'w') : row(black, 'b')}<Board fen={fen} last={last} flipped={flipped} s={{ ...s, coords: false }} />{flipped ? row(black, 'b') : row(white, 'w')}<small className="soft">{live && <i className="pulse" aria-hidden />}{note}</small></a>
 }
 const useTick = (on = true) => { const [, set] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => set((n) => n + 1), 500); return () => clearInterval(t) }, [on]) }
 /** Les pendules avancent entre deux coups. */
