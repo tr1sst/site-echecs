@@ -7,7 +7,7 @@ import { exchange, pass, VALUE } from './facts'
 import type { Settings } from './settings'
 
 type Piece = { id: number; k: string; sq: Square }
-export type Alive = { tremble?: Square[]; glow?: Square; feel?: boolean }
+export type Alive = { prey?: Square[]; glow?: Square; feel?: boolean }
 type Last = { from: Square; to: Square } | undefined
 let nextId = 1
 
@@ -58,7 +58,7 @@ const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 
 export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive }: {
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
   peek?: 'w' | 'b' | 'all'; warn?: Square[]
-  /** L'échiquier vivant : ce qui tremble est en danger, ce qui s'allume est un bon coup. `feel` : les cases risquées chauffent quand on tient une pièce. */
+  /** L'échiquier vivant : `prey` montre après coup ce qui était en prise, ce qui s'allume est un bon coup. `feel` : les cases risquées chauffent quand on tient une pièce. */
   alive?: Alive
   /** Le camp du joueur : ses coups peuvent être préparés pendant le tour adverse. */
   own?: 'w' | 'b'
@@ -260,7 +260,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         const held = drag && sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(sq)
         return (
           <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
-            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : alive?.tremble?.includes(p.sq) ? ' tremble' : '') + (mated && p.sq === king ? ' mated' : '')}>
+            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (alive?.prey?.includes(p.sq) ? ' prey' : '') + (p.sq !== king ? '' : mated ? ' mated' : sq === sel ? '' : ' tremble')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )

@@ -29,6 +29,10 @@ test('une dame de plus se voit dans le matériel, un échange en cours non', () 
   const fen = 'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2'
   expect(Math.abs(split(fen, ['d8d5'], 40)[0])).toBeLessThan(3)
 })
+test('de 100 à 3000 Elo, chaque réglage est plus fort que le précédent', () => {
+  expect([100, 200, 300].map((e) => level(e).numb ?? 0)).toEqual([1, 0.5, 0]); expect(level(100).slip).toBe(1)
+  for (let e = 100; e <= MAX; e += 50) expect(level(e).go, String(e)).toMatch(/^(depth|movetime) \d+$/)
+})
 test('les petits niveaux se trompent, les grands non', () => {
   const lines = [{ cp: 0 }, { cp: -900 }].map((score, i) => ({ move: 'ab'[i], pv: [], depth: 1, score }))
   expect(choose(level(300), 'a', lines, () => 0.999)).toBe('b')

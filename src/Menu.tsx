@@ -15,6 +15,7 @@ const MENU: Top[] = [
   { id: 'accueil', name: 'Accueil', icon: 'home', color: '#e2553a', href: '#accueil' },
   { id: 'jouer', name: 'Jouer', icon: 'knight', color: '#3f74f2', items: [
     { href: '#double', name: 'Contre ton double', sub: 'Toi d’hier, d’aujourd’hui ou de demain', icon: 'twin' },
+    { href: '#ordinateur', name: 'Contre l’ordinateur', sub: 'Règle sa force, de 100 à 3000 Elo', icon: 'bot' },
     { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
     { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
     { href: '#tournois', name: 'Tournois', sub: 'Tous les soirs dès 19 h', icon: 'cup' },
@@ -40,7 +41,7 @@ const MENU: Top[] = [
     { href: '#ouvertures', name: 'Explorateur', sub: 'Le nom de chaque ouverture', icon: 'fork' }] },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {

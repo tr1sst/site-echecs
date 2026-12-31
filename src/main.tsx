@@ -46,7 +46,7 @@ function App() {
   }, [])
   const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
   const start = id && decodeURIComponent(id)
-  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#double', '#regarder'].includes(at) ? at : ''
+  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#double', '#ordinateur', '#regarder'].includes(at) ? at : ''
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
   useEffect(() => {
@@ -92,6 +92,7 @@ function App() {
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
       : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} set={set} day={id === 'jour'} />
       : here === '#double' ? <Play key="double" s={s} set={set} pick />
+      : here === '#ordinateur' ? <Play key="bot" s={s} set={set} pick bot />
       : here === '#regarder' ? <Watch key={id} s={s} set={set} id={id} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} s={s} />}
       </Suspense>

@@ -55,7 +55,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Fond du site" value={s.skin} options={Object.keys(SKINS).map((k) => [k, k])} onPick={(skin) => set({ skin })} />
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs (bilans et analyses)'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
-        <Pick label="Échiquier vivant : les dangers tremblent et chauffent (jamais en ligne)" value={s.living} options={onOff} onPick={(living) => set({ living })} />
+        <Pick label="Échiquier vivant : les cases risquées chauffent, les bons coups s’allument (seulement contre ton double)" value={s.living} options={onOff} onPick={(living) => set({ living })} />
         <Pick label="Note et analyse de mes coups" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
         {canBuzz() && <Pick label="Vibrations quand une pièce se pose" value={s.buzz} options={onOff} onPick={(buzz) => set({ buzz })} />}
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />

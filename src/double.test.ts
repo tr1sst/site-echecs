@@ -25,8 +25,8 @@ test('sa faute est celle demandée, jamais une autre', () => {
   const lines = [L(['e2b5', 'e8f8'], 900), L(['e2e4', 'd5e4'], -100), L(['e2f1', 'e8f8'], 880)]
   expect(flawed(FEN, lines, [['unsafe', 1]], () => 0)).toBe('e2e4'); expect(flawed(FEN, lines, [['fork', 1]], () => 0)).toBeUndefined()
 })
-test('la scène : ma pièce tremble, elle est prise, puis on revient au départ', () => {
+test('la scène : ma pièce est montrée, elle est prise, puis on revient au départ', () => {
   const m = new Chess(FEN).move('Qe4+') as Move, x = explain(m, [L(['e2b5', 'e8f8'], 900)], [L(['d5e4', 'e1e2'], 100)], { cat: 'blunder', loss: .5, before: 1, after: .5, score: { cp: -100 } })
   expect(victims(x, 'w')).toEqual(['e4']); expect(short(x, 'w')).toBe('Ta dame en e4 était attaquée, sans défense.')
-  const f = frames(m, x); expect(f.at(-1)!.fen).toBe(FEN); expect(f[1].alive!.tremble).toEqual(['e4']); expect(f[2].last!.san).toBe('dxe4')
+  const f = frames(m, x); expect(f.at(-1)!.fen).toBe(FEN); expect(f[1].alive!.prey).toEqual(['e4']); expect(f[2].last!.san).toBe('dxe4')
 })

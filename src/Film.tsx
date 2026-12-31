@@ -48,11 +48,11 @@ export function short(x: Explanation, me: 'w' | 'b'): string {
 }
 
 type Frame = { fen: string; last?: Move; alive?: Alive; ms: number }
-/** Ce que l'échiquier rejoue : le coup, la pièce qui tremble, la punition. Puis on revient à la position de départ. */
+/** Ce que l'échiquier rejoue : le coup, la pièce en prise, la punition. Puis on revient à la position de départ. */
 export function frames(move: Move, x: Explanation): Frame[] {
   if (MISSED.includes(x.cause)) return [{ fen: move.before, ms: 900 }, { fen: move.after, last: move, ms: 1500 }, { fen: move.before, ms: 0 }]
   const me = move.color, pun = x.punish.moves, end = pun.findIndex((m) => m.color !== me && (m.captured && m.captured !== 'p' || m.san.endsWith('#'))), seen = pun.slice(0, end < 0 ? Math.min(1, pun.length) : Math.min(end + 1, 5))
-  return [{ fen: move.before, ms: 700 }, { fen: move.after, last: move, alive: { tremble: victims(x, me) }, ms: 2100 }, ...seen.map((m, i) => ({ fen: m.after, last: m, ms: i === seen.length - 1 ? 1700 : 1100 })), { fen: move.before, ms: 0 }]
+  return [{ fen: move.before, ms: 700 }, { fen: move.after, last: move, alive: { prey: victims(x, me) }, ms: 2100 }, ...seen.map((m, i) => ({ fen: m.after, last: m, ms: i === seen.length - 1 ? 1700 : 1100 })), { fen: move.before, ms: 0 }]
 }
 
 /** Une scène en cours sur l'échiquier. `quiz` : c'est à toi de trouver mieux. */

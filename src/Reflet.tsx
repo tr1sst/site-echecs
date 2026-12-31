@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import type { Cat } from './coach'
+import { Icon } from './Icon'
 import { load } from './settings'
 
 export type Mood = 'calm' | 'happy' | 'wow' | 'worry' | 'think'
@@ -11,10 +12,14 @@ const WORDS: Record<Mood | 'hint' | 'win' | 'lose' | 'draw', string[]> = {
   hint: ['Un premier indice.', 'Un indice plus précis.'], win: ['Tu t’es dépassé.'], lose: ['La prochaine sera la bonne.'], draw: ['À égalité avec toi-même.'],
 }
 export const line = (when: keyof typeof WORDS, n = 0) => WORDS[when][n % WORDS[when].length]
-export const DOUBLE = 'Ton double'
+export const DOUBLE = 'Ton double', BOT = 'Ordinateur'
+/** Vrai pendant une partie contre l'ordinateur : c'est lui qui parle, pas ton double. */
+export const Versus = createContext(false)
 
 /** Ton double : ta photo ou ton initiale, comme dans un miroir. */
 export function Face({ live }: { live?: boolean }) {
+  const bot = useContext(Versus)
+  if (bot) return <span className="face bot" aria-hidden><Icon name="bot" /></span>
   const photo = load<string>('photo', ''), name = load<string>('pseudo', '')
   return <span className={'face reflet' + (live ? ' grand' : '')} aria-hidden>{photo ? <img src={photo} alt="" /> : <svg viewBox="0 0 100 100"><g>{name ? <text x="50" y="69" textAnchor="middle">{name[0].toUpperCase()}</text> : <path d="M50 20a14 14 0 0 1 8 25.500c1 9 4.500 16 11 23.500H31c6.500-7.500 10-14.500 11-23.500A14 14 0 0 1 50 20zM28 73h44v8H28z" />}</g></svg>}</span>
 }

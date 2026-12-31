@@ -43,6 +43,6 @@ function natural(m: Move, g: Chess, past: Move[], taste: Taste, blind: boolean) 
 export function answer(l: Level, best: string, lines: Line[], past: Move[], taste: Taste = 'none', random = Math.random) {
   if (!l.fuzz) return best
   const blind = random() < (l.slip ?? 0), g = new Chess(past.at(-1)?.after)
-  const feel = new Map(g.moves({ verbose: true }).map((m) => [m.lan, natural(m, g, past, taste, blind)]))
+  const feel = new Map(g.moves({ verbose: true }).map((m) => [m.lan, natural(m, g, past, taste, blind) * (1 - (l.numb ?? 0))]))
   return choose(blind ? { ...l, fuzz: 9 } : l, best, lines, random, feel)
 }

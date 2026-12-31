@@ -161,23 +161,6 @@ export function intent(m: Move): string | undefined {
   return p ? `Tu voulais sans doute ${p}.` : new Chess(m.before).isCheck() ? 'Tu devais répondre à l’échec.' : undefined
 }
 
-/** Ce qu'on fait remarquer avant ton coup : un danger réel, sinon un principe d'ouverture. Jamais la solution. */
-export function remind(fen: string): { text: string; squares: Square[] } | undefined {
-  const g = new Chess(fen), me = g.turn()
-  if (g.isCheck()) return { text: 'Tu es en échec. Trois façons d’en sortir : prendre la pièce qui attaque, bloquer sa route, ou déplacer ton roi.', squares: [] }
-  const free = pass(fen), risk = free ? loose(free).sort((a, b) => b.gain - a.gain) : []
-  if (risk.length) {
-    const [p, q] = risk
-    return { text: `Attention, ${label(p.type, true)} en ${p.square} est en danger${q ? `, et ${label(q.type, true)} en ${q.square} aussi` : ''}. Compte les attaquants et les défenseurs.`, squares: risk.map((x) => x.square) }
-  }
-  const n = +fen.split(' ')[5], row = me === 'w' ? '1' : '8'
-  if (n < 5 || n > 14) return
-  const home = (['b', 'c', 'f', 'g'] as const).filter((f) => { const p = g.get((f + row) as Square); return p && p.color === me && 'nb'.includes(p.type) })
-  if (home.length > 1 && n > 5) return { text: `Tu as encore ${home.length} pièces à sortir. Mets-les en jeu avant d’attaquer.`, squares: home.map((f) => (f + row) as Square) }
-  const c = g.getCastlingRights(me)
-  if ((c.k || c.q) && n > 6) return { text: 'Ton roi est encore au centre. Pense à roquer.', squares: [] }
-}
-
 /** Bilan matériel d'une suite de coups, du point de vue de `me`. */
 export function material(moves: Move[], me: Color) {
   const n: Record<string, number> = {}
