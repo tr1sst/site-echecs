@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { load, save } from './settings'
 
 export type Pace = { base: number; inc: number }
-export const PACES: [string, Pace | undefined][] = [['Sans', undefined], ['1+0', { base: 60, inc: 0 }], ['3+2', { base: 180, inc: 2 }], ['5+0', { base: 300, inc: 0 }], ['10+0', { base: 600, inc: 0 }], ['15+10', { base: 900, inc: 10 }]]
 export const showTime = (ms: number) => `${Math.floor(ms / 60000)}:${ms < 20_000 ? (Math.floor(ms / 100) % 600 / 10).toFixed(1).padStart(4, '0').replace('.', ',') : String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 type Left = { id: number; w: number; b: number }
 

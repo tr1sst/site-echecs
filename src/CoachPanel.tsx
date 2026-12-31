@@ -1,7 +1,7 @@
 import { Chess, type Move } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CATS, explain, isError, LESSON, MECH, praise, say, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
-import { describe } from './facts'
+import { describe, motifs } from './facts'
 import type { Line } from './levels'
 import { load, save } from './settings'
 import { french } from './rules'
@@ -40,7 +40,7 @@ export function CoachCard({ move, verdict, x, n, streak, news, care, onExplain, 
     <section className="coach" aria-live="polite">
       {verdict ? (
         <div key={n} className="said">
-          <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
+          <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span>{motifs(move).slice(0, 2).map((x) => <em key={x} className="motif">{x}</em>)}</p>
           <Says mood={moodOf(verdict.cat)}><Talk small={quip(moodOf(verdict.cat), n)}>{x ? x.brief : `${say(verdict.cat, move, n)} ${care || why || ''}`.trim()}</Talk></Says>
           {x && <button className="main" onClick={onExplain}>Expliquer</button>}
           {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}

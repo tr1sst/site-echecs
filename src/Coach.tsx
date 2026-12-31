@@ -3,7 +3,7 @@ import type { Cat } from './coach'
 import { coach } from './coachs'
 import { load } from './settings'
 import { LOOKS, rig, type Rig } from './rig'
-import { hush, pace, recorded, setVoice, speak, useVoice, voiced } from './voice'
+import { hush, pace, setVoice, speak, useVoice, voiced } from './voice'
 
 export type Mood = 'calm' | 'happy' | 'wow' | 'worry' | 'think'
 export const moodOf = (c?: Cat): Mood => (!c ? 'think' : c === 'brilliant' || c === 'great' ? 'wow' : c === 'mistake' || c === 'blunder' || c === 'missed' ? 'worry' : c === 'inaccuracy' ? 'calm' : 'happy')
@@ -99,7 +99,7 @@ function write(el: HTMLElement, text: string) {
   const set = book.get('reste')!, r = document.createRange(), nodes: Text[] = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   while (w.nextNode()) if (!(w.currentNode.parentElement!.closest('details, button'))) nodes.push(w.currentNode as Text)
   const total = nodes.reduce((n, x) => n + x.length, 0); if (!total) return () => {}
-  const only = recorded(text, coach().id), time = (only && only[0].length > text.length * .8 ? only[1][1] : pace(text)) * 1000, t0 = performance.now() + 60
+  const time = pace(text) * 1000, t0 = performance.now() + 60
   let id = 0; const end = () => { cancelAnimationFrame(id); set.delete(r); el.removeEventListener('click', end) }
   const step = () => {
     let left = Math.floor(Math.max(0, (performance.now() - t0) / time) * total)

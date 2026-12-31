@@ -53,11 +53,13 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek, warn, own }: {
+export function Board({ facing, fen, last, flipped, s, onMove, badge, arrow, hint, peek, warn, own }: {
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
   peek?: 'w' | 'b' | 'all'; warn?: Square[]
   /** Le camp du joueur : ses coups peuvent être préparés pendant le tour adverse. */
   own?: 'w' | 'b'
+  /** Posé à plat : les pièces noires regardent le joueur d'en face. */
+  facing?: boolean
   fen: string; last?: Last; flipped: boolean; s: Settings
   badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }; hint?: Square
   onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
@@ -204,7 +206,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   const hover = drag?.over
 
   return (
-    <div className={'board ' + s.mat + (onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove ? 0 : undefined} role="group"
+    <div className={'board ' + s.mat + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove ? 0 : undefined} role="group"
       aria-label={onMove ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
       style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
       onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}

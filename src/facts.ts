@@ -60,12 +60,55 @@ function ray(g: Chess, m: Move): { front: PieceSymbol; back: PieceSymbol } | und
   }
 }
 
-export type Tag = 'mate' | 'take' | 'fork' | 'pin' | 'skewer' | 'check'
+export type Tag = 'mate' | 'take' | 'fork' | 'pin' | 'skewer' | 'check' | 'discover'
+
+/** Les cases strictement entre deux cases d'une même ligne ou diagonale. */
+function between(a: Square, b: Square): Square[] {
+  const x = a.charCodeAt(0), y = +a[1], dx = b.charCodeAt(0) - x, dy = +b[1] - y, n = Math.max(Math.abs(dx), Math.abs(dy))
+  return dx && dy && Math.abs(dx) !== Math.abs(dy) ? [] : Array.from({ length: Math.max(0, n - 1) }, (_, i) => (String.fromCharCode(x + Math.sign(dx) * (i + 1)) + (y + Math.sign(dy) * (i + 1))) as Square)
+}
+/** À la découverte : en partant, la pièce jouée ouvre la ligne d'une autre, qui attaque le roi ou gagne quelque chose. */
+export function unveil(m: Move): { by: PieceSymbol; on: PieceSymbol } | undefined {
+  const g = new Chess(m.after), men = g.board().flat().filter((p) => p !== null), free = pass(m.after)
+  if (m.isKingsideCastle() || m.isQueensideCastle()) return
+  const found = men.filter((p) => p.color === m.color && p.square !== m.to && 'brq'.includes(p.type)).flatMap((p) => men.filter((t) => t.color !== m.color && between(p.square, t.square).includes(m.from) && g.attackers(t.square, m.color).includes(p.square)
+    && (t.type === 'k' || (!!free && t.type !== 'p' && exchange(free, t.square) >= 1))).map((t) => ({ by: p.type, on: t.type })))
+  return found.sort((a, b) => (b.on === 'k' ? 99 : VALUE[b.on]) - (a.on === 'k' ? 99 : VALUE[a.on]))[0]
+}
+const twice = (g: Chess) => g.isCheck() && g.attackers(g.findPiece({ type: 'k', color: g.turn() })[0], other(g.turn())).length > 1
+/** Le nom d'un mat classique. */
+function mateName(m: Move, g: Chess): string | undefined {
+  const foe = g.turn(), k = g.findPiece({ type: 'k', color: foe })[0], x = k.charCodeAt(0), y = +k[1], up = foe === 'w' ? 1 : -1
+  const near = (dx: number, dy: number) => { const f = x + dx, r = y + dy; return f < 97 || f > 104 || r < 1 || r > 8 ? 'bord' : g.get((String.fromCharCode(f) + r) as Square) }
+  const all = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])).filter(([a, b]) => a || b)
+  const own = (p: ReturnType<typeof near>) => p === 'bord' || (!!p && p.color === foe)
+  if (m.piece === 'n' && !m.promotion && all.every(([a, b]) => own(near(a, b)))) return 'Mat à l’étouffée'
+  if ('rq'.includes(m.promotion ?? m.piece) && y === (foe === 'w' ? 1 : 8) && +m.to[1] === y && [-1, 0, 1].every((a) => { const p = near(a, up); return p === 'bord' || (!!p && p.color === foe && p.type === 'p') })) return 'Mat du couloir'
+}
+/** Les mécanismes d'un coup, par leur nom, du plus remarquable au plus simple. */
+export function motifs(m: Move): string[] {
+  const g = new Chess(m.after), out: string[] = [], mate = g.isCheckmate() ? mateName(m, g) : undefined, open = unveil(m)
+  if (mate) out.push(mate)
+  if (twice(g)) out.push('Échec double')
+  else if (open?.on === 'k') out.push('Échec à la découverte')
+  else if (open) out.push('Attaque à la découverte')
+  if (!g.isCheckmate()) {
+    if (fork(g, m).length) out.push('Fourchette')
+    else { const r = ray(g, m); if (r) out.push(VALUE[r.back] > VALUE[r.front] ? 'Clouage' : 'Enfilade') }
+  }
+  if (m.promotion && m.promotion !== 'q') out.push('Sous-promotion')
+  if (m.isEnPassant()) out.push('Prise en passant')
+  return out
+}
 /** Décrit un coup avec des faits vérifiés sur le plateau. `me` : le joueur à qui l'on parle. */
 export function describe(m: Move, me: Color, prev?: Move): { text: string; tag?: Tag } {
   const g = new Chess(m.after), mine = m.color === me, theirs = !mine
   const san = french(m.san), who = mine ? 'Tu joues' : 'L’adversaire joue'
-  if (g.isCheckmate()) return { text: `${who} ${san} : échec et mat.`, tag: 'mate' }
+  const open = unveil(m)
+  if (g.isCheckmate()) {
+    const name = mateName(m, g), how = twice(g) ? ', par un échec double' : open?.on === 'k' ? ', à la découverte' : name === 'Mat du couloir' ? ', par le mat du couloir' : name ? ', à l’étouffée' : ''
+    return { text: `${who} ${san} : échec et mat${how}.`, tag: 'mate' }
+  }
   const bits: string[] = []
   let tag: Tag | undefined
   if (m.captured) {
@@ -86,7 +129,11 @@ export function describe(m: Move, me: Color, prev?: Move): { text: string; tag?:
     bits.push(`attaque ${label(r.front, theirs)}, avec ${label(r.back, theirs)} juste derrière (une enfilade)`)
     tag ??= 'skewer'
   }
-  if (g.isCheck() && f[0] !== 'k' && r?.front !== 'k') {
+  if (open && !twice(g)) {
+    bits.push(open.on === 'k' ? `découvre ${label(open.by, mine)}, qui met ${label('k', theirs)} en échec (un échec à la découverte)` : `découvre ${label(open.by, mine)}, qui attaque ${label(open.on, theirs)} (une attaque à la découverte)`)
+    tag = 'discover'
+  }
+  if (g.isCheck() && (twice(g) || open?.on !== 'k') && f[0] !== 'k' && r?.front !== 'k') {
     bits.push(g.attackers(g.findPiece({ type: 'k', color: g.turn() })[0], m.color).length > 1 ? 'donne un échec double : deux pièces visent le roi' : `met ${label('k', theirs)} en échec`)
     tag ??= 'check'
   }
@@ -219,6 +266,7 @@ export function clue(m: Move, n: number): string {
   const idea = m.san.endsWith('#') ? 'Le roi adverse est enfermé : un seul échec bien placé suffit à mater.'
     : tag === 'fork' ? 'Le mécanisme : une fourchette. Cherche la case d’où une pièce en attaque deux.'
     : tag === 'pin' ? 'Le mécanisme : un clouage. Aligne-toi sur une pièce adverse qui en cache une plus importante.'
+    : tag === 'discover' ? 'Le mécanisme : une découverte. Une pièce s’écarte et libère celle de derrière.'
     : tag === 'skewer' ? 'Le mécanisme : une enfilade. Attaque la grosse pièce, celle de derrière tombera.'
     : m.captured ? `Le mécanisme : compter. ${cap(label(m.captured, false))} n’est pas assez défendu${fem(m.captured) ? 'e' : ''}, ou sa prise ouvre une suite.`
     : /\+/.test(m.san) ? 'Le mécanisme : l’échec force la réponse, et la suite devient prévisible.'
@@ -229,6 +277,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 /** Pourquoi ce coup est la solution, avec ce qu'il prépare. */
 export function reason(m: Move, next: Move | undefined, me: Color): string {
   const d = describe(m, me).text, forced = new Chess(m.after)
+  if (m.san.endsWith('#') && twice(new Chess(m.after))) return `${d} Deux pièces visent le roi en même temps : en prendre une ou en bloquer une ne suffit pas.`
   if (m.san.endsWith('#')) return `${d} Le roi ne peut ni fuir, ni bloquer, ni prendre la pièce qui l’attaque.`
   const n = forced.moves().length
   const why = n === 1 ? ' L’adversaire n’a qu’une seule réponse possible.' : forced.isCheck() && n < 4 ? ` L’adversaire n’a que ${n} réponses.` : ''

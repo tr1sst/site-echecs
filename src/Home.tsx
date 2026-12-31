@@ -141,7 +141,7 @@ function First({ onDone }: { onDone: () => void }) {
   return (
     <main className="page">
       <h1>Quel est ton niveau ?</h1>
-      <p>C’est un point de départ. Tes premières parties le corrigent très vite.</p>
+      <p>C’est un point de départ. Tes premières parties en ligne le corrigent très vite.</p>
       <div className="ways">{STARTS.map((x, i) => (
         <button key={x.elo} className="way" onClick={() => { enter(x.elo); if (x.novice) setNovice(true); else onDone() }}><Cell k={'w' + x.piece} dark={i % 2 > 0} /><span><strong>{x.name.replace(/^\d+ : j/, 'J')}</strong><small>{/^\d/.test(x.name) ? `${x.elo} Elo` : `On part de ${x.elo} Elo`}</small></span></button>
       ))}</div>

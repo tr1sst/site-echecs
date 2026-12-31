@@ -324,17 +324,6 @@ button.star[aria-pressed=true] { background: none }
 .gauge::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--soft) }
 .gauge i { position: absolute; left: 50%; width: 50%; height: 100%; transform-origin: 0 50%; transition: transform 250ms ease-out }
 
-.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; width: 100%; background: var(--line); border: 1px solid var(--line) }
-.grid button { border-radius: 0; background: var(--bg); min-height: 92px; padding: 8px 4px; font-size: 16px; font-weight: 500; line-height: 1.3; transition: background 120ms }
-.grid button b { display: block; font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums }
-.grid button:hover { background: var(--fill) }
-.grid button[aria-pressed=true] { background: var(--accent) }
-.grid .own { grid-column: 1 / -1; min-height: 60px }
-.grid .own b { display: inline; margin-right: 8px }
-.custom { display: grid; gap: 14px; width: 100% }
-.custom label { display: grid; grid-template-columns: 1fr auto; margin: 0 }
-.custom input { grid-column: 1 / -1 }
-.custom b { font-size: 22px }
 .pace b { font-size: 46px; font-weight: 800; margin-right: 10px }
 .quietly { gap: 20px }
 main { animation: enter 200ms ease-out }
@@ -368,9 +357,6 @@ time.low.on { background: #cf4437; color: #fff }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .games .mini { width: 76px }
   .games a { gap: 12px }
-  .grid button { min-height: 80px }
-  .grid button b { font-size: 22px }
-  .grid button { font-size: 14px }
   .alert { right: 16px; top: 12px }
   .play, .options { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 0 32px }
   .play .board { max-width: calc(100dvh - 180px); margin: auto; border-radius: 0 }
@@ -752,9 +738,6 @@ nav a { min-height: clamp(38px, 6dvh, 52px) }
 .meet .face { width: 130px; height: 130px }
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-radius: 12px; background: var(--fill); font-weight: 700 }
 .force b { font-size: 40px; font-weight: 800; line-height: 1.100 }
-.bouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px }
-.bout { display: grid; gap: 8px; padding: 18px; border-radius: 12px; background: var(--fill); text-decoration: none }
-.bout .who { display: flex; align-items: center; gap: 10px; margin: 0 }
 @media (min-width: 1181px) {
   .play { --s: clamp(360px, 27vw, 560px); --b: min(calc(100dvh - 40px), 100vw - var(--nav) - var(--s) - 130px); grid-template-columns: 44px var(--b) var(--s) }
   .play.nobar { grid-template-columns: min(calc(100dvh - 40px), 100vw - var(--nav) - var(--s) - 70px) var(--s) }
@@ -1440,3 +1423,81 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .trail section > ol:not(.path) { margin-top: 56px }
 @media (max-width: 820px) { .stage .ideas-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none } .ideas-row button { flex: none; white-space: nowrap } }
 .ask { overflow: hidden } .ideas-row { min-width: 0 }
+
+/* Parcours : l'ombre portée des pièces, et le chemin qui s'estompe au loin */
+.trail li { --near: calc(58% - var(--d, 0) * 4.500%); --face: color-mix(in srgb, var(--c) var(--near), var(--bg)); --low: color-mix(in srgb, var(--c) calc(var(--near) + 17%), var(--bg)) }
+.trail li.ok { --face: var(--c); --low: color-mix(in srgb, var(--c) 62%, #000) } .trail li.next { --face: color-mix(in srgb, var(--c) 78%, #fff); --low: color-mix(in srgb, var(--c) 78%, #000) }
+.trail .deco { opacity: calc(1 - var(--d, 0) * .075); filter: none }
+.trail .deco img { position: absolute; inset: 0; width: 100%; height: 100% }
+.trail .deco .shade { transform-origin: 50% 91%; transform: skewX(-52deg) scaleY(.52); filter: brightness(0) blur(calc(3 * var(--k))); opacity: .34; mask-image: linear-gradient(transparent, #000 70%) }
+.trail li.edge::before, .trail li.edge::after { opacity: calc(1 - var(--d, 0) * .07) } .trail li.edge::after { filter: brightness(.965) }
+
+/* Leçons : la suite, en grand */
+.onward .big { flex: 1 1 100%; order: -1; min-height: 68px; font-size: 21px; display: grid; place-items: center; text-align: center; background: #2b8a5e; color: #fff; box-shadow: 0 5px 0 #1c6343 }
+.onward .big:active { transform: translateY(4px); box-shadow: 0 1px 0 #1c6343 }
+.motif { padding: 3px 12px; border-radius: 14px; background: var(--fill); font-style: normal; font-weight: 800; font-size: 15px; white-space: nowrap }
+.verdict { flex-wrap: wrap }
+
+/* Temps de jeu */
+.timepick { display: grid; gap: 16px; width: 100% }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line) }
+.kinds button, .setup .kinds button { background: none; border-radius: 0; color: var(--soft); box-shadow: inset 0 0 0 transparent; font-weight: 700 }
+.kinds button[aria-pressed=true], .setup .kinds button[aria-pressed=true] { background: none; color: #2b8a5e; box-shadow: inset 0 -3px 0 #2b8a5e }
+.dials { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start }
+.dials > b { font-size: 22px; line-height: 40px }
+.dials label { display: grid; gap: 10px; margin: 0; min-width: 0; font-size: 16px } .dials label:first-child span { justify-content: flex-end }
+.dials span { display: flex; align-items: center; gap: 10px; min-height: 40px; line-height: 1.150 }
+.dials output { flex: none; min-width: 50px; padding: 6px 10px; border-radius: 8px; background: #2b8a5e; color: #fff; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums }
+.dials input { width: 100%; margin: 0; accent-color: #2b8a5e }
+.paces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px }
+.paces button { min-height: 46px; padding: 0; border-radius: 8px; background: var(--fill); font-weight: 700; font-variant-numeric: tabular-nums }
+.paces button[aria-pressed=true], .either button[aria-pressed=true] { background: #2b8a5e; color: #fff }
+.either { width: 100%; border: 0; padding: 0; margin: 0 } .either legend { margin-inline: auto; padding: 0; font-weight: 700 }
+.either > div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 460px; margin: 10px auto 0; padding: 4px; border-radius: 12px; background: var(--fill) }
+.either button { min-height: 52px; background: none; border-radius: 9px; font-weight: 700 }
+
+/* Face à face */
+.modes { display: grid; gap: 10px; width: 100% }
+.modes button { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 16px; padding: 12px 16px; border-radius: 12px; text-align: left; border: 2px solid transparent; background: var(--fill); color: var(--text) }
+.modes button[aria-checked=true] { border-color: #2b8a5e }
+.modes svg { width: 56px; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round } .modes .grid-lines { opacity: .4 } .modes .mark { stroke: #2b8a5e; stroke-width: 3 }
+.modes strong, .modes small { display: block } .modes small { color: var(--soft); font-size: 15px; font-weight: 500; line-height: 1.300 }
+.tabletop { position: fixed; inset: 0; z-index: 30; margin: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; background: var(--bg); overflow: hidden; touch-action: manipulation; user-select: none }
+.tabletop .flat { width: min(100vw, calc(100dvh - 250px)) } .tabletop .board { width: 100% }
+.rim { width: min(100vw, 620px); padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 10px; opacity: .55; transition: opacity 160ms } .rim.on, .rim:has(.main) { opacity: 1 }
+.rim.far { transform: rotate(180deg) }
+.rim p { margin: 0 } .rim strong { display: block; font-size: 22px; font-weight: 800 } .rim span { font-size: 17px }
+.rim time { align-self: center; padding: 6px 16px; border-radius: 10px; background: var(--fill); font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums } .rim time.on { background: var(--accent); color: var(--on) } .rim time.low { background: #cf4437; color: #fff }
+.acts { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px }
+.acts > * { min-height: 48px; padding: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; border-radius: 10px } .acts .icon { width: 20px; height: 20px }
+.board.facing img[src*="/b"] { rotate: 180deg } .board.facing.far-turn .promo > div { rotate: 180deg } .board.facing.far-turn .promo img { rotate: 0deg }
+@media (max-width: 400px) { .acts .icon { display: none } }
+
+/* En direct */
+.lives { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px } .lives.top { grid-template-columns: min(56%, calc(100dvh - 270px)) repeat(2, minmax(0, 1fr)); align-content: start }
+.live-card { display: grid; gap: 6px; align-content: start; min-width: 0; text-decoration: none; color: var(--text) } .live-card .board { width: 100%; pointer-events: none }
+.lives.top .live-card:first-child { grid-row: span 2 }
+.live-card .who { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; margin: 0 } .live-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .live-card time { margin-left: auto; padding: 0; background: none; font-size: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--soft) } .live-card time.on { background: none; color: var(--text) }
+.gm { color: #b5651d; font-weight: 800 } .dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #cf4437; animation: pulse 1.600s infinite } @keyframes pulse { 50% { opacity: .3 } }
+.lives.top .live-card:first-child :is(strong, time, .gm, .who .soft) { font-size: 21px }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none } }
+@media (max-width: 820px) { .lives.top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px } .lives.top .live-card:first-child { grid-column: 1 / -1; grid-row: auto }   }
+
+/* Actualités */
+.news-list { list-style: none; margin: 0; padding: 0; width: 100% } .news-list li { border-bottom: 1px solid var(--line) }
+.news-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 18px 4px; text-decoration: none; color: var(--text) } .news-list a:hover strong { text-decoration: underline }
+.news-list strong { display: block; font-size: 20px; line-height: 1.350 } .news-list small { display: block; margin-bottom: 4px; font-size: 15px; color: var(--soft) } .news-list time { margin-left: 8px }
+.news-list img { width: 150px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px }
+@media (max-width: 820px) { .news-list strong { font-size: 18px } .news-list img { width: 92px; aspect-ratio: 1 } }
+
+.lives.top .live-card:not(:first-child) .who { gap: 6px; font-size: 16px } .lives.top .live-card:not(:first-child) .who .soft { display: none }
+@media (max-width: 1100px) { .modes button { padding: 12px } }
+
+.news-list time { font-size: inherit; font-weight: 500; padding: 0; background: none }
+nav.pair { display: none }
+@media (max-width: 820px) {
+  nav.pair { display: grid; position: static; grid-template-columns: 1fr 1fr; grid-auto-flow: row; width: 100%; height: auto; padding: 0; gap: 0; background: none; border-bottom: 1px solid var(--line); overflow: visible }
+  nav.pair a { display: grid; place-items: center; min-height: 50px; padding: 0; border-radius: 0; font-size: 18px; font-weight: 700; color: var(--soft); background: none }
+  nav.pair a[aria-current] { color: #2b8a5e; background: none; box-shadow: inset 0 -3px 0 #2b8a5e }
+  nav.pair + h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+}

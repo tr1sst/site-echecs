@@ -43,10 +43,12 @@ export function prepare(who: string) {
 }
 
 /* Ce qui se dit en ce moment */
-let turn = 0, timer = 0, now: { who: string; t0: number; track: string } | undefined
+let turn = 0, timer = 0, queued = false, now: { who: string; t0: number; track: string } | undefined
+/** Quelqu'un est-il en train de parler, ou sur le point de le faire ? */
+export const speaking = () => queued || !!now
 const end = (n: number) => { if (n === turn) now = undefined }
 export function hush() {
-  turn++; clearTimeout(timer); wake = undefined; now = undefined
+  turn++; queued = false; clearTimeout(timer); wake = undefined; now = undefined
   try { node?.stop() } catch { /* déjà fini */ }
   node = undefined
 }
@@ -54,13 +56,16 @@ export function hush() {
 const SHAPE: [RegExp, string][] = [[/[aàâ]/, 'A'], [/[eéèêiîy]/, 'e'], [/[oô]/, 'O'], [/[uùûœ]/, 'u'], [/[mbp]/, 'm'], [/[fv]/, 'f'], [/[ ,;:.!?…]/, '.']]
 const mimed = (text: string) => [...plain(text).toLowerCase()].filter((c, i, a) => c !== a[i - 1]).map((c) => { const s = SHAPE.find(([r]) => r.test(c))?.[1] ?? 'l'; return s === 'm' || s === '.' ? s + s : s + s.toLowerCase() }).join('')
 /** Le temps que met un texte à s'écrire, en secondes : jamais assez long pour faire attendre. */
-export const pace = (text: string) => Math.min(1.7, .3 + text.length * .016)
+export const pace = (text: string) => Math.min(.5, .08 + text.length * .004)
+/** Le temps de le dire, sans enregistrement : ses lèvres bougent jusque-là. */
+const said = (text: string) => Math.min(1.7, .3 + text.length * .016)
 
 /** Le coach prend la parole : sa réplique enregistrée si le texte en contient une, sinon seulement ses lèvres. */
 export function speak(text: string, who: string) {
   hush()
   const n = turn, clip = recorded(text, who)?.[1]
-  const mime = () => { if (n !== turn) return; now = { who, t0: performance.now(), track: clip?.[2] ?? mimed(text).slice(0, Math.round(pace(text) * 25)) }; timer = window.setTimeout(() => end(n), now.track.length * 40) }
+  const mime = () => { if (n !== turn) return; now = { who, t0: performance.now(), track: clip?.[2] ?? mimed(text).slice(0, Math.round(said(text) * 25)) }; queued = false; timer = window.setTimeout(() => end(n), now.track.length * 40) }
+  queued = true
   // Un court délai : si on avance vite dans la partie, seule la dernière phrase est dite.
   timer = window.setTimeout(async () => {
     if (!clip || !on || typeof AudioContext === 'undefined') return mime()
@@ -70,7 +75,7 @@ export function speak(text: string, who: string) {
       const go = () => {
         if (n !== turn) return
         clearTimeout(timer); wake = undefined
-        node = ctx!.createBufferSource(); node.buffer = sound; node.connect(ctx!.destination); node.onended = () => end(n); node.start()
+        node = ctx!.createBufferSource(); node.buffer = sound; node.connect(ctx!.destination); node.onended = () => end(n); node.start(); queued = false
         now = { who, t0: performance.now() + (ctx!.outputLatency || .02) * 1000, track: clip[2] }
       }
       if (ctx!.state === 'running') go(); else { mime(); wake = go }

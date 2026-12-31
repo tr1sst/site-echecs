@@ -96,8 +96,8 @@ function Home() {
               <ol>{u.nodes.map((n, i) => {
                 const x = SIDE[i % 4]
                 return (
-                  <li key={n.id} className={(n.ok ? 'ok' : n.id === first.id ? 'next' : '') + (n.id === pick ? ' on' : '') + (x ? ' edge' : '')} style={{ '--x': x } as React.CSSProperties}>
-                    {x !== 0 && <img className="deco" src={`/parcours/${'RBNQKP'[((i >> 1) + k * 2) % 6]}.webp`} alt="" width="240" height="360" loading="lazy" />}
+                  <li key={n.id} className={(n.ok ? 'ok' : n.id === first.id ? 'next' : '') + (n.id === pick ? ' on' : '') + (x ? ' edge' : '')} style={{ '--x': x, '--d': Math.min(8, Math.max(0, flat.indexOf(n) - flat.indexOf(first))) } as React.CSSProperties}>
+                    {x !== 0 && <span className="deco" aria-hidden>{['shade', ''].map((c) => <img key={c} className={c} src={`/parcours/${'RBNQKP'[((i >> 1) + k * 2) % 6]}.webp`} alt="" width="240" height="360" loading="lazy" />)}</span>}
                     <button aria-label={n.name + (n.ok ? ', fait' : '')} aria-pressed={n.id === pick} onClick={() => (n.id === pick ? (location.hash = n.href) : setPick(n.id))}>
                       <Rhomb /><Glyph id={n.id} />
                       {n.ok && <i aria-hidden><svg viewBox="0 0 24 24"><path d="m5 13 5 5 9-11" /></svg></i>}
@@ -266,10 +266,10 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
         <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3}>{step.text}</Talk></Says></div>
         {step.moves.length > 0 && <p role="status"><strong>{!want ? line('happy', i) : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
         {wrong > 1 && want && !show && <button onClick={() => { setShow(true); setMisses(new Set(misses).add(i)) }}>Montrer le coup</button>}
-        <div className="row">
+        <div className="row onward">
           {i > 0 && <button onClick={() => change(i - 1)}>Étape précédente</button>}
-          {!end ? <button className={want ? '' : 'main'} onClick={() => change(i + 1)}>{want ? 'Passer' : 'Suite'}</button>
-            : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main" href={after?.href ?? home}>{after?.name ?? 'Terminer'}</a>}
+          {!end ? <button className={want ? '' : 'main big'} onClick={() => change(i + 1)}>{want ? 'Passer' : 'Suite'}</button>
+            : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main big" href={after?.href ?? home}>{after?.name ?? 'Terminer'}</a>}
         </div>
         {extra}{!quit && <a href={home}>{home === '#regles' ? 'Toutes les règles' : 'Retour'}</a>}
       </aside>

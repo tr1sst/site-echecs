@@ -1,3 +1,4 @@
+import { Switch, TimePick } from './TimePick'
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Board } from './Board'
@@ -149,14 +150,11 @@ function NewProfile({ onDone }: { onDone: () => void }) {
   )
 }
 
-const GRID = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5], [900, 10], [1800, 0], [1800, 20]]
-const MINUTES = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 150, 180]
 type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' }
 
 function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean; refresh: () => void }) {
   const [c, setC] = useState<Pace>(() => ({ base: 600, inc: 0, rated: true, color: '?', ...load<Partial<Pace>>('rythme', {}) }))
-  const { base, inc, rated, color } = c, preset = GRID.some(([b, i]) => b === base && i === inc)
-  const [own, setOwn] = useState(!preset)
+  const { base, inc, rated, color } = c
   const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
   const [seeking, setSeeking] = useState(!!fast)
   useEffect(onFast, []) // eslint-disable-line
@@ -188,20 +186,8 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
   return (
     <section>
       <p className="who"><Avatar src={me.avatar} name={me.pseudo} /><Flag c={me.country} /><strong>{me.pseudo}</strong><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
-      <div className="grid" role="group" aria-label="Cadence : minutes par joueur, puis secondes ajoutées à chaque coup">
-        {GRID.map(([b, i]) => <button key={b + '+' + i} aria-pressed={!own && b === base && i === inc} onClick={() => { setOwn(false); pick({ base: b, inc: i }) }}><b>{cadence(b, i)}</b>{speed(b, i)}</button>)}
-        <button className="own" aria-pressed={own} onClick={() => setOwn(true)}>{own ? <><b>{cadence(base, inc)}</b>{speed(base, inc)} sur mesure</> : 'Choisir ma propre cadence'}</button>
-      </div>
-      {own && (
-        <div className="custom">
-          <label>Minutes par joueur <b>{String(base / 60).replace('.', ',')}</b><input type="range" min={0} max={MINUTES.length - 1} value={Math.max(0, MINUTES.indexOf(base / 60))} onChange={(e) => pick({ base: MINUTES[+e.target.value] * 60 })} /></label>
-          <label>Secondes ajoutées à chaque coup <b>{inc}</b><input type="range" min={0} max={60} value={inc} onChange={(e) => pick({ inc: +e.target.value })} /></label>
-        </div>
-      )}
-      <div className="row three">
-        <button aria-pressed={rated} onClick={() => pick({ rated: true })}>Compétitive</button>
-        <button aria-pressed={!rated} onClick={() => pick({ rated: false })}>Non compétitive</button>
-      </div>
+      <TimePick value={{ base, inc }} onPick={(p) => pick(p!)} />
+      <Switch label="Mode de jeu" value={rated ? 'c' : 'n'} options={[['n', 'Non compétitive'], ['c', 'Compétitive']]} onPick={(v) => pick({ rated: v === 'c' })} />
       <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
       {note && <p role="alert">{note}</p>}
       {social ? <>

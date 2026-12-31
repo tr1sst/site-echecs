@@ -27,16 +27,18 @@ const MENU: Top[] = [
     { href: '#apprendre=ouvertures', name: 'Ouvertures', sub: 'Bien démarrer la partie', icon: 'fork' },
     { href: '#apprendre=finales', name: 'Finales', sub: 'Gagner quand il reste peu de pièces', icon: 'cup' }] },
   { id: 'regarder', name: 'Regarder', icon: 'eye', color: '#dd4f86', items: [
-    { href: '#regarder', name: 'En direct', sub: 'Les parties des autres joueurs', icon: 'eye' },
+    { href: '#regarder', name: 'En direct', sub: 'Les plus forts joueurs du moment', icon: 'eye' },
+    { href: '#actualites', name: 'Actualités', sub: 'Les dernières infos des échecs', icon: 'news' },
     { href: '#regarder=legendes', name: 'Parties de légende', sub: 'Expliquées coup par coup', icon: 'cup' }] },
   { id: 'analyse', name: 'Analyse', icon: 'search', color: '#1c97a4', items: [
     { href: '#analyse', name: 'Échiquier libre', sub: 'Teste une position', icon: 'board' },
     { href: '#charger', name: 'Mes parties', sub: 'Charge et analyse une partie', icon: 'search' },
     { href: '#editeur', name: 'Placer les pièces', sub: 'Compose ta position', icon: 'hand' },
     { href: '#ouvertures', name: 'Explorateur', sub: 'Le nom de chaque ouverture', icon: 'fork' }] },
+  { id: 'actualites', name: 'Actualités', icon: 'news', color: '#3d8b3d', href: '#actualites', wide: true },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'jouer', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'jouer', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#actualites': 'actualites', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {

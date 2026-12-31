@@ -1,4 +1,4 @@
-import type { Move } from 'chess.js'
+import type { Move, Square } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar } from './Avatar'
 import { Board } from './Board'
@@ -9,6 +9,8 @@ import { french, replay } from './rules'
 import { outcome, watch, type OnlineGame, type Watched } from './server'
 import type { Settings } from './settings'
 import { Steps } from './Steps'
+import { Tabs } from './News'
+import { CHANNELS, useTv, type Tv } from './tv'
 import { Champion } from './Champion'
 import { Free } from './Free'
 
@@ -20,7 +22,8 @@ export function Watch({ s, set, id }: { s: Settings; set: (p: Partial<Settings>)
   const legend = LEGENDS.find((x) => x.id === id)
   if (id === 'legendes') return <Legends />
   if (legend) return <Free key={legend.id} s={s} set={set} story={{ id: legend.id, title: legend.title, year: legend.year, names: [legend.white, legend.black], sans: legend.moves, peak: legend.key, intro: legend.text, end: legend.end }} />
-  return id ? <Live key={id} s={s} id={id} /> : <Lobby />
+  if (id?.startsWith('tv-')) return <Big key={id} s={s} channel={id.slice(3)} />
+  return id ? <Live key={id} s={s} id={id} /> : <Lobby s={s} />
 }
 
 /** Interroge le serveur régulièrement, seulement quand la page est visible. */
@@ -38,27 +41,61 @@ function usePoll(id: string | undefined, every: number) {
   return { data, failed }
 }
 
-function Lobby() {
-  const { data, failed } = usePoll(undefined, 8000), live = data?.games.filter((g) => g.status === 'active') ?? [], over = data?.games.filter((g) => g.status === 'over') ?? []
-  const row = (g: Watched) => (
-    <a key={g.id} className="bout" href={`#regarder=${g.id}`}>
-      <span className="who"><Avatar src={g.white?.avatar} name={g.white?.pseudo ?? '?'} />{flag(g.white?.country)}<strong>{g.white?.pseudo ?? 'Compte supprimé'}</strong><span className="soft">{g.white?.elo}</span></span>
-      <span className="who"><Avatar src={g.black?.avatar} name={g.black?.pseudo ?? '?'} />{flag(g.black?.country)}<strong>{g.black?.pseudo ?? 'Compte supprimé'}</strong><span className="soft">{g.black?.elo}</span></span>
-      <span className="soft">{g.cup ? 'Tournoi, ' : ''}{speed(g.base, g.inc)} {cadence(g.base, g.inc)}. {g.status === 'active' ? `Coup ${Math.ceil(g.moves.length / 2) || 1}` : outcome(g as unknown as OnlineGame)}</span>
-    </a>
-  )
+type Seat = { name: string; title?: string; elo?: number; ms: number; face?: React.ReactNode }
+/** Une partie que l'on suit coup par coup sans l'ouvrir. */
+function Card({ s, href, fen, last, flipped = false, white, black, live, note }: { s: Settings; href: string; fen: string; last?: { from: Square; to: Square }; flipped?: boolean; white: Seat; black: Seat; live?: boolean; note: string }) {
+  const turn = fen.split(' ')[1], row = (p: Seat, c: 'w' | 'b') => <span className="who">{p.face}{p.title && <b className="gm">{p.title}</b>}<strong>{p.name}</strong>{!!p.elo && <span className="soft">{p.elo}</span>}{live && <time className={turn === c ? 'on' : ''}>{clock(p.ms)}</time>}</span>
+  return <a className="live-card" href={href} aria-label={`${white.name} contre ${black.name}, ouvrir en grand`}>{flipped ? row(white, 'w') : row(black, 'b')}<Board fen={fen} last={last} flipped={flipped} s={{ ...s, coords: false }} />{flipped ? row(black, 'b') : row(white, 'w')}<small className="soft">{live && <i className="dot" aria-hidden />}{note}</small></a>
+}
+const useTick = (on = true) => { const [, set] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => set((n) => n + 1), 500); return () => clearInterval(t) }, [on]) }
+/** Les pendules avancent entre deux coups. */
+const seats = (g: Tv): [Seat, Seat] => { const turn = g.fen.split(' ')[1], left = (c: 'w' | 'b', n: number) => Math.max(0, n * 1000 - (turn === c ? Date.now() - g.at : 0)); return [{ ...g.white, elo: g.white.rating, ms: left('w', g.wc) }, { ...g.black, elo: g.black.rating, ms: left('b', g.bc) }] }
+const level = (g: Tv) => g.white.rating + g.black.rating
+
+function Lobby({ s }: { s: Settings }) {
+  const { data, failed } = usePoll(undefined, 3000), { games, down } = useTv(); useTick()
+  const sum = (g: Watched) => (g.white?.elo ?? 0) + (g.black?.elo ?? 0), live = (data?.games.filter((g) => g.status === 'active') ?? []).sort((a, b) => sum(b) - sum(a)), over = data?.games.filter((g) => g.status === 'over') ?? []
+  const top = CHANNELS.filter(([c]) => games[c]).sort(([a], [b]) => level(games[b]) - level(games[a]))
+  const card = (g: Watched) => {
+    const last = replay(g.moves).history({ verbose: true }).at(-1) as Move | undefined, on = g.status === 'active', turn = g.moves.length % 2 ? 'b' : 'w'
+    const seat = (p: Watched['white'], c: 'w' | 'b'): Seat => ({ name: p?.pseudo ?? 'Compte supprimé', elo: p?.elo ?? undefined, face: <><Avatar src={p?.avatar} name={p?.pseudo ?? '?'} />{flag(p?.country)}</>, ms: Math.max(0, (c === 'w' ? g.white_ms : g.black_ms) - (on && turn === c && g.moves.length >= 2 ? Date.now() + data!.skew - Date.parse(g.last_at) : 0)) })
+    return <Card key={g.id} s={s} href={`#regarder=${g.id}`} fen={last?.after ?? replay([]).fen()} last={last} white={seat(g.white, 'w')} black={seat(g.black, 'b')} live={on} note={`${g.cup ? 'Tournoi, ' : ''}${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}${on ? '' : `. ${outcome(g as unknown as OnlineGame)}`}`} />
+  }
   return (
     <main className="page wide">
-      <h1>Regarder</h1>
+      <Tabs at="live" />
+      <h1>En direct</h1>
       <section>
-        <h2>En direct</h2>
+        <div className="head"><h2>Les plus forts du moment</h2><a className="soft" href="https://lichess.org/tv" target="_blank" rel="noopener noreferrer">sur Lichess</a></div>
+        {top.length ? <div className="lives top">{top.map(([c, n]) => { const g = games[c], [w, b] = seats(g); return <Card key={c} s={s} href={`#regarder=tv-${c}`} fen={g.fen} last={g.last} flipped={g.flipped} white={w} black={b} live note={c === top[0][0] ? n : `${n}, ${g.white.rating} contre ${g.black.rating}`} /> })}</div>
+          : down ? <p role="alert">Lichess ne répond pas pour le moment. Nouvel essai dans quelques secondes…</p> : <p className="soft">Chargement des parties…</p>}
+      </section>
+      <section>
+        <h2>Sur le site</h2>
         {data === null ? <p>Connecte-toi pour voir les parties des autres joueurs. <a href="#en-ligne">Se connecter</a></p>
           : failed ? <p role="alert">Pas de réponse du serveur. Nouvel essai dans quelques secondes…</p>
           : !data ? <p className="soft">Chargement…</p>
-          : live.length ? <div className="bouts">{live.map(row)}</div> : <p>Personne ne joue en ce moment. Les parties compétitives et les tournois apparaissent ici tout seuls.</p>}
+          : live.length ? <div className="lives">{live.map(card)}</div> : <p>Personne ne joue en ce moment. Les parties compétitives et les tournois apparaissent ici tout seuls.</p>}
       </section>
-      {over.length > 0 && <section><h2>Parties terminées</h2><div className="bouts">{over.map(row)}</div></section>}
+      {over.length > 0 && <section><h2>Parties terminées</h2><div className="lives">{over.slice(0, 8).map(card)}</div></section>}
       <a className="legend-link" href="#regarder=legendes"><span className="duo"><Champion name="Paul Morphy" /><Champion name="Bobby Fischer" /><Champion name="Garry Kasparov" /></span><span><strong>Parties de légende</strong><small>Les plus belles parties de l’histoire, expliquées coup par coup</small></span></a>
+    </main>
+  )
+}
+
+/** Une partie de Lichess en grand. */
+function Big({ s, channel }: { s: Settings; channel: string }) {
+  const { games, down } = useTv(channel), g = games[channel], [flip, setFlip] = useState(false), name = CHANNELS.find((c) => c[0] === channel)?.[1]; useTick(!!g)
+  if (!name || !g) return <main className="page"><h1>En direct</h1><p>{!name ? 'Cette chaîne n’existe pas.' : down ? 'Lichess ne répond pas pour le moment. Nouvel essai…' : 'Chargement…'}</p><a href="#regarder">Toutes les parties</a></main>
+  const pair = seats(g), turn = g.fen.split(' ')[1], flipped = g.flipped !== flip, side = (i: 0 | 1) => <div className="player">{pair[i].title && <b className="gm">{pair[i].title}</b>}<strong>{pair[i].name}</strong><span className="soft">{pair[i].elo}</span><time className={turn === 'wb'[i] ? 'on' : ''}>{clock(pair[i].ms)}</time></div>
+  return (
+    <main className="play nobar online">
+      <div className="table">{side(flipped ? 0 : 1)}<Board fen={g.fen} last={g.last} flipped={flipped} s={s} />{side(flipped ? 1 : 0)}</div>
+      <aside>
+        <p className="status">En direct, {name.toLowerCase()}</p><p>La meilleure partie du moment sur Lichess. Quand elle finit, la suivante arrive toute seule.</p>
+        <div className="row"><button onClick={() => setFlip(!flip)}>Retourner</button><a className="button" href={`https://lichess.org/${encodeURIComponent(g.id)}`} target="_blank" rel="noopener noreferrer">Tous les coups sur Lichess</a></div>
+        <a href="#regarder">Toutes les parties</a>
+      </aside>
     </main>
   )
 }

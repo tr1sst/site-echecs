@@ -1,4 +1,4 @@
-import { PACES } from './Clocks'
+import type { Pace } from './Clocks'
 import { replay, status } from './rules'
 import { load, save } from './settings'
 
@@ -18,6 +18,6 @@ export function clearOver() { if (!running()) { save('partie', []); save('advers
 /** Lance tout de suite une partie contre le coach, avec les derniers réglages choisis. */
 export function begin(level: number, me: 'w' | 'b', first?: string) {
   save('partie', first ? [first] : []); save('analyses', {})
-  save('adversaire', { level, me, flip: false, id: Date.now(), time: PACES[load('temps', 0)]?.[1], rated: load('classee', false) })
+  save('adversaire', { level, me, flip: false, id: Date.now(), time: load<Pace | null>('cadence', null) ?? undefined, rated: false })
   location.hash = 'jouer'
 }
