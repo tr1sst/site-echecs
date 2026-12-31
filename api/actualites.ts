@@ -8,7 +8,6 @@ const FEEDS: [string, string?][] = [
   [`https://news.google.com/rss/search?q=${ask}&hl=fr&gl=FR&ceid=FR:fr`],
   ['https://www.chess.com/fr/rss/news', 'Chess.com'],
   ['https://fr.chessbase.com/feed', 'ChessBase'],
-  ['https://www.europe-echecs.com/rss.xml', 'Europe Échecs'],
   ['https://lichess.org/blog.atom', 'Lichess'],
 ]
 const CODES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ' }
