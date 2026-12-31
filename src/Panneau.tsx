@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { CATS, explain, isError, LESSON, MECH, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
 import { describe } from './facts'
 import type { When } from './double'
+import { useArrows } from './touches'
 import type { Line } from './levels'
 import { save } from './settings'
 import { french } from './rules'
@@ -64,6 +65,12 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
   }, [auto, shown]) // eslint-disable-line
   const go = (n: number) => { setAuto(false); set({ ...shown, step: n }) }
   const tabs = [['punish', 'Ce qui se passe'], ['best', 'Le bon coup'], ...(x.cause === 'unclear' || shown.mild ? [] : [['mech', 'Le mécanisme']])] as [Shown['track'], string][]
+  // Au bout d'une page, la flèche passe à la suivante, ou revient à la fin de la précédente.
+  useArrows((by) => {
+    if (step + by >= 0 && step + by <= end) return go(step + by)
+    const to = tabs[tabs.findIndex(([k]) => k === track) + by]?.[0]
+    if (to) { setAuto(false); set({ ...shown, track: to, step: by > 0 ? 0 : trackOf({ ...shown, track: to }).moves.length }) }
+  })
   return (
     <section className="explain">
       <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ ...shown, track: k, step: 0 }) }}>{n}</button>)}</div>
@@ -76,6 +83,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
           <span className="soft">{step} / {end}</span>
         </div>
       )}
+      <p className="soft small keys-tip">Avance avec les flèches ← → du clavier</p>
       {!shown.mild && <details className="keep"><summary>{track === 'mech' ? 'Où regarder' : 'À retenir'}</summary><p>{track === 'mech' ? m.look : LESSON[x.cause]}</p></details>}
       <div className="row">
         {track !== 'mech' && onTry && <button onClick={onTry}>Tester ma suite</button>}

@@ -1573,3 +1573,6 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 .force { display: grid; gap: 10px } .force output { font-size: 64px; font-weight: 800; line-height: 1 } .force output small { font-size: 22px; font-weight: 600; color: #c0c9cd; margin-left: 8px }
 .force input { accent-color: #22c1b7 } .force .ends { display: flex; justify-content: space-between; color: #c0c9cd; font-size: 15px } .force p { margin: 0; font-size: 18px; min-height: 2.8em; line-height: 1.4 }
 @media (max-width: 820px) { .force output { font-size: 48px } .force p { font-size: 16px } }
+
+/* Le clavier n'est rappelé que là où il y en a un */
+.keys-tip { margin: 0 } @media (hover: none), (max-width: 820px) { .keys-tip { display: none } }

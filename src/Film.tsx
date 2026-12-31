@@ -1,3 +1,4 @@
+import { useArrows } from './touches'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Alive } from './Board'
@@ -79,6 +80,7 @@ export function useScene(scene: Scene | undefined, set: (s?: Scene) => void, mov
 
 export function Stage({ scene, move, me, set, onExplain, onNext }: { scene: Scene; move: Move; me: 'w' | 'b'; set: (s?: Scene) => void; onExplain: () => void; onNext?: () => void }) {
   const total = frames(move, scene.x).length, done = scene.at >= total - 1, best = scene.x.best.moves[0], over = scene.quiz === 'yes' || scene.quiz === 'told'
+  useArrows((by) => { const at = Math.max(0, Math.min(total - 1, scene.at + by)); if (at !== scene.at) set({ ...scene, at, quiz: undefined, tried: undefined }) })
   return (
     <section className="scene" aria-live="polite">
       <p className="verdict bad"><span>{Math.floor(scene.i / 2) + 1}. {french(move.san)}</span></p>
