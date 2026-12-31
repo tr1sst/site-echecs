@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js'
 import { useState } from 'react'
 import { Board } from './Board'
 import { Way } from './Home'
-import { Path, Player } from './Learn'
+import { Path, Player, onward } from './Learn'
 import { done, finish } from './lessons'
 import { QUIZ, RULES } from './regles'
 import { french } from './rules'
@@ -13,7 +13,7 @@ import { play } from './sound'
 export function Rules({ s, at }: { s: Settings; at?: string }) {
   if (at === 'defi') return <Challenge s={s} />
   const i = RULES.findIndex((r) => r.id === at)
-  if (i >= 0) return <Player key={at} s={s} lesson={RULES[i]} home="#regles" after={RULES[i + 1] ? { href: `#regles=${RULES[i + 1].id}`, name: 'Leçon suivante' } : { href: '#regles=defi', name: 'Relever le défi' }} />
+  if (i >= 0) return <Player key={at} s={s} lesson={RULES[i]} home="#regles" after={onward(at!)} />
   const over = done(), next = RULES.find((r) => !over.includes(r.id)), best = load('defi', 0)
   return (
     <main className="page wide">

@@ -7,22 +7,24 @@ export const showTime = (ms: number) => `${Math.floor(ms / 60000)}:${ms < 20_000
 type Left = { id: number; w: number; b: number }
 
 /** Les deux pendules d'une partie sur cet écran. Elles s'arrêtent quand la page est fermée. */
-export function Clocks({ id, pace, n, on, names, first, onFlag }: { id: number; pace: Pace; n: number; on: boolean; names: Record<'w' | 'b', string>; first: 'w' | 'b'; onFlag: (c: 'w' | 'b') => void }) {
-  const [left, setLeft] = useState<Left>(() => { const l = load<Left | null>('pendule', null); return l?.id === id ? l : { id, w: pace.base * 1000, b: pace.base * 1000 } })
-  const turn = n % 2 ? 'b' : 'w', seen = useRef(n), flag = useRef(onFlag)
+export function useClocks(id: number, pace: Pace | undefined, n: number, on: boolean, onFlag: (c: 'w' | 'b') => void) {
+  const make = (): Left => { const l = load<Left | null>('pendule', null); return l?.id === id ? l : { id, w: (pace?.base ?? 0) * 1000, b: (pace?.base ?? 0) * 1000 } }
+  const [left, setLeft] = useState<Left>(make)
+  if (pace && left.id !== id) setLeft(make())
+  const turn = n % 2 ? 'b' : 'w', seen = useRef(n), flag = useRef(onFlag), inc = pace?.inc ?? 0
   flag.current = onFlag
   useEffect(() => {
-    if (n === seen.current + 1 && n > 1) setLeft((l) => ({ ...l, [turn === 'w' ? 'b' : 'w']: l[turn === 'w' ? 'b' : 'w'] + pace.inc * 1000 }))
+    if (n === seen.current + 1 && n > 1) setLeft((l) => ({ ...l, [turn === 'w' ? 'b' : 'w']: l[turn === 'w' ? 'b' : 'w'] + inc * 1000 }))
     seen.current = n
   }, [n]) // eslint-disable-line
   // Le temps part après le premier coup.
-  const run = on && n > 0
+  const run = !!pace && on && n > 0
   useEffect(() => {
     if (!run) return
     let t = Date.now()
     const i = setInterval(() => { const now = Date.now(), d = now - t; t = now; setLeft((l) => ({ ...l, [turn]: Math.max(0, l[turn] - d) })) }, 100)
     return () => clearInterval(i)
-  }, [run, turn])
-  useEffect(() => { save('pendule', left); if (run && left[turn] === 0) flag.current(turn) }, [left]) // eslint-disable-line
-  return <div className="clocks">{([first, first === 'w' ? 'b' : 'w'] as const).map((c) => <p key={c}><span>{names[c]}</span><time className={(run && turn === c ? 'on' : '') + (left[c] < 20_000 ? ' low' : '')}>{showTime(left[c])}</time></p>)}</div>
+  }, [run, turn, id])
+  useEffect(() => { if (!pace) return; save('pendule', left); if (run && left.id === id && left[turn] === 0) flag.current(turn) }, [left]) // eslint-disable-line
+  return pace ? (c: 'w' | 'b') => ({ ms: left[c], on: run && turn === c }) : undefined
 }

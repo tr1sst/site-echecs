@@ -5,14 +5,14 @@ import { Editor } from './Free'
 import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Lesson, type Step } from './lessons'
 import { CHAPTERS, DRILLS, PLANS, THEME, type Drill } from './cours'
 import { Engine } from './engine'
-import { Icon, type IconName } from './Icon'
+import { Icon } from './Icon'
 import { Mini } from './Mini'
 import { player } from './player'
-import { RULES } from './regles'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
 import { Face, Says, Talk } from './Coach'
 import { line } from './coachs'
 import { hasServer } from './lock'
+import { following, units } from './parcours'
 import { again, due, memory, OPENINGS, portrait, remember, TIERS, tierOf, today, type Opening } from './openings'
 import { french } from './rules'
 import { load, save, type Settings } from './settings'
@@ -28,7 +28,7 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
   const [kind, id, n] = at.split('/')
   const opening = OPENINGS.find((o) => o.id === id)
   if (kind === 'ouverture' && opening) return opening.lines[+n] ? <Line key={at} s={s} o={opening} n={+n} next={() => { location.hash = `apprendre=ouverture/${id}` }} /> : <Variants o={opening} />
-  const list = { lecons: Lessons, finales: Endings, ouvertures: Openings, miennes: Own }[kind]
+  const list = { lecons: Home, finales: Endings, ouvertures: Openings, miennes: Own }[kind]
   if (list) { const Page = list; return <Page /> }
   if (kind === 'revoir') return <Review s={s} />
   if (kind === 'creer') return <Maker key={id} s={s} id={id} />
@@ -37,9 +37,11 @@ export function Learn({ s, at = '' }: { s: Settings; at?: string }) {
   if (drill) return <Endgame key={id} s={s} d={drill} />
   if (kind === 'serie' && THEME[id]) return <Series key={id} s={s} id={id} />
   const lesson = kind === 'lecon' && [...LESSONS, ...mine()].find((l) => l.id === id)
-  return lesson ? <Player s={s} lesson={lesson} after={THEME[lesson.id] ? { href: `#apprendre=serie/${lesson.id}`, name: 'M’entraîner : 6 exercices' } : undefined} /> : <Home />
+  return lesson ? <Player s={s} lesson={lesson} after={onward(lesson.id)} /> : <Home />
 }
 
+/** Le bouton de fin mène à l'étape suivante du parcours. */
+export const onward = (id: string) => { const n = following(id); return n && { href: n.href, name: n.id[0] === '!' ? 'M’entraîner : 6 exercices' : `Suite : ${n.name}` } }
 type Step1 = { href: string; name: string; sub?: string; ok?: boolean }
 /** Une liste à suivre dans l'ordre : fait, à faire, et la suivante mise en avant. */
 export function Path({ list }: { list: Step1[] }) {
@@ -50,28 +52,56 @@ const lessonRow = (id: string): Step1 => {
   const l = LESSONS.find((x) => x.id === id)!, k = memory()['lecon/' + id], ready = again().includes(id)
   return { href: `#apprendre=${ready ? 'serie' : 'lecon'}/${id}`, name: l.title, ok: done().includes(id), sub: ready ? 'À revoir aujourd’hui' : k ? `Revient ${days(k.due - today())}` : undefined }
 }
-const STUDY = CHAPTERS.filter((c) => c.name !== 'Finales'), LAST = CHAPTERS.filter((c) => c.name === 'Finales')
-const count = (ids: string[]) => `${ids.filter((x) => done().includes(x)).length} sur ${ids.length}`
+const LAST = CHAPTERS.filter((c) => c.name === 'Finales')
 
+/** Le parcours : une petite leçon par case, en diagonale, comme un fou qui traverse l'échiquier. */
+const WAY = [2, 3, 4, 3, 2, 1, 0, 1]
 function Home() {
-  const later = due().length, m = memory(), lessons = STUDY.flatMap((c) => c.ids), next = lessons.find((x) => !done().includes(x))
-  const lines = OPENINGS.flatMap((o) => o.lines.map((_, i) => `${o.id}/${i}`)), ends = [...LAST.flatMap((c) => c.ids), ...DRILLS.map((d) => 'finale-' + d.id)]
-  const rows: [string, IconName, string, string, string][] = [
-    ['#regles', 'rules', 'Les règles', 'Comment bouge chaque pièce', count(RULES.map((r) => r.id))],
-    ['#apprendre=lecons', 'book', 'Leçons', 'Les tactiques et les bons réflexes', count(lessons)],
-    ['#apprendre=ouvertures', 'fork', 'Ouvertures', 'Quoi jouer dans les premiers coups', `${lines.filter((x) => m[x]).length} sur ${lines.length}`],
-    ['#apprendre=finales', 'cup', 'Finales', 'Gagner quand il reste peu de pièces', count(ends)],
-  ]
+  const all = useMemo(units, []), flat = all.flatMap((u) => u.nodes), first = flat.find((n) => !n.ok) ?? flat[0]
+  const [pick, setPick] = useState(first.id), [list, setList] = useState(false), later = due().length, sel = flat.find((n) => n.id === pick)!, dir = load<{ pieces?: string }>('reglages', {}).pieces ?? 'lisse'
+  useEffect(() => { document.querySelector('.trail .next')?.scrollIntoView({ block: 'center' }) }, [list])
+  let row = 0
   return (
-    <main className="page wide learn">
-      <h1>Apprendre</h1>
-      {(later > 0 || next) && <div className="says"><Face mood="happy" live /><div className="bubble"><Talk>{later > 0 ? `${later} variante${later > 1 ? 's' : ''} à revoir aujourd’hui. Deux minutes suffisent pour ne plus les oublier.` : `Je te conseille : ${LESSONS.find((l) => l.id === next)!.title}. C’est la suite de ton parcours.`}</Talk><a className="button main" href={later > 0 ? '#apprendre=revoir' : `#apprendre=lecon/${next}`}>{later > 0 ? 'Réviser' : 'Commencer la leçon'}</a></div></div>}
-      <div className="doors">{rows.map(([href, icon, name, sub, n]) => <a key={href} href={href}><Icon name={icon} /><span><strong>{name}</strong><small>{sub}</small></span><b>{n}</b></a>)}</div>
-      <p><a href="#apprendre=miennes">Leçons des joueurs et créer la tienne</a></p>
+    <main className="course">
+      <h1 className="hush">Mon parcours</h1>
+      <div className="lead-in">
+        <div className="says"><Face mood="happy" live /><div className="bubble"><strong>{sel.name}</strong><p>{sel.text}</p></div></div>
+        <div className="go">
+          <button aria-label={list ? 'Voir le parcours' : 'Voir la liste'} aria-pressed={list} onClick={() => setList(!list)}><Icon name="list" /></button>
+          <a className="button main big" href={sel.href}>{sel.id === first.id && sel.action === 'Commencer' ? 'Leçon suivante' : sel.ok ? 'Refaire' : sel.action}</a>
+        </div>
+        <p className="soft score">{flat.filter((n) => n.ok).length} étapes sur {flat.length}</p>
+        <div className="beside">
+          {later > 0 && <a href="#apprendre=revoir"><Icon name="undo" />Réviser ({later})</a>}
+          <a href="#apprendre=ouvertures"><Icon name="fork" />Ouvertures</a><a href="#apprendre=finales"><Icon name="cup" />Finales</a><a href="#regles=defi"><Icon name="rules" />Défi des règles</a><a href="#apprendre=miennes"><Icon name="friend" />Leçons des joueurs</a>
+        </div>
+      </div>
+      <div className="trail">{all.map((u) => {
+        const over = u.nodes.filter((n) => n.ok).length
+        return (
+          <section key={u.name} style={{ '--c': u.color } as React.CSSProperties}>
+            <header><h2>{u.name}</h2><p>{u.text}</p><b>{over} / {u.nodes.length}</b></header>
+            {list ? <Path list={u.nodes.map((n) => ({ href: n.href, name: n.name, ok: n.ok }))} /> : (
+              <ol>{u.nodes.map((n, i) => {
+                const x = WAY[row++ % 8], far = x > 2 ? 0 : x < 2 ? 4 : row % 16 > 8 ? 0 : 4
+                return (
+                  <li key={n.id} className={(n.ok ? 'ok' : n.id === first.id ? 'next' : '') + (n.id === pick ? ' on' : '')}>
+                    <button style={{ gridColumn: x + 1 }} aria-label={n.name + (n.ok ? ', fait' : '')} aria-pressed={n.id === pick} onClick={() => (n.id === pick ? (location.hash = n.href) : setPick(n.id))}>
+                      {n.piece ? <img src={`/pieces/${dir}/${n.piece}.svg`} alt="" loading="lazy" /> : <Icon name={n.icon!} />}
+                      {n.ok && <i aria-hidden><svg viewBox="0 0 24 24"><path d="m5 13 5 5 9-11" /></svg></i>}
+                      {n.id === first.id && <em>Suivant</em>}
+                    </button>
+                    {i % 4 === 2 && <img className="deco" style={{ gridColumn: far + 1 }} src={`/pieces/${dir}/w${'RBNQKP'[(row >> 2) % 6]}.svg`} alt="" loading="lazy" />}
+                  </li>
+                )
+              })}</ol>
+            )}
+          </section>
+        )
+      })}</div>
     </main>
   )
 }
-const Lessons = () => <main className="page wide"><h1>Leçons</h1>{STUDY.map((c) => <section key={c.name}><div className="head"><h2>{c.name}</h2><span className="soft">{count(c.ids)}</span></div><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}</main>
 const Endings = () => <main className="page wide"><h1>Finales</h1>{LAST.map((c) => <section key={c.name}><h2>Comprendre</h2><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}
   <section><h2>À toi de gagner</h2><p className="soft">Contre Stockfish à pleine force.</p><Path list={DRILLS.map((d) => ({ href: `#apprendre=finale/${d.id}`, name: d.name, ok: done().includes('finale-' + d.id) }))} /></section></main>
 const after = (sans: string[]) => { const g = new Chess(); sans.forEach((m) => g.move(m)); return g.fen() }

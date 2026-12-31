@@ -6,9 +6,11 @@ import { Badge, CoachCard, Explain, Goal, Summary, trackOf, Welcome, type Shown 
 import { Engine } from './engine'
 import { keep } from './history'
 import { Steps } from './Steps'
-import { Tools } from './Tools'
+import { Bar, Tools } from './Tools'
+import { Seat, useMe } from './Seat'
+import { Avatar } from './Avatar'
 import { EvalBar, Factors, type Eval } from './EvalBar'
-import { Clocks, PACES, type Pace } from './Clocks'
+import { PACES, useClocks, type Pace } from './Clocks'
 import { End } from './End'
 import { coach, COACHS, habit, line, named as coachOf } from './coachs'
 import { Face, Says, Talk, Mute, Written } from './Coach'
@@ -29,7 +31,7 @@ import { play } from './sound'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 /** `level` : Elo de l'ordinateur. Absent : partie à deux sur le même écran. */
-type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id?: number; time?: Pace; lost?: 'w' | 'b'; quit?: boolean
+type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id?: number; time?: Pace; lost?: 'w' | 'b'; quit?: boolean; drawn?: boolean
   /** Classée : l'Elo change, et le coach n'aide pas. */
   rated?: boolean }
 type Notes = Record<string, Line[]>
@@ -59,11 +61,14 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
   const g = useMemo(() => replay(sans), [sans])
   const moves = useMemo(() => g.history({ verbose: true }) as Move[], [g])
   // Au temps : perdu, sauf si l'adversaire n'a plus que son roi.
-  const bare = !!game?.lost && !game.quit && g.board().flat().filter((p) => p && p.color !== game.lost).length === 1
-  const st = review ? { over: true, text: review.result } : game?.quit && game.lost ? { over: true, text: game.level !== undefined ? 'Tu as abandonné.' : `Les ${game.lost === 'w' ? 'Blancs' : 'Noirs'} ont abandonné.` } : game?.lost ? { over: true, text: bare ? 'Temps écoulé, mais il ne reste qu’un roi : partie nulle.' : `Temps écoulé. Les ${game.lost === 'w' ? 'Noirs' : 'Blancs'} ont gagné.` } : status(g)
+  const bare = !!game?.drawn || !!game?.lost && !game.quit && g.board().flat().filter((p) => p && p.color !== game.lost).length === 1
+  const st = review ? { over: true, text: review.result } : game?.drawn ? { over: true, text: 'Nulle par accord.' } : game?.quit && game.lost ? { over: true, text: game.level !== undefined ? 'Tu as abandonné.' : `Les ${game.lost === 'w' ? 'Blancs' : 'Noirs'} ont abandonné.` } : game?.lost ? { over: true, text: bare ? 'Temps écoulé, mais il ne reste qu’un roi : partie nulle.' : `Temps écoulé. Les ${game.lost === 'w' ? 'Noirs' : 'Blancs'} ont gagné.` } : status(g)
   /** Suite essayée par le joueur, à côté de la partie. */
   const [trial, setTrial] = useState<{ fen: string; first?: { from: Square; to: Square; promotion?: string } }>()
-  const who = coach().name
+  const who = coach().name, self = useMe(), [more, setMore] = useState(false)
+  /** Nulle proposée au coach : à quel coup, puis ce qu'il en dit. */
+  const [offer, setOffer] = useState<{ n: number; no?: string }>()
+  const time = useClocks(game?.id ?? 0, review ? undefined : game?.time, sans.length, !st.over, (lost) => game && setGame({ ...game, lost }))
   const [closed, setClosed] = useState<number>() // menu de fin déjà fermé
   const live = ply === sans.length
   const last = moves[ply - 1]
@@ -100,7 +105,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
   // Analyse : d'abord la position affichée, puis celles qui manquent encore au coach.
   const keys = useMemo(() => [''].concat(moves.map((_, i) => moves.slice(0, i + 1).map((m) => m.lan).join(' '))), [moves])
   const hints = hint.key === fen ? hint.n : 0
-  const wanted = !game || (s.bar === 'off' && !s.coach && !hints) ? -1
+  const wanted = !game || (s.bar === 'off' && !s.coach && !hints && !offer) ? -1
     : s.coach && ply && !notes[keys[ply - 1]] ? ply - 1 : !notes[keys[ply]] ? ply : s.coach ? keys.findLastIndex((k) => !notes[k]) : -1
   const target = wanted < 0 ? undefined : keys[wanted]
   useEffect(() => {
@@ -122,6 +127,16 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
   const lastEv = useRef<Eval>(undefined)
   if (fresh) lastEv.current = fresh
   const ev = fresh ?? lastEv.current
+
+  // Le coach accepte la nulle si la partie est avancée et qu'il n'est pas mieux.
+  const asked = offer?.n === sans.length && !offer.no, judgedNow = notes[keys[sans.length]]?.[0]
+  useEffect(() => {
+    if (!asked || !judgedNow || !game) return
+    const mine = sans.length % 2 ? negate(judgedNow.score) : judgedNow.score, his = 'mate' in mine ? (mine.mate > 0 ? 1 : -1) * 9999 * (game.me === 'w' ? -1 : 1) : mine.cp * (game.me === 'w' ? -1 : 1)
+    if (sans.length < 40) setOffer({ n: sans.length, no: 'Il est encore tôt pour partager. Jouons un peu plus, je te répondrai vraiment après vingt coups.' })
+    else if (his > 40) setOffer({ n: sans.length, no: 'Non merci. Je préfère ma position, continuons.' })
+    else { setOffer(undefined); setGame({ ...game, drawn: true }) }
+  }, [asked, judgedNow]) // eslint-disable-line
 
   // Un verdict ne change plus une fois rendu : on le garde en mémoire.
   const cache = useRef(new Map<string, Verdict>())
@@ -200,7 +215,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
     if (!review) keep({ id: game.id ?? 0, sans, me: game.level === undefined ? undefined : game.me, level: game.level, result: st.text })
   }, [st.over, sans]) // eslint-disable-line
 
-  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setShown(undefined); setNews([]); setClosed(undefined); setGame(game && { ...game, helped: true, lost: undefined, quit: undefined }) }
+  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setShown(undefined); setNews([]); setClosed(undefined); setGame(game && { ...game, helped: true, lost: undefined, quit: undefined, drawn: undefined }) }
   /** Rejouer depuis un coup passé : la suite d'avant est remplacée. */
   const branch = (m: Parameters<typeof g.move>[0]) => {
     const kept = sans.slice(0, ply), at = replay(kept), done = at.move(m)
@@ -247,39 +262,52 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
   if (trial) return <Free key={trial.fen + trial.first?.to} s={s} set={set} start={trial.fen} first={trial.first} flipped={flipped}
     back={<div className="coach return"><button className="main" onClick={() => setTrial(undefined)}>Revenir à ma partie</button></div>} />
 
+  const mePlayer = player(), names2 = review?.names
+  const seat = (c: 'w' | 'b') => {
+    const shared = { side: c, s, moves: moves.slice(0, ply), time: time?.(c) }, i = c === 'w' ? 0 : 1
+    if (names2) { const n = names2[i], mine = n === 'Toi' || (!!self.flag && n === self.name); return <Seat {...shared} name={mine ? self.name : n} flag={mine ? self.flag : undefined} face={mine ? <Avatar src={self.photo} name={self.name} /> : n === 'Coach' ? <Face /> : undefined} /> }
+    if (!vs) return <Seat {...shared} name={c === 'w' ? 'Blancs' : 'Noirs'} face={<span className={'camp ' + c} aria-hidden />} />
+    return c === game.me ? <Seat {...shared} name={self.name} flag={self.flag} sub={mePlayer?.elo} face={<Avatar src={self.photo} name={self.name} />} />
+      : <Seat {...shared} name={who} flag="fr" sub={eloOf(game.level!)} face={<Face />} />
+  }
+  const quit = () => { if (sans.length < 2) { cut(0); setGame(null) } else { setPly(sans.length); setGame({ ...game, lost: vs ? game.me : g.turn(), quit: true }) } }
   return (
-    <main className={'play' + (!game ? ' idle' : '') + (s.bar === 'off' || !game ? ' nobar' : '')}>
-      {s.bar !== 'off' && game && <EvalBar ev={shown ? undefined : ev} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} classic={facing} me={vs ? game.me : undefined} plain />}
-      {track ? (
-        <Board peek="all" onMove={shown!.track === 'mech' || (facing && game.rated) ? undefined : (m) => attempt(shown!.step ? track.moves[shown!.step - 1].after : track.fen, m)} fen={shown!.step ? track.moves[shown!.step - 1].after : track.fen} flipped={flipped} s={s}
-          last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
-          arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' && shown!.step % 2 === 0 }} />
-      ) : (
-        <Board fen={fen} last={last} flipped={flipped} s={s} own={facing && live ? game.me : undefined}
-          onMove={!game || review ? undefined : live ? (!st.over && !thinking ? add : undefined) : free && (!vs || turn === game.me) ? branch : undefined} peek={game ? 'all' : undefined}
-          warn={care?.squares}
-          hint={tip && hints > 1 ? (tip.slice(0, 2) as Square) : undefined}
-          arrow={tip && hints > 2 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
-          badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
-      )}
+    <main className={'play game' + (s.bar === 'off' ? ' nobar' : '') + (!vs || review || game.time ? ' seats' : '') + (st.over ? ' done' : '')}>
+      <Bar title={review ? 'Partie revue' : vs ? who : 'Face à face'} sub={game.level === undefined ? undefined : `${eloOf(game.level)} Elo, ${game.rated ? 'classée' : 'non classée'}`} />
+      {s.bar !== 'off' && <EvalBar ev={shown ? undefined : ev} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} classic={facing} me={vs ? game.me : undefined} plain />}
+      <div className="table">
+        {seat(flipped ? 'w' : 'b')}
+        {track ? (
+          <Board peek="all" onMove={shown!.track === 'mech' || (facing && game.rated) ? undefined : (m) => attempt(shown!.step ? track.moves[shown!.step - 1].after : track.fen, m)} fen={shown!.step ? track.moves[shown!.step - 1].after : track.fen} flipped={flipped} s={s}
+            last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
+            arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' && shown!.step % 2 === 0 }} />
+        ) : (
+          <Board fen={fen} last={last} flipped={flipped} s={s} own={facing && live ? game.me : undefined}
+            onMove={review ? undefined : live ? (!st.over && !thinking ? add : undefined) : free && (!vs || turn === game.me) ? branch : undefined} peek="all"
+            warn={care?.squares}
+            hint={tip && hints > 1 ? (tip.slice(0, 2) as Square) : undefined}
+            arrow={tip && hints > 2 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
+            badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
+        )}
+        {seat(flipped ? 'b' : 'w')}
+      </div>
       <aside>
+        <div className="voice">
         {shown ? (
           <Explain shown={shown} set={setShown} onTry={facing && game.rated ? undefined : () => attempt(shown.step ? track!.moves[shown.step - 1].after : track!.fen)} onReplay={!free ? undefined : () => cut(mineAt - 1)} onClose={() => { setShown(undefined); setPly(sans.length) }} />
         ) : (
           <>
-            <div>
+            <div className={'headline' + (vs && !st.over ? ' plain' : '')}>
               <p className="status" role="status">{text}</p>
-              {game.level !== undefined && <p className="soft">{who}, {eloOf(game.level)} Elo, {game.rated ? 'classée' : 'non classée'}</p>}
               {extra}
             </div>
-            {game.time && !review && <Clocks key={game.id} id={game.id ?? 0} pace={game.time} n={sans.length} on={!st.over} first={game.me === 'w' ? 'b' : 'w'} names={vs ? (game.me === 'w' ? { w: 'Toi', b: who } : { w: who, b: 'Toi' }) : { w: 'Blancs', b: 'Noirs' }} onFlag={(lost) => setGame({ ...game, lost })} />}
-            {names && (names.w || names.b) && (
-              <dl className="names">{([game.me, game.me === 'w' ? 'b' : 'w'] as const).map((c) => <div key={c} className={names[c] ? '' : 'soft'}><dt>{review ? review.names[c === 'w' ? 0 : 1] : c === game.me ? 'Toi' : who}</dt><dd>{names[c] ?? 'coup sans nom connu'}</dd></div>)}</dl>
-            )}
+            {names && names[game.me] && !st.over && <p className="soft opening">{names[game.me]}</p>}
             {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page ou essaie un navigateur plus récent.</p>}
             {over && s.coach && sans.length > 0 ? (
               <Summary all={judged} onGo={setPly} lines={keys.map((k) => notes[k])} me={vs ? game.me : undefined} helped={!!game.helped} news={news}
                 names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', who] : [who, 'Toi']) : ['Blancs', 'Noirs']} />
+            ) : offer?.n === sans.length && live && !st.over ? (
+              <section className="coach" aria-live="polite"><Says key={offer.no} mood="calm" quiet><Talk quiet>{offer.no ?? 'Une nulle ? Laisse-moi regarder la position.'}</Talk></Says></section>
             ) : tip ? (
               <section className="coach" aria-live="polite"><Says key={hints} mood="calm"><Talk keep={3} small={hints < 3 ? line('hint', hints - 1) : undefined}>{hints < 3 ? clue(new Chess(fen).move(tip), hints) : reason(new Chess(fen).move(tip), undefined, game.me).replace('Tu joues', 'Je jouerais')}</Talk></Says></section>
             ) : !seen ? facing && s.coach && <Welcome elo={eloOf(game.level!)} streak={flame().n} care={care?.text} /> : (
@@ -287,42 +315,48 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
                 streak={streaks(judged.slice(0, mineAt).filter((x) => x.move.color === seen.move.color)).now}
                 onExplain={() => { if (why) { setShown({ x: why, track: 'punish', step: 0 }); scrollTo({ top: 0, behavior: 'smooth' }) } }} />
             )}
+          </>
+        )}
+        </div>
+        {!shown && <>
+          <div className={'extra' + (more ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('.tools > *') || e.target === e.currentTarget) setMore(false) }}><div className="sheet">
+            <button className="shut" onClick={() => setMore(false)}>Fermer</button>
             {sans.length > 0 && (
-              <>
-                <ol className="moves" ref={list}>
-                  {sans.map((m, i) => (
-                    <li key={i}>
-                      {i % 2 === 0 && <span>{i / 2 + 1}.</span>}
-                      <button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}{s.coach && mark(judged[i])}</button>
-                    </li>
-                  ))}
-                </ol>
-              </>
+              <ol className="moves" ref={list}>
+                {sans.map((m, i) => (
+                  <li key={i}>
+                    {i % 2 === 0 && <span>{i / 2 + 1}.</span>}
+                    <button aria-current={i === ply - 1 || undefined} onClick={() => setPly(i + 1)}>{french(m)}{s.coach && mark(judged[i])}</button>
+                  </li>
+                ))}
+              </ol>
             )}
-            <div className="acts">
-            {sans.length > 0 && <Steps at={ply} end={sans.length} go={setPly} />}
-            {!review && !st.over && <Tools onQuit={() => { if (sans.length < 2) { cut(0); setGame(null) } else { setPly(sans.length); setGame({ ...game, lost: vs ? game.me : g.turn(), quit: true }) } }}
-              onHint={vs && free ? () => { setHint({ key: fen, n: hints + 1 }); setGame({ ...game, helped: true }) } : undefined} hints={hints} busy={!asking}
-              onBack={free && ply > (vs && game.me === 'b' ? 1 : 0) ? undo : undefined} />}
             <div className="tools">
               {st.over && !review && <button className="main" onClick={() => { cut(0); setGame(null) }}><Icon name="plus" />Nouvelle</button>}
               {st.over && !review && free && sans.length > 0 && <button onClick={undo}><Icon name="undo" />Reprendre</button>}
               {(vs || review) && !(facing && game.rated) && sans.length > 0 && !st.over && !thinking && <button onClick={() => attempt(fen)}><Icon name="fork" />Tester</button>}
               <button onClick={() => (vs || review ? setGame({ ...game, flip: !game.flip }) : set({ side: flipped ? 'w' : 'b' }))}><Icon name="flip" />Tourner</button>
               {st.over && sans.length > 0 && <a className="button" href={`#libre=${encodeURIComponent(fen)}`}><Icon name="search" />Explorer</a>}
-              {review && <button onClick={onClose}>Autres parties</button>}
+              {review && <button onClick={onClose}><Icon name="list" />Mes parties</button>}
             </div>
-            </div>
-            {s.bar !== 'off' && sans.length > 0 && vs && <Factors ev={ev} me={game.me} />}
-          </>
-        )}
+            {s.bar !== 'off' && sans.length > 0 && vs && <details className="edge"><summary>Qui a l’avantage, et pourquoi ?</summary><Factors ev={ev} me={game.me} /></details>}
+          </div></div>
+          {sans.length > 0 && <div className="walk"><Steps at={ply} end={sans.length} go={setPly} /></div>}
+          {!review && !st.over && <Tools start={sans.length < 2} onQuit={quit}
+            onDraw={vs ? (live && !thinking && !asked ? () => setOffer({ n: sans.length }) : undefined) : () => { setPly(sans.length); setGame({ ...game, drawn: true }) }}
+            onHint={vs && free ? () => { setHint({ key: fen, n: hints + 1 }); setOffer(undefined); setGame({ ...game, helped: true }) } : undefined} hints={hints} busy={!asking}
+            onBack={free && ply > (vs && game.me === 'b' ? 1 : 0) ? undo : undefined}>
+            {ply < sans.length && <button className="phone" onClick={() => setPly(ply + 1)}><Icon name="redo" />Avancer</button>}
+            <button className="phone" aria-expanded={more} onClick={() => setMore(true)}><Icon name="more" />Plus</button>
+          </Tools>}
+        </>}
       </aside>
       {over && !review && game && closed !== game.id && sans.length > 1 && (
         <End title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${who} a gagné` : 'Tu as gagné !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} ont gagné`}
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
           all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
-          <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, id: Date.now(), me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
+          <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, drawn: undefined, id: Date.now(), me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>
       )}
@@ -360,8 +394,8 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
   )
   if (two) return (
     <div className="setup">
-      <h1>À deux sur cet écran</h1>
-      <p>Chacun joue à son tour. Le plateau peut tourner après chaque coup : ça se règle dans les <a href="#parametres">paramètres</a>.</p>
+      <h1>Face à face</h1>
+      <p>Deux joueurs, un seul écran : chacun joue à son tour. Le plateau peut tourner après chaque coup : ça se règle dans les <a href="#parametres">paramètres</a>.</p>
       {paces}
       <button className="main big" onClick={start}>Commencer</button>
       <a href="#jouer">Plutôt contre le coach</a>
@@ -372,8 +406,8 @@ function Setup({ coach, guide, set, two, resume, onStart }: { coach: boolean; gu
   return (
     <div className="setup wide">
       <section className="stage">
-        <div className="meet-coach"><button className="again-say" aria-label={`Écouter ${who.name}`} title="Écouter" onClick={() => speak(who.hello, who.id)}><Face who={who.id} mood="happy" live /></button><blockquote key={who.id}><Written>{who.hello}</Written></blockquote><Mute who={who.id} /></div>
-        <div className="about"><h1>{who.name}, <span>{who.title[0].toLowerCase() + who.title.slice(1)}</span></h1><p>{who.trait}. Style de jeu : {STYLE[who.taste].toLowerCase()}. Ouvertures : {pool.join(', ')}.{!voiced(who.id) && ' Sa voix n’est pas encore enregistrée.'}</p></div>
+        <div className="meet-coach"><button className="again-say" aria-label={`Écouter ${who.name}`} title="Écouter" onClick={() => speak(who.hello, who.id)}><Face who={who.id} mood="happy" live hi /></button><blockquote key={who.id}><Written>{who.hello}</Written></blockquote><Mute who={who.id} /></div>
+        <div className="about" key={who.id}><h1>{who.name}, <span>{who.title[0].toLowerCase() + who.title.slice(1)}</span></h1><p>{who.trait}. Style de jeu : {STYLE[who.taste].toLowerCase()}. Ouvertures : {pool.join(', ')}.{!voiced(who.id) && ' Sa voix n’est pas encore enregistrée.'}</p></div>
         <div className="coaches" role="group" aria-label="Choisis ton coach">{COACHS.map((c) => <button key={c.id} aria-pressed={c.id === who.id} onClick={() => { set({ guide: c.id }); speak(c.hello, c.id) }}><Face who={c.id} />{c.name}</button>)}</div>
       </section>
       <section className="setup form">

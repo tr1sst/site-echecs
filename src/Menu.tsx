@@ -15,7 +15,7 @@ const MENU: Top[] = [
     { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
     { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
     { href: '#tournois', name: 'Tournois', sub: 'Tous les soirs dès 19 h', icon: 'cup' },
-    { href: '#jouer=deux', name: 'À deux ici', sub: 'Chacun son tour sur cet écran', icon: 'duo', on: clearOver }] },
+    { href: '#jouer=deux', name: 'Face à face', sub: 'Deux joueurs, un seul écran', icon: 'duo', on: clearOver }] },
   { id: 'exercices', name: 'Exercices', icon: 'puzzle', color: '#7c5be6', items: [
     { href: '#problemes', name: 'Problèmes', sub: 'Trouve le meilleur coup', icon: 'puzzle', on: all },
     { href: '#problemes=jour', name: 'Problème du jour', sub: 'Le même pour tout le monde', icon: 'bulb' },
@@ -23,7 +23,7 @@ const MENU: Top[] = [
     { href: '#jeux', name: 'Jeux', sub: 'Sprint, mémoire, huit dames…', icon: 'play' }] },
   { id: 'apprendre', name: 'Apprendre', icon: 'book', color: '#c2762f', items: [
     { href: '#regles', name: 'Les règles', sub: 'Pour débuter', icon: 'rules' },
-    { href: '#apprendre=lecons', name: 'Leçons', sub: 'Tactique et stratégie', icon: 'book' },
+    { href: '#apprendre=lecons', name: 'Mon parcours', sub: 'De petites leçons, dans l’ordre', icon: 'book' },
     { href: '#apprendre=ouvertures', name: 'Ouvertures', sub: 'Bien démarrer la partie', icon: 'fork' },
     { href: '#apprendre=finales', name: 'Finales', sub: 'Gagner quand il reste peu de pièces', icon: 'cup' }] },
   { id: 'regarder', name: 'Regarder', icon: 'eye', color: '#dd4f86', items: [

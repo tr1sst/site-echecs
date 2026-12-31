@@ -17,7 +17,7 @@ export const star = (e: Entry) => { const s = stars(); save('favoris', s.some((x
 
 const local = (): Entry[] => past().map((p) => {
   const names: [string, string] = p.level === undefined ? ['Blancs', 'Noirs'] : p.me === 'w' ? ['Toi', 'Coach'] : ['Coach', 'Toi']
-  return { id: String(p.id), at: p.id, names, kind: p.level === undefined ? 'À deux' : `Coach, ${eloOf(p.level)} Elo`, review: { id: String(p.id), sans: p.sans, me: p.me, names, result: p.result } }
+  return { id: String(p.id), at: p.id, names, kind: p.level === undefined ? 'Face à face' : `Coach, ${eloOf(p.level)} Elo`, review: { id: String(p.id), sans: p.sans, me: p.me, names, result: p.result } }
 })
 
 /** Toutes les parties, les plus récentes d'abord. Celles en ligne arrivent un peu après. */

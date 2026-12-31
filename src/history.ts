@@ -9,8 +9,8 @@ export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) =>
 
 /** La partie laissée en cours sur cet écran, s'il y en a une. */
 export function running() {
-  const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b'; lost?: 'w' | 'b' } | null>('adversaire', null)
-  if (!sans.length || !a || a.lost) return
+  const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b'; lost?: 'w' | 'b'; drawn?: boolean } | null>('adversaire', null)
+  if (!sans.length || !a || a.lost || a.drawn) return
   try { const g = replay(sans); return status(g).over ? undefined : { fen: g.fen(), me: a.me, vs: a.level !== undefined, n: Math.ceil(sans.length / 2) } } catch { return }
 }
 /** Une partie déjà finie ne bloque pas l'écran de jeu. */

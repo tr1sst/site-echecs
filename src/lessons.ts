@@ -1,5 +1,6 @@
 import { Chess, validateFen } from 'chess.js'
 import { CHAPTERS, COURSES } from './cours'
+import { SMALL } from './petites'
 import { learnedToday } from './player'
 import { load, save } from './settings'
 
@@ -66,7 +67,7 @@ const FIRST: Lesson[] = [
 ]
 
 /** Toutes les leçons, dans l'ordre des chapitres. */
-export const LESSONS: Lesson[] = CHAPTERS.flatMap((c) => c.ids.map((id) => [...FIRST, ...COURSES].find((l) => l.id === id)!))
+export const LESSONS: Lesson[] = [...CHAPTERS.flatMap((c) => c.ids.map((id) => [...FIRST, ...COURSES].find((l) => l.id === id)!)), ...SMALL]
 
 export const done = () => load<string[]>('leconsfinies', [])
 export const finish = (id: string) => { learnedToday(); if (!done().includes(id)) save('leconsfinies', [...done(), id].slice(-500)) }

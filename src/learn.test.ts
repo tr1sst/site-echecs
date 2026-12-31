@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { units } from './parcours'
 import { check, LESSONS } from './lessons'
 import { QUIZ, RULES } from './regles'
 import { ALL, GAPS, OPENINGS, review } from './openings'
@@ -10,6 +11,11 @@ describe('apprendre', () => {
     for (const o of OPENINGS) for (const k of o.notes.keys()) expect(o.lines.some((l) => l.moves.join(' ').startsWith(k))).toBe(true)
   })
   it('toutes les leçons sont valides', () => { for (const l of LESSONS) expect(check(l), l.title).toEqual(l) })
+  it('chaque leçon a une seule place dans le parcours', () => {
+    const ids = units().flatMap((u) => u.nodes.map((n) => n.id))
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const l of [...LESSONS, ...RULES]) expect(ids, l.id).toContain(l.id)
+  })
   it('toutes les règles et le défi sont jouables', () => {
     for (const l of RULES) expect(check(l), l.title).toEqual(l)
     for (const q of QUIZ) if (q.move) expect(new Chess(q.fen).move(q.move).san).toBe(q.move); else expect(q.choices![q.good!]).toBeTruthy()

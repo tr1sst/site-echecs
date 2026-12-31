@@ -2,7 +2,8 @@ import { Chess } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
 import { cadence, signedIn } from './games'
-import { begin, running } from './history'
+import { useMe } from './Seat'
+import { begin, clearOver, running } from './history'
 import { Icon } from './Icon'
 import { hasServer } from './lock'
 import { Cell, Mini } from './Mini'
@@ -65,21 +66,31 @@ function Again() {
   return <a className="way again" href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}><Art name="encore" /><span><strong>Refais l’histoire</strong><small>Une de tes erreurs, avec les {black ? 'Noirs' : 'Blancs'}</small></span></a>
 }
 
-/** Un vrai échiquier dès l'arrivée : jouer un coup lance la partie. */
+const QUICK = [[180, 0], [600, 0], [60, 0]]
+/** Un vrai échiquier dès l'arrivée, et de quoi jouer en un clic. */
 function Start({ s, me }: { s: Settings; me: Player }) {
-  const game = running(), who = coach(), level = Math.max(MIN, Math.min(MAX, Math.round(me.elo / 50) * 50)), pace = load<{ base?: number; inc?: number }>('rythme', {}), rated = load('classee', false)
+  const game = running(), who = coach(), level = Math.max(MIN, Math.min(MAX, Math.round(me.elo / 50) * 50)), self = useMe()
+  const [pace, setPace] = useState(() => ({ base: 600, inc: 0, rated: true, ...load<{ base?: number; inc?: number; rated?: boolean }>('rythme', {}) }))
+  const chips = QUICK.some(([b, i]) => b === pace.base && i === pace.inc) ? QUICK : [[pace.base, pace.inc], ...QUICK.slice(0, 2)]
+  const go = () => begin(level, load<'w' | 'b' | '?'>('couleur', 'w') === 'b' ? 'b' : 'w')
   const board = <Board fen={game?.fen ?? new Chess().fen()} flipped={game?.me === 'b' && game.vs} s={{ ...s, coords: false }} onMove={game ? undefined : (m) => begin(level, 'w', new Chess().move(m).san)} />
   return (
     <section className="start">
       {game ? <a className="resume" href="#jouer" aria-label="Reprendre ta partie">{board}</a> : board}
-      <div>
-        <div className="foe"><Face mood="happy" live /><span><strong>{game ? 'Ta partie t’attend' : 'Joue ton premier coup'}</strong><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${who.name}` : 'à deux'}` : `${who.name} te répond, à ${level} Elo.`}</small></span></div>
-        {game ? <a className="button main big" href="#jouer">Reprendre</a> : <button className="main big" onClick={() => begin(level, load<'w' | 'b' | '?'>('couleur', 'w') === 'b' ? 'b' : 'w')}>Jouer contre {who.name}</button>}
-        {!game && <p className="soft small">Partie {rated ? 'classée' : 'non classée'}. <a href="#coach">Changer les réglages</a></p>}
-        {hasServer && <div className="quick">
-          <a className="button" href="#en-ligne=vite"><Icon name="globe" /><span>En ligne<small>{cadence(pace.base ?? 600, pace.inc ?? 0)}, tout de suite</small></span></a>
-          <a className="button" href="#amis"><Icon name="friend" /><span>Un ami<small>Pseudo ou lien</small></span></a>
+      <div className="panel">
+        <div className="foe"><Face mood="happy" live hi /><span><strong>{game ? 'Ta partie t’attend' : self.name === 'Toi' ? 'On joue ?' : `On joue, ${self.name} ?`}</strong><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${who.name}` : 'face à face'}` : `Joue un coup, ${who.name} te répond.`}</small></span></div>
+        {game && <a className="button main big" href="#jouer">Reprendre</a>}
+        {hasServer && <div className="online">
+          <h2>Jouer en ligne</h2>
+          <div className="chips" role="group" aria-label="Temps par joueur">{chips.map(([base, inc]) => <button key={base + '+' + inc} aria-pressed={pace.base === base && pace.inc === inc} onClick={() => { const n = { ...load('rythme', {}), ...pace, base, inc }; setPace(n); save('rythme', n) }}>{inc ? cadence(base, inc) : `${base === 30 ? '½' : base / 60} min`}</button>)}</div>
+          <a className={'button big' + (game ? '' : ' main')} href="#en-ligne=vite">Commencer la partie<small>{pace.rated ? 'classée' : 'amicale'}{signedIn() ? '' : ', avec un compte'}</small></a>
         </div>}
+        <div className="choices">
+          {!game && <button onClick={go}><Icon name="bot" color="#3f74f2" />Contre {who.name}<small>{level}</small></button>}
+          <a href="#coach"><Icon name="coach" color="#c2762f" />Choisir mon coach</a>
+          {hasServer && <a href="#amis"><Icon name="friend" color="#dd4f86" />Avec un ami</a>}
+          <a href="#jouer=deux" onClick={clearOver}><Icon name="duo" color="#1c97a4" />Face à face</a>
+        </div>
       </div>
     </section>
   )
@@ -88,15 +99,10 @@ function Start({ s, me }: { s: Settings; me: Player }) {
 export function Home({ s }: { s: Settings }) {
   const [first, setFirst] = useState(!player())
   if (first) return <First onDone={() => setFirst(false)} />
-  const me = player()!, later = due().length, h = new Date().getHours(), who = load('pseudo', ''), photo = load('photo', '')
+  const me = player()!, later = due().length
   return (
     <main className="home">
-      <header>
-        {photo && <a href="#parametres" aria-label="Ta photo"><img className="mine" src={photo} alt="" /></a>}
-        <h1>{h < 5 || h > 17 ? 'Bonsoir' : 'Bonjour'}{who && ` ${who}`}</h1>
-        <Week />
-        <a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a>
-      </header>
+      <h1 className="hush">Accueil</h1>
       <div className="board-home">
         <div className="main-col">
           <Start s={s} me={me} />
@@ -107,6 +113,7 @@ export function Home({ s }: { s: Settings }) {
           <Again />
         </div>
         <div className="side-col">
+          <header><Week /><a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a></header>
           <Daily />
           <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
         </div>

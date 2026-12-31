@@ -14,12 +14,33 @@ export function Written({ children }: { children: string }) {
   useLayoutEffect(() => write(ref.current!, children), [children])
   return <span ref={ref}>{children}</span>
 }
-export const COLOR: Record<string, string> = { ines: '#8fb6dc', marcel: '#a9c79a', yuna: '#7fd6cb', octave: '#f0bf86', amara: '#bda4ee' }
 
+export const COLOR: Record<string, string> = { ines: '#8fb6dc', marcel: '#a9c79a', yuna: '#7fd6cb', octave: '#f0bf86', amara: '#bda4ee' }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || load<{ speed?: number }>('reglages', {}).speed === 0
 
-/** Le portrait du coach. `live` : il cligne des yeux et parle. */
-export function Face({ mood = 'calm', who = coach().id, live }: { mood?: Mood; who?: string; live?: boolean }) {
+/** La main qui salue, paume vers toi. Le hibou lève l'aile. */
+function Arm({ who }: { who: string }) {
+  const { arm: [cloth, cuff], skin: [skin, shade], mouth } = LOOKS[who]
+  if (!mouth) return (
+    <g className="arm" visibility="hidden"><g className="hand">
+      <path d="M58 200C70 120 62 20 26 -62C14 -90 -8 -104 -18 -98C-28 -92 -24 -76 -18 -64C-34 -72 -46 -64 -44 -50C-42 -38 -34 -30 -28 -24C-44 -28 -56 -18 -52 -4C-48 8 -38 14 -30 18C-46 18 -56 30 -50 44C-42 60 -26 66 -20 90C-12 124 -12 160 -10 200Z" fill={cuff} />
+      <path d="M56 200C62 130 54 40 22 -40C14 -58 2 -70 -4 -66C-10 -60 0 -40 4 -28C-8 -36 -20 -32 -18 -20C-16 -8 -4 0 2 8C-10 4 -22 10 -20 22C-16 40 4 46 8 74C14 116 12 160 12 200Z" fill={cloth} />
+      <path d="M20 -12C32 30 38 80 36 140M14 34C22 60 26 90 25 126" fill="none" stroke="#a9714d" strokeWidth="4" strokeLinecap="round" />
+    </g></g>
+  )
+  return (
+    <g className="arm" visibility="hidden">
+      <path d="M-25 22C-30 70 -22 130 -6 190H58C46 130 34 70 25 20Z" fill={cloth} /><path d="M-26 18C-8 28 10 28 27 16L29 34C10 45 -10 45 -28 36Z" fill={cuff} />
+      <g className="hand">
+        <path d="M-17 26C-17 8 -23 -2 -27 -16C-31 -34 -24 -47 -4 -48C16 -49 27 -38 25 -20C24 -6 17 6 17 25C8 31 -8 31 -17 26Z" fill={skin} />
+        <g fill="none" stroke={skin} strokeLinecap="round" strokeWidth="14.500"><path d="M-20 -34Q-30 -58 -38 -72" strokeWidth="13" /><path d="M-9 -40Q-15 -72 -19 -91" /><path d="M4 -41Q4 -76 4 -98" /><path d="M16 -37Q21 -68 25 -87" /><path d="M18 -8C32 -14 40 -26 47 -41" strokeWidth="15.500" /></g>
+        <g fill="none" stroke={shade} strokeLinecap="round" strokeWidth="2.600" style={{ filter: 'brightness(.86)' }}><path d="M-14 -45L-15 -53M-3 -47V-55M10 -45L12 -53" /><path d="M21 -8C8 -8 1 2 1 15" /><path d="M-23 -22C-10 -30 4 -30 15 -25" /></g>
+      </g>
+    </g>
+  )
+}
+/** Le portrait du coach. `live` : il cligne des yeux et parle. `hi` : il salue en arrivant (accueil et choix du coach seulement). */
+export function Face({ mood = 'calm', who = coach().id, live, hi }: { mood?: Mood; who?: string; live?: boolean; hi?: boolean }) {
   const box = useRef<HTMLSpanElement>(null), alive = useRef<Rig>(undefined), l = LOOKS[who], id = useId(), [moves] = useState(() => !!live && !still())
   useEffect(() => {
     if (!moves) return
@@ -50,6 +71,7 @@ export function Face({ mood = 'calm', who = coach().id, live }: { mood?: Mood; w
             </g>
           </svg>
         </span>
+        {hi && <svg viewBox="0 0 400 400" className="over"><Arm who={who} /></svg>}
       </span>
     </span>
   )
@@ -112,7 +134,6 @@ export function Says({ mood, children, quiet }: { mood?: Mood; children: ReactNo
     </div>
   )
 }
-export const tint = (who: string) => `color-mix(in srgb, ${COLOR[who]} 70%, #fff)`
 
 const KEY = /((?:[RDTFC][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|(?<![a-zà-ÿ])[a-h][1-8])(?:=[DTFC])?[+#]?(?![a-z0-9])|O-O(?:-O)?|mat forcé(?: en \d+ coups)?|échec et mat|tu (?:perds|gagnes) [^.,:;]+)/g
 const strong = (t: string) => t.split(KEY).map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))

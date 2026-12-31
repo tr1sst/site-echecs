@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Board } from './Board'
 import { useArrows } from './keys'
 import { VALUE } from './facts'
+import { Icon } from './Icon'
+import { Bar, Tools } from './Tools'
 import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
 import { lock } from './lock'
@@ -44,7 +46,7 @@ export function Online({ s, invite, social, cup, admin, quick }: { quick?: boole
     if (!user) return setMe(undefined)
     const { data, error } = await db.from('profiles').select().eq('id', user).maybeSingle()
     if (error) setError('Pas de réponse du serveur. Recharge la page.')
-    else { setMe(data); if (data) save('pseudo', data.pseudo) }
+    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country) } }
   }, [user])
   useEffect(() => { void refresh() }, [refresh])
   // Reprend la partie en cours, ou rejoint celle du lien d'invitation.
@@ -230,7 +232,6 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   const [note, setNote] = useState('')
   const [offline, setOffline] = useState(false)
   const [ply, setPly] = useState<number>()
-  const [sure, setSure] = useState(false)
   const [flip, setFlip] = useState(false)
   const [, tick] = useState(0)
   const version = useRef(-1)
@@ -298,7 +299,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return () => clearInterval(t)
   }) // recréé à chaque rendu pour lire les valeurs à jour
 
-  const act = (action: string, body = {}) => { setSure(false); setNote(''); return ask(action, { id, ...body }).then(fetchGame).catch((e) => { setNote(message(e)); setSent(undefined); return fetchGame() }) }
+  const act = (action: string, body = {}) => { setNote(''); return ask(action, { id, ...body }).then(fetchGame).catch((e) => { setNote(message(e)); setSent(undefined); return fetchGame() }) }
   const [copied, setCopied] = useState(false)
   useArrows(ply ?? sans.length, sans.length, (n) => setPly(n === sans.length ? undefined : n))
   if (!g) return <main className="page"><p className="soft">{offline ? 'Connexion perdue. Nouvel essai…' : 'Chargement de la partie…'}</p></main>
@@ -347,7 +348,8 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     )
   }
   return (
-    <main className="play nobar online">
+    <main className="play nobar online game seats">
+      <Bar title={g.cup ? 'Tournoi' : 'En ligne'} />
       <div className="table">
         {player(flipped ? 'w' : 'b')}
         <Board fen={last?.after ?? new Chess().fen()} last={last} flipped={flipped} s={s}
@@ -373,11 +375,11 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         {sans.length > 0 && (
           <ol className="moves">{sans.map((m, i) => <li key={i}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button aria-current={i === at - 1 || undefined} onClick={() => setPly(i + 1 === sans.length ? undefined : i + 1)}>{french(m)}</button></li>)}</ol>
         )}
-        <div className="row">
-          {!live && <button onClick={() => setPly(undefined)}>Revenir à la partie</button>}
-          <button onClick={() => setFlip(!flip)}>Retourner</button>
-          {active && sans.length >= 2 && (g.draw_by === mine ? <span className="soft">Nulle proposée</span> : g.draw_by !== foe && <button onClick={() => act('draw')}>Proposer nulle</button>)}
-          {active && <button className={sure ? 'main' : ''} onBlur={() => setSure(false)} onClick={() => (sure ? act('resign') : setSure(true))}>{sure ? 'Confirmer ?' : g.moves.length < 2 && !g.cup ? 'Annuler la partie' : 'Abandonner'}</button>}
+        {active && <Tools key={sans.length < 2 ? 0 : 1} start={g.moves.length < 2 && !g.cup} onQuit={() => void act('resign')} onDraw={sans.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
+        {active && g.draw_by === mine && <p className="soft">Nulle proposée. Ton adversaire peut l’accepter.</p>}
+        <div className="tools">
+          {!live && <button onClick={() => setPly(undefined)}><Icon name="skip" />Revenir</button>}
+          <button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button>
         </div>
         {!active && (
           <div className="row">

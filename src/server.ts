@@ -49,6 +49,11 @@ const account = async () => (await server!.auth.getSession()).data.session?.user
 const refuse = (e: { code?: string; message: string } | null) => {
   if (e) throw Error(e.code === '23503' ? 'Choisis d’abord ton pseudo dans Jouer, En ligne.' : e.code === '23505' ? 'C’est déjà fait.' : e.message.includes('trop de leçons') ? 'Tu as déjà publié 30 leçons. Retires-en une d’abord.' : 'Ça n’a pas marché. Réessaie dans un instant.')
 }
+/** Mon pseudo et mon pays. */
+export async function myself() {
+  const id = await account()
+  return id ? (await server!.from('profiles').select('pseudo, country').eq('id', id).maybeSingle()).data as { pseudo: string; country: string } | null : null
+}
 const LIST = 'id, title, author, p:profiles!lessons_author_fkey(pseudo)'
 export async function lessons() {
   if (!(await account())) return

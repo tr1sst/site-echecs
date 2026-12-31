@@ -7,15 +7,17 @@ export type Look = {
   eyes: [number, number, number, number, number]; skin: [string, string]; neck: number; brow: number
   /** Bouche : centre, demi-largeur, ouverture la plus grande, sourire, inclinaison ; couleur des lèvres. Le hibou a un bec. */
   mouth?: [number, number, number, number, number, number]; lip?: string
+  /** Manche et bord de manche ; pour le hibou, l'aile. */
+  arm: [string, string]
   /** Caractère : inclinaison (degrés), rotation de la tête, secondes entre deux gestes, souplesse (1 posé, 2 vif). */
   move: [number, number, number, number]
 }
 export const LOOKS: Record<string, Look> = {
-  ines: { eyes: [171, 228, 178, 17, 9], skin: ['#f1bd96', '#eeb48e'], neck: 293, brow: 153, mouth: [199, 244, 26, 24, 3, 0], lip: '#ab4450', move: [2.6, .7, 1.5, 1.5] },
-  marcel: { eyes: [170, 229, 180, 17, 8], skin: ['#eeb48d', '#e9ab84'], neck: 291, brow: 157, mouth: [199.5, 256, 18, 19, 1, 0], lip: '#b9545a', move: [3.6, .8, 2.2, .8] },
-  yuna: { eyes: [170, 230, 182, 18, 9], skin: ['#f6d2b4', '#f3cbaa'], neck: 284, brow: 153, mouth: [203, 238, 25, 22, 4, -9], lip: '#c04a58', move: [5.6, .95, 1.5, 1.3] },
-  octave: { eyes: [155, 245, 179, 33, 33], skin: ['#8f5a3a', '#7d4c30'], neck: 277, brow: 125, move: [6.4, 1, 1.9, 1.7] },
-  amara: { eyes: [170, 231, 179, 18, 10], skin: ['#915c3a', '#8a5636'], neck: 296, brow: 155, mouth: [200, 241, 30, 26, 6, 0], lip: '#a34653', move: [4.4, .95, 1.2, 1.6] },
+  ines: { eyes: [171, 228, 178, 17, 9], skin: ['#f1bd96', '#eeb48e'], neck: 293, brow: 153, mouth: [199, 244, 26, 24, 3, 0], lip: '#ab4450', arm: ['#345a8c', '#f4f1ea'], move: [2.6, .7, 1.5, 1.5] },
+  marcel: { eyes: [170, 229, 180, 17, 8], skin: ['#eeb48d', '#e9ab84'], neck: 291, brow: 157, mouth: [199.5, 256, 18, 19, 1, 0], lip: '#b9545a', arm: ['#6d8a5f', '#f4f1ea'], move: [3.6, .8, 2.2, .8] },
+  yuna: { eyes: [170, 230, 182, 18, 9], skin: ['#f6d2b4', '#f3cbaa'], neck: 284, brow: 153, mouth: [203, 238, 25, 22, 4, -9], lip: '#c04a58', arm: ['#1fa28f', '#17806f'], move: [5.6, .95, 1.5, 1.3] },
+  octave: { eyes: [155, 245, 179, 33, 33], skin: ['#8f5a3a', '#7d4c30'], neck: 277, brow: 125, arm: ['#8a5a3c', '#6e432b'], move: [6.4, 1, 1.9, 1.7] },
+  amara: { eyes: [170, 231, 179, 18, 10], skin: ['#915c3a', '#8a5636'], neck: 296, brow: 155, mouth: [200, 241, 30, 26, 6, 0], lip: '#a34653', arm: ['#7b58bd', '#69489f'], move: [4.4, .95, 1.2, 1.6] },
 }
 
 /* Le visage : une image que l'on déforme en douceur, au lieu de la faire pivoter d'un bloc. */
@@ -83,22 +85,25 @@ type Spring = [number, number]
 const go = (s: Spring, to: number, k: number, dt: number, z = 1) => { s[1] += ((to - s[0]) * k - s[1] * 2 * z * Math.sqrt(k)) * dt; s[0] += s[1] * dt }
 const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t) }
 
+const WAVE = 2.4
 export type Rig = { feel: (m: Mood) => void; end: () => void }
 /** Fait vivre un portrait à chaque image de l'écran : regard, tête, cheveux, sourcils, menton et lèvres. Posé : il parle, il ne fait pas de spectacle. */
 export function rig(root: HTMLElement, who: string, first: Mood): Rig {
   const l = LOOKS[who], q = <T extends Element>(s: string) => root.querySelector(s) as unknown as T
   const all = q<HTMLElement>('.bust'), body = q<HTMLElement>('.corps'), head = q<HTMLElement>('.tete'), full = q<HTMLImageElement>('.pleine'), bare = q<HTMLImageElement>('.nue')
-  const canvas = q<HTMLCanvasElement>('canvas'), lids = [...root.querySelectorAll<SVGElement>('.lid')], mouth = q<SVGGElement>('.lips'), beak = q<SVGGElement>('.jaw'), hold = [...root.querySelectorAll<SVGGElement>('.hold')]
+  const canvas = q<HTMLCanvasElement>('canvas'), lids = [...root.querySelectorAll<SVGElement>('.lid')], mouth = q<SVGGElement>('.lips'), beak = q<SVGGElement>('.jaw'), hold = [...root.querySelectorAll<SVGGElement>('.hold')], arm = q<SVGGElement>('.arm') as SVGGElement | null, hand = q<SVGGElement>('.hand') as SVGGElement | null
   const tilt = l.move[0] * .34, spin = l.move[1] * .42, every = l.move[2] * 1.7, quick = .7 + l.move[3] * .2, mid = l.eyes[2] + 22
   const s = { r: [0, 0], x: [0, 0], y: [0, 0], b: [0, 0], n: [0, 0], lean: [0, 0], hair: [0, 0], brow: [0, 0], jaw: [0, 0], inn: [1, 0], beat: [0, 0] } as Record<string, Spring>
   const lip: Spring[] = MOUTH['.'].map((v) => [v, 0])
+  let waving = arm ? -.35 : 9 // le salut commence un peu après l'arrivée
   let mood = first, to = { r: 0, x: 0, y: 0, brow: 0 }, side = Math.random() < .5 ? -1 : 1, next = .4, blink = .5, shut = -1, twice = false, last = performance.now(), t = Math.random() * 9, mix = 0, was = false, frame = 0, dead = false, loud = false
   let glass: ReturnType<typeof warp>
   const near = (a: number, b: number) => a + Math.random() * (b - a)
   void Promise.all([full.decode(), bare === full ? undefined : bare.decode()]).then(() => { if (dead) return; glass = warp(canvas, full, bare, l); if (glass) { root.classList.add('glass') } }).catch(() => {})
   const step = (at: number) => {
     frame = requestAnimationFrame(step)
-    const dt = Math.max(0, Math.min(.034, (at - last) / 1000)); last = at; t += dt; next -= dt; blink -= dt
+    const dt = Math.max(0, Math.min(.034, (at - last) / 1000)); last = at; t += dt; next -= dt; blink -= dt; waving += dt
+    const up = waving < 0 || waving > WAVE ? 0 : ease(waving / .5) * ease((WAVE - waving) / .5)
     const say = lips(who), live = say !== undefined, low = say?.toLowerCase() ?? '.', strong = live && say !== low
     if (live !== was) { was = live; next = live ? 0 : .5 }
     if (next < 0) {
@@ -115,7 +120,7 @@ export function rig(root: HTMLElement, who: string, first: Mood): Rig {
     const want = live && low !== '.' ? MOUTH[low] ?? MOUTH.l : MOUTH['.']
     for (let i = 0; i < 2; i++) {
       const h = dt / 2
-      go(s.r, to.r, k, h, .92); go(s.x, to.x, k * .9, h, .95); go(s.y, to.y, k * .9, h)
+      go(s.r, to.r - up * 2.2, k, h, .92); go(s.x, to.x, k * .9, h, .95); go(s.y, to.y, k * .9, h)
       go(s.beat, 0, 60, h, .8); go(s.lean, to.x * .5, 9 * quick, h); go(s.b, live ? .2 : 0, 14, h, .7)
       go(s.brow, to.brow, 90, h)
       go(s.hair, -s.r[1] * .16 - s.x[1] * .5, 55, h, .34); go(s.inn, 0, 95, h)
@@ -139,6 +144,13 @@ export function rig(root: HTMLElement, who: string, first: Mood): Rig {
     else beak.style.transform = `translateY(${(-13 + Math.max(0, lip[1][0]) * 17).toFixed(2)}px)`
     mouth.style.opacity = mix.toFixed(3)
     glass?.paint(tx, ty, s.brow[0] * 4.2, l.mouth ? s.jaw[0] : 0, s.hair[0], mix)
+    // Le bras monte, la main balance, les doigts suivent avec un léger retard.
+    if (arm && hand) {
+      const v = waving - .35, a = Math.sin(v * 7.6) * ease(v / .3) * up
+      arm.style.visibility = up > 0 ? 'visible' : 'hidden'
+      arm.setAttribute('transform', `translate(${(58 + (1 - up) * 62).toFixed(1)} ${(268 + (1 - up) * 215).toFixed(1)}) rotate(${(-4 + a * 8 + (1 - up) * 46).toFixed(2)})`)
+      hand.setAttribute('transform', `rotate(${(Math.sin(v * 7.6 - .75) * ease(v / .3) * 9 * up).toFixed(2)})`)
+    }
   }
   frame = requestAnimationFrame(step)
   return {
