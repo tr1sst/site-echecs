@@ -161,7 +161,7 @@ export function intent(m: Move): string | undefined {
   return p ? `Tu voulais sans doute ${p}.` : new Chess(m.before).isCheck() ? 'Tu devais répondre à l’échec.' : undefined
 }
 
-/** Ce que le coach fait remarquer avant ton coup : un danger réel, sinon un principe d'ouverture. Jamais la solution. */
+/** Ce qu'on fait remarquer avant ton coup : un danger réel, sinon un principe d'ouverture. Jamais la solution. */
 export function remind(fen: string): { text: string; squares: Square[] } | undefined {
   const g = new Chess(fen), me = g.turn()
   if (g.isCheck()) return { text: 'Tu es en échec. Trois façons d’en sortir : prendre la pièce qui attaque, bloquer sa route, ou déplacer ton roi.', squares: [] }

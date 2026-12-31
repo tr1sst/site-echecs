@@ -2,9 +2,9 @@ import { player } from './player'
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board, Marks } from './Board'
-import { Says, Talk, moodOf } from './Coach'
+import { Says, Talk, moodOf } from './Reflet'
 import { CATS, ended, explain, isError, judge } from './coach'
-import { Badge } from './CoachPanel'
+import { Badge } from './Panneau'
 import { describe } from './facts'
 import { Engine } from './engine'
 import { EvalBar, Factors, type Eval } from './EvalBar'
@@ -87,7 +87,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
   const known = useMemo(() => (explore && book ? g.moves({ verbose: true }).flatMap((m) => { const n = book.get(print(m.after)); return n ? [{ m, n }] : [] }) : []), [explore, book, g])
   const name = book && [...moves.slice(0, ply)].reverse().map((m) => book.get(print(m.after))).find(Boolean)
 
-  // Partie de légende : tant qu'on suit ses coups, le coach raconte. Un autre coup ouvre une variante, analysée comme d'habitude.
+  // Partie de légende : tant qu'on suit ses coups, le site raconte. Un autre coup ouvre une variante, analysée comme d'habitude.
   const told = !!story && sans.slice(0, ply).every((m, i) => m === story.sans[i]), astray = !!story && sans !== story.sans
   const said = !story || !told ? '' : ply ? comment(story.id, ply, last!, moves[ply - 2]) + (ply === story.sans.length ? ` ${story.end}` : '') : `${story.intro} ${TALES[story.id].why}`
   const [run, setRun] = useState(false), [tab, setTab] = useState<'coups' | 'idees' | 'avantage'>(story ? 'coups' : 'idees')
@@ -121,7 +121,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
         {story && <>
           <p className="status">{story.title} <span className="soft">{story.year}</span></p>
           {told && <Says mood={ply === story.peak ? 'wow' : ply === story.sans.length ? 'happy' : 'calm'}><div aria-live="polite"><Talk key={ply} keep={ply ? 4 : 2} small={ply ? `Coup ${Math.ceil(ply / 2)}, ${ply % 2 ? 'Blancs' : 'Noirs'}${ply === story.peak ? ' : le moment de légende' : ''}` : undefined}>{said}</Talk></div></Says>}
-          {told && ply === story.sans.length && <div className="care"><Talk keep={4} quiet>{`Pourquoi c’est une légende. ${TALES[story.id].why}`}</Talk></div>}
+          {told && ply === story.sans.length && <div className="care"><Talk keep={4}>{`Pourquoi c’est une légende. ${TALES[story.id].why}`}</Talk></div>}
           <div className="row">
             {astray ? <button className="main" onClick={home}>Revenir à la partie</button> : <button className="main" onClick={() => { if (ply === sans.length) setPly(0); setRun(!run) }}>{run ? 'Pause' : ply === sans.length ? 'Revoir' : 'Lecture'}</button>}
             {!astray && <button onClick={() => { setRun(false); setPly(story.peak - 1) }}>Moment clé</button>}

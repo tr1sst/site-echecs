@@ -1,15 +1,14 @@
 import { Chess, type Move } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
-import { CATS, explain, isError, LESSON, MECH, praise, say, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
-import { describe, motifs } from './facts'
+import { CATS, explain, isError, LESSON, MECH, type Cat, type Cause, type Explanation, type Track, type Verdict } from './coach'
+import { describe } from './facts'
+import type { When } from './double'
 import type { Line } from './levels'
-import { load, save } from './settings'
+import { save } from './settings'
 import { french } from './rules'
 import { slips, THEMES } from './puzzles'
-import { weakest } from './player'
 import { Steps } from './Steps'
-import { moodOf, Says, Talk } from './Coach'
-import { coach, line, quip } from './coachs'
+import { Says, Talk } from './Reflet'
 import { goal, streaks, type Judged } from './progress'
 
 /** Un dessin par catégorie, tous sur la même grille de 24. */
@@ -28,36 +27,17 @@ const MARK: Record<Cat, ReactNode> = {
 }
 export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
-export function CoachCard({ move, verdict, x, n, streak, news, care, onExplain, onBest, one }: {
-  /** Avec ton double : une phrase courte au plus, l'échiquier montre le reste. */
-  one?: string
-
-  /** Un danger sur l'échiquier, à dire à la place du compliment. */
-  care?: string
-  move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void; onBest?: () => void
+/** La note du coup joué, et une phrase courte au plus : l'échiquier montre le reste. */
+export function Note({ move, verdict, x, n, news, onExplain, onBest, one }: {
+  one?: string; move: Move; verdict?: Verdict; x?: Explanation; n: number; news: string[]; onExplain: () => void; onBest?: () => void
 }) {
-  const why = verdict && !isError(verdict.cat) && praise(move)
-  if (coach().id === 'double') return (
+  return (
     <section className="coach" aria-live="polite">
       {verdict ? <div key={n} className="said">
         <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
         {one && <p className="phrase">{one}</p>}
         {(x || onBest) && <div className="row">{x && <button className="main" onClick={onExplain}>Expliquer</button>}{onBest && <button onClick={onBest}>Voir le meilleur coup</button>}</div>}
       </div> : <p className="soft">Je regarde ton coup…</p>}
-      {news.map((x) => <p key={x} className="news">{x}</p>)}
-    </section>
-  )
-  return (
-    <section className="coach" aria-live="polite">
-      {verdict ? (
-        <div key={n} className="said">
-          <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span>{motifs(move).slice(0, 2).map((x) => <em key={x} className="motif">{x}</em>)}</p>
-          <Says mood={moodOf(verdict.cat)}><Talk small={quip(moodOf(verdict.cat), n)}>{x ? x.brief : `${say(verdict.cat, move, n)} ${care || why || ''}`.trim()}</Talk></Says>
-          {x && <button className="main" onClick={onExplain}>Expliquer</button>}
-          {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}
-          {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
-        </div>
-      ) : <Says mood="think"><p>{line('think')}</p></Says>}
       {news.map((x) => <p key={x} className="news">{x}</p>)}
     </section>
   )
@@ -108,26 +88,15 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
 }
 
 /** Avant le premier coup contre ton double : à quoi s'attendre, et comment lire l'échiquier. */
-export function Meeting({ known, enough, living, month }: { known: number; enough: number; living: boolean; month?: boolean }) {
+export function Meeting({ known, enough, living, when }: { known: number; enough: number; living: boolean; when?: When }) {
   return (
     <section className="coach">
-      <p className="phrase">{month ? 'Voici toi, il y a un mois.' : 'Il a ton niveau et tes habitudes.'} À toi de punir ses fautes.</p>
+      <p className="phrase">{when === 'mois' ? 'Voici toi, il y a un mois.' : when === 'demain' ? 'Voici toi en mieux.' : 'Il a ton niveau et tes habitudes.'} À toi de punir ses fautes.</p>
       {known < enough && <p className="fine">{known ? `Il ne connaît que ${known} de tes parties` : 'Il ne connaît encore aucune de tes parties'} : il te ressemblera vraiment à partir d’une vingtaine.</p>}
       {living && <ul className="signs"><li><i className="shake" />Ce qui tremble est en danger</li><li><i className="hot" />Une case qui chauffe est risquée</li><li><i className="good" />Un bon coup s’allume</li></ul>}
     </section>
   )
 }
-/** Le mot du coach avant le premier coup. Il se souvient des parties précédentes. */
-export function Welcome({ elo, streak, care }: { elo: number; streak: number; care?: string }) {
-  const w = weakest() as Cause | undefined, who = load('pseudo', '')
-  return (
-    <section className="coach">
-      <Says mood="happy"><Talk keep={4} small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${care ?? coach().hello}`}</Talk></Says>
-      <p className="fine">{w ? <>À travailler en ce moment : <b>{MECH[w].weak}</b>.</> : 'Je commente chacun de tes coups.'}{streak > 1 && ` ${streak}e jour de suite.`}</p>
-    </section>
-  )
-}
-
 const times = (n: number) => (n > 1 ? `${n} fois` : 'une fois')
 /** Le meilleur constat positif que les chiffres permettent. */
 export function strength(mine: Verdict[], top: number) {

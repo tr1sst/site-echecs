@@ -30,15 +30,18 @@ export function habits(j: Journal, games: number[], now: number): Partial<Record
 }
 
 export type Twin = { elo: number; games: Lines[]; known: number; rate: number; flaws: [Cause, number][]; top?: Cause }
-export function twin(month?: boolean): Twin {
+/** Quel toi : il y a un mois, aujourd'hui, ou en mieux (200 Elo de plus, moitié moins de fautes et plus ton point faible). */
+export type When = 'mois' | 'demain'
+export function twin(when?: When): Twin {
+  const month = when === 'mois', better = when === 'demain'
   const j = journal(), now = today() - (month ? AGO : 0), all = mine(), then = all.filter((g) => g.day <= now), games = then.length ? then : all
   const back = Object.keys(j).map(Number).filter((d) => d <= now && j[d].e).sort((a, b) => b - a)[0]
-  const elo = (month && j[back]?.e) || mirror(), h = habits(j, then.filter((g) => g.seen).map((g) => g.day), now), sum = Object.values(h).reduce((a, b) => a + b, 0)
+  const elo = ((month && j[back]?.e) || mirror()) + (better ? 200 : 0), h = habits(j, then.filter((g) => g.seen).map((g) => g.day), now), sum = Object.values(h).reduce((a, b) => a + b, 0)
   const k = sum ? Math.min(1, then.length / ENOUGH) : 0, base = COMMON.reduce((s, [, n]) => s + n, 0), w = new Map<Cause, number>()
   for (const [c, n] of COMMON) w.set(c, (n / base) * (1 - k))
   for (const c in h) w.set(c as Cause, (w.get(c as Cause) ?? 0) + (h[c as Cause]! / sum) * k)
   const own = Object.entries(h).sort((a, b) => b[1] - a[1])[0]
-  return { elo, games, known: then.length, rate: sum * k + usual(elo) * (1 - k), flaws: [...w].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]), top: own && own[1] >= 0.25 ? (own[0] as Cause) : undefined }
+  return { elo, games, known: then.length, rate: (sum * k + usual(elo) * (1 - k)) * (better ? 0.5 : 1), flaws: [...w].filter(([c, n]) => n > 0 && !(better && c === own?.[0])).sort((a, b) => b[1] - a[1]), top: own && own[1] >= 0.25 ? (own[0] as Cause) : undefined }
 }
 /** « Toi d'il y a un mois » n'existe que si le site te suivait déjà. Sinon : le jour où il arrivera. */
 export function monthAgo(): { ready: boolean; from: number } {

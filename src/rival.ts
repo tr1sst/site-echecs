@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js'
 import { exchange, VALUE } from './facts'
 import { choose, type Level, type Line } from './levels'
 
-/** Ce qu'un coach aime jouer. */
+/** Une façon de jouer. */
 export type Taste = 'attack' | 'solid' | 'trade' | 'pawns' | 'none'
 const FILES = 'abcdefgh'
 

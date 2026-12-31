@@ -34,10 +34,11 @@ const fromMail = /[#&](access_token|error)/.test(location.hash)
 
 function App() {
   const [s, set] = useSettings()
-  const [page, setPage] = useState(location.hash)
+  const [page, setPage] = useState(location.hash === '#coach' ? '#double' : location.hash)
   useEffect(() => {
     const f = () => {
       if (fromMail && !location.hash) history.replaceState(null, '', '#en-ligne')
+      if (location.hash === '#coach') history.replaceState(null, '', '#double') // ancienne adresse
       setPage(location.hash); scrollTo(0, 0)
     }
     addEventListener('hashchange', f)
@@ -45,7 +46,7 @@ function App() {
   }, [])
   const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (fromMail && /[#&](access_token|error)/.test(page))
   const start = id && decodeURIComponent(id)
-  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#coach', '#regarder'].includes(at) ? at : ''
+  const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#double', '#regarder'].includes(at) ? at : ''
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
   const [fire, setFire] = useState(visit)
   useEffect(() => {
@@ -90,7 +91,7 @@ function App() {
       : here === '#regles' ? <Rules key={id} s={s} at={start} />
       : here === '#analyse' ? <Analysis key={id} s={s} set={set} id={id} />
       : here === '#parametres' ? <Options s={s} set={set} /> : here === '#problemes' ? <Puzzles key={id} s={s} set={set} day={id === 'jour'} />
-      : here === '#coach' ? <Play key="coach" s={s} set={set} pick />
+      : here === '#double' ? <Play key="double" s={s} set={set} pick />
       : here === '#regarder' ? <Watch key={id} s={s} set={set} id={id} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} s={s} />}
       </Suspense>

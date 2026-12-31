@@ -3,7 +3,7 @@ import { describe, purpose } from './facts'
 import { french } from './rules'
 
 type Tale = { why: string; notes: Record<number, string> }
-/** Les explications du coach. Numéro : rang du demi-coup dans la partie. */
+/** Les explications. Numéro : rang du demi-coup dans la partie. */
 export const TALES: Record<string, Tale> = {
   legal: { why: 'En treize coups de pièce, elle montre une idée que tous les joueurs ont apprise ensuite. Un clouage devant la dame n’est jamais une prison : si le mat est au bout, la dame peut tomber.', notes: {
     1: 'Le pion du roi avance de deux cases. Il prend le centre et ouvre la route au fou et à la dame.', 5: 'Le fou vise f7. C’est le point le plus fragile des Noirs, car seul leur roi le défend.', 6: 'Le fou cloue le cavalier. S’il bouge, la dame derrière lui est prise. En tout cas, c’est ce que croient les Noirs.',
@@ -41,7 +41,7 @@ export const TALES: Record<string, Tale> = {
     11: 'Les Blancs protègent leur centre et préparent l’attaque.', 17: 'La dame s’installe en h6 : le roi noir ne pourra pas roquer de ce côté.', 26: 'Le roi noir choisit l’autre côté. Il croit être à l’abri.', 35: 'Un cavalier au bord, mais tout près du roi noir.', 37: 'Le fou prend la grande diagonale. Il va tenir des cases essentielles.', 39: 'Échec. Le roi commence à bouger.', 41: 'Toutes les pièces blanches sont prêtes.', 43: 'Le cavalier s’offre pour ouvrir la colonne e.',
     47: 'Le coup de légende. Une tour entière pour ouvrir la route vers le roi. Topalov pouvait refuser, mais qui aurait vu la suite ?', 48: 'Les Noirs acceptent.', 49: 'La deuxième tour ! Si la dame la prend, la dame blanche entre en d4 avec une attaque gagnante.', 50: 'Le roi avance au lieu de prendre.', 52: 'Le roi noir sort tout seul au milieu des pièces blanches.', 53: 'Un pion le pousse encore plus loin.', 55: 'Un coup calme. La dame menace mat en b3.', 61: 'Kasparov ramasse un cavalier, et l’attaque continue.', 65: 'Encore un pion pour attirer le roi.', 67: 'La dame passe derrière lui. Il ne reviendra plus.', 71: 'Un autre bijou. Le fou recule jusqu’en f1 et attaque la dame.', 73: 'La tour attaque l’autre tour, et tout s’écroule.', 77: 'La dame noire est tombée, et la dernière tour aussi.', 87: 'Il reste une dame contre une tour. Topalov abandonne.' } },
 }
-/** Le commentaire du coach pour chaque coup : le récit, ou les faits lus sur le plateau. */
+/** Le commentaire de chaque coup : le récit, ou les faits lus sur le plateau. */
 export function comment(id: string, ply: number, m: Move, prev?: Move) {
   const side = m.color === 'w' ? 'Les Blancs jouent' : 'Les Noirs jouent', note = TALES[id].notes[ply]
   if (note) return `${side} ${french(m.san)}. ${note}`

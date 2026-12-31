@@ -1,8 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board, Marks } from './Board'
-import { Says } from './Coach'
-import { coach } from './coachs'
+import { Says } from './Reflet'
 import { Engine } from './engine'
 import { better, GAMES, record, type Kind } from './catalogue'
 import { eloOf, level, options } from './levels'
@@ -23,11 +22,11 @@ const STARTS: Record<string, () => string> = {
   sansdame: () => 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
 }
 
-/** Une partie entière contre le coach, avec un départ inhabituel. */
+/** Une partie entière contre ton double, avec un départ inhabituel. */
 export function Duel({ s, kind }: { s: Settings; kind: Kind }) {
   const [start, setStart] = useState(STARTS[kind]), [sans, setSans] = useState<string[]>([]), [failed, setFailed] = useState(false)
   const g = useMemo(() => { const g = new Chess(start); sans.forEach((m) => g.move(m)); return g }, [sans, start])
-  const past = g.history({ verbose: true }) as Move[], last = past.at(-1), turn = g.turn() === 'w', who = coach().name
+  const past = g.history({ verbose: true }) as Move[], last = past.at(-1), turn = g.turn() === 'w', who = 'Ton double'
   const crowned = kind === 'pions' && last?.promotion ? last.color : undefined
   const won = crowned === 'w' || (g.isCheckmate() && !turn), lost = crowned === 'b' || (g.isCheckmate() && turn), over = won || lost || g.isGameOver()
   const engine = useRef<Engine>(undefined)
@@ -42,7 +41,7 @@ export function Duel({ s, kind }: { s: Settings; kind: Kind }) {
     const l = level(eloOf(player()?.elo ?? 500))
     let off = () => {}
     const t = setTimeout(() => {
-      off = (engine.current ??= new Engine(() => setFailed(true))).ask({ fen: g.fen(), moves: [], go: l.go, options: options(l), done: (best, lines) => add(answer(l, best, lines, past, coach().taste)) })
+      off = (engine.current ??= new Engine(() => setFailed(true))).ask({ fen: g.fen(), moves: [], go: l.go, options: options(l), done: (best, lines) => add(answer(l, best, lines, past)) })
     }, 350)
     return () => { clearTimeout(t); off() }
   }, [g]) // eslint-disable-line

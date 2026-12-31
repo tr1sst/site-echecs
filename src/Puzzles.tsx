@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
 import { ended, explain, judge, type Explanation } from './coach'
 import { Engine } from './engine'
-import { Says, Talk } from './Coach'
-import { line as remark } from './coachs'
+import { line as remark, Says, Talk } from './Reflet'
 import { clue, describe, reason } from './facts'
 import { Free } from './Free'
 import { french } from './rules'
@@ -133,7 +132,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const target = mine && hint && look === undefined ? all[step] : undefined
   const path = other ? [...all.slice(0, step), other] : all, seen = solved ? look ?? path.length : wrong ? undefined : look
   if (seen !== undefined && cur && demo === undefined) { board.fen = seen ? path[seen - 1].after : cur.fen; board.last = path[seen - 1] }
-  // Le mot du coach sur le coup affiché pendant la relecture.
+  // Le mot sur le coup affiché pendant la relecture.
   const word = seen === undefined || !cur || !solved ? '' : seen <= cur.start ? (cur.start && seen ? `L’adversaire vient de jouer ${french(path[0].san)}. ` : '') + 'À toi de trouver la suite : avance coup par coup.'
     : path[seen - 1].color === me ? reason(path[seen - 1], path[seen], me) : describe(path[seen - 1], me, path[seen - 2]).text
   const start = cur ? (cur.start ? path[cur.start - 1].after : cur.fen) : ''

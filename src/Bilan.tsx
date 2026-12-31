@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { MECH, type Cause } from './coach'
-import { Says, Talk } from './Coach'
+import { Says, Talk } from './Reflet'
 import { useGames } from './games'
 import { Fire } from './Home'
 import { journal, today } from './player'

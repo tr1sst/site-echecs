@@ -27,13 +27,10 @@ Pièces
   Trait : Kosal Sen, totoy (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
 
 Tes données
-  Réglages, progrès, flamme, favoris et parties contre le coach restent dans ton navigateur.
+  Réglages, progrès, flamme, favoris et parties contre ton double restent dans ton navigateur.
   Un compte en ligne enregistre ton e-mail, ton pseudo, ton pays, ta photo si tu en ajoutes une,
   tes parties, tes tournois, tes amis et les leçons que tu publies.
   Tu peux le supprimer depuis la page En ligne.
 
-Portraits des coachs : dessins fournis par le propriétaire du site.
-Voix des coachs : répliques enregistrées une fois avec ElevenLabs (https://elevenlabs.io), voix de synthèse,
-  offre gratuite, usage non commercial.
 Photos des joueurs célèbres : Wikimedia Commons. Auteur et licence sont indiqués sous chaque partie.
 Photos des actualités : Wikimedia Commons, recadrées. Auteur et licence sont indiqués en bas de la page Actualités.

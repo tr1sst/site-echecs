@@ -79,30 +79,6 @@ export function accuracy(v: Verdict[]) {
   return Math.round(v.reduce((a, x) => a + one(x), 0) / v.length)
 }
 
-const SAY: Record<Cat, string[]> = {
-  brilliant: ['Quel sacrifice ! Tu donnes une pièce, et ça marche.', 'Brillant. Peu de joueurs osent ce sacrifice.'],
-  great: ['Bien vu : c’était le seul bon coup.', 'Tous les autres coups étaient nettement moins bons. Bravo !', 'Le coup qu’il fallait trouver, et tu l’as trouvé.'],
-  best: ['Parfait. Stockfish aurait joué pareil.', 'Le meilleur coup, tout simplement.', 'Rien à redire. Continue !', 'Exactement ça.', 'Tu lis bien la position.'],
-  excellent: ['Presque parfait.', 'Très solide.', 'Excellent choix.', 'Tu gardes la main.'],
-  good: ['Bon coup. Il y avait un tout petit peu mieux.', 'Ça tient bien la route.', 'Un coup sain.'],
-  book: ['Un coup d’ouverture connu.', 'Tu suis les grands classiques.', 'Début de partie dans les règles de l’art.'],
-  inaccuracy: ['Pas grave, mais il y avait mieux.', 'Un peu imprécis. Viens voir pourquoi.', 'Presque ! Un autre coup était plus fort.'],
-  missed: ['L’adversaire s’était trompé. Regarde ce que tu pouvais faire !', 'Il y avait une occasion à saisir ici.'],
-  mistake: ['Celui-ci coûte un peu. On regarde ensemble ?', 'Ce coup aide l’adversaire. Il y a une leçon à prendre.'],
-  blunder: ['Aïe. Ça arrive à tout le monde : regarde, c’est instructif.', 'Ce coup coûte cher, mais il va t’apprendre quelque chose.'],
-}
-/** Pourquoi un bon coup est bon, avec des faits lus sur le plateau. */
-export function praise(m: Move): string | undefined {
-  const { text, tag } = describe(m, m.color), p = purpose(m)
-  if (tag && tag !== 'take' && tag !== 'check' && tag !== 'mate') return text
-  return p && !m.captured && !m.isKingsideCastle() && !m.isQueensideCastle() ? `Il sert à ${p}.` : undefined
-}
-export function say(cat: Cat, m: Move, n: number) {
-  if (m.san.endsWith('#')) return 'Échec et mat ! Superbe conclusion.'
-  if (!isError(cat) && (m.isKingsideCastle() || m.isQueensideCastle())) return 'Ton roi est à l’abri. Bon réflexe.'
-  return SAY[cat][(n >> 1) % SAY[cat].length]
-}
-
 export type Cause = 'mate' | 'missedMate' | 'fork' | 'pin' | 'skewer' | 'unsafe' | 'hanging' | 'tactic' | 'missedTake' | 'missedTactic' | 'unclear'
 export const LESSON: Record<Cause, string> = {
   mate: 'Avant de jouer, regarde tous les échecs que l’adversaire peut te donner.',
@@ -135,7 +111,7 @@ export const MECH: Record<Cause, { name: string; weak: string; text: string; loo
 
 /** Une suite jouable : `texts[0]` présente la position de départ, puis un texte par coup. */
 export type Track = { fen: string; moves: Move[]; texts: string[] }
-/** `brief` : le constat en une phrase courte, dit par le coach. `why` : ce que le coup provoque, quand on demande une explication. */
+/** `brief` : le constat en une phrase courte, affiché après le coup. `why` : ce que le coup provoque, quand on demande une explication. */
 export type Explanation = { brief: string; cause: Cause; tactic?: Cause; why: string; punish: Track; best: Track }
 
 /** Garde la suite jusqu'au dernier coup marquant, sans s'arrêter au milieu d'un échange. */
@@ -182,7 +158,7 @@ export function causeOf(m: Move, pre: Line[], post: Line[], v: Pick<Verdict, 'sc
 export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
   const { cause, me, punish, best, bad, good, mated, missedMate, costs } = causeOf(m, pre, post, v)
 
-  // La tactique que le joueur pouvait jouer : c'est elle que le coach montre alors.
+  // La tactique que le joueur pouvait jouer : c'est elle qu'on montre alors.
   const seen = best[0] && describe(best[0], me).tag as Tag | undefined
   const tactic = cause === 'missedTactic' && (seen === 'fork' || seen === 'pin' || seen === 'skewer') ? seen : undefined
   const fall = cause === 'unclear' ? drop(m, pre, post) : undefined

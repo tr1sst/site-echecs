@@ -12,8 +12,7 @@ import { hasServer } from './lock'
 import { Cell, Mini } from './Mini'
 import { due } from './openings'
 import { Board } from './Board'
-import { Face } from './Coach'
-import { call, coach } from './coachs'
+import { Face } from './Reflet'
 import { Art } from './Art'
 import { Tile } from './Tile'
 import { competes, daily, dailyName, daySteps, enter, flame, mirror, player, solvedToday, STARTS, today, type Player } from './player'
@@ -73,7 +72,7 @@ function Again() {
 const QUICK = [[180, 0], [600, 0], [60, 0]]
 /** Un vrai échiquier dès l'arrivée, et de quoi jouer en un clic. */
 function Start({ s, me }: { s: Settings; me: Player }) {
-  const rated = competes(), game = running(), who = coach(), own = who.id === 'double', level = Math.max(MIN, Math.min(MAX, Math.round((own ? mirror() : me.elo) / 50) * 50)), self = useMe()
+  const rated = competes(), game = running(), level = Math.max(MIN, Math.min(MAX, Math.round(mirror() / 50) * 50)), self = useMe()
   const [pace, setPace] = useState(() => ({ base: 600, inc: 0, rated: true, ...load<{ base?: number; inc?: number; rated?: boolean }>('rythme', {}) }))
   const chips = QUICK.some(([b, i]) => b === pace.base && i === pace.inc) ? QUICK : [[pace.base, pace.inc], ...QUICK.slice(0, 2)]
   const go = () => begin(level, load<'w' | 'b' | '?'>('couleur', 'w') === 'b' ? 'b' : 'w')
@@ -82,7 +81,7 @@ function Start({ s, me }: { s: Settings; me: Player }) {
     <section className="start">
       {game ? <a className="resume" href="#jouer" aria-label="Reprendre ta partie">{board}</a> : board}
       <div className="panel">
-        <div className="foe"><Face mood="happy" live hi /><span><strong>{game ? 'Ta partie t’attend' : self.name === 'Toi' ? 'On joue ?' : `On joue, ${self.name} ?`}</strong><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${call(who)}` : 'face à face'}` : `Joue un coup, ${call(who)} te répond.`}</small></span></div>
+        <div className="foe"><Face live /><span><strong>{game ? 'Ta partie t’attend' : self.name === 'Toi' ? 'On joue ?' : `On joue, ${self.name} ?`}</strong><small>{game ? `Coup ${game.n}, ${game.vs ? 'contre ton double' : 'face à face'}` : 'Joue un coup, ton double te répond.'}</small></span></div>
         {game && <a className="button main big" href="#jouer">Reprendre</a>}
         {hasServer && <div className="online">
           <h2>Jouer en ligne</h2>
@@ -91,8 +90,8 @@ function Start({ s, me }: { s: Settings; me: Player }) {
           {!signedIn() && <p className="soft fine">Il te faut un compte gratuit pour jouer en ligne.</p>}
         </div>}
         <div className="choices">
-          {!game && <button onClick={go}><Icon name="bot" color="#3f74f2" />Contre {call(who)}<small>{level}</small></button>}
-          <a href="#coach"><Icon name={own ? 'twin' : 'coach'} color="#0b9c94" />{own ? 'Voir mon double' : 'Choisir mon coach'}</a>
+          {!game && <button onClick={go}><Icon name="twin" color="#0b9c94" />Contre ton double<small>{level}</small></button>}
+          <a href="#double"><Icon name="gear" color="#3f74f2" />Choisir quel toi affronter</a>
           {hasServer && <a href="#amis"><Icon name="friend" color="#dd4f86" />Avec un ami</a>}
           <a href="#jouer=deux" onClick={clearOver}><Icon name="duo" color="#1c97a4" />Face à face</a>
         </div>

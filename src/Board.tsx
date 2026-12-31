@@ -1,7 +1,7 @@
 import { buzz } from './sound'
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { Badge } from './CoachPanel'
+import { Badge } from './Panneau'
 import type { Cat } from './coach'
 import { exchange, pass, VALUE } from './facts'
 import type { Settings } from './settings'

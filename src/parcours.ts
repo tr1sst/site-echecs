@@ -20,7 +20,7 @@ export type Node = { id: string; name: string; text: string; href: string; ok: b
 
 function node(id: string): Node {
   const k = id[0], x = id.slice(1), over = done()
-  if (k === '*') return { id, name: `Avoir fini ${x} partie${+x > 1 ? 's' : ''}`, text: 'Mets en pratique ce que tu viens d’apprendre.', href: '#coach', ok: past().length >= +x, action: 'Jouer une partie' }
+  if (k === '*') return { id, name: `Avoir fini ${x} partie${+x > 1 ? 's' : ''}`, text: 'Mets en pratique ce que tu viens d’apprendre.', href: '#double', ok: past().length >= +x, action: 'Jouer une partie' }
   if (k === '!') { const l = LESSONS.find((y) => y.id === x)!; return { id, name: `Exercices : ${l.title}`, text: 'Six positions tirées de vraies parties, à ton niveau.', href: `#apprendre=serie/${x}`, ok: (memory()['lecon/' + x]?.box ?? -1) >= 0, action: 'M’entraîner' } }
   if (k === '>') { const d = DRILLS.find((y) => y.id === x)!; return { id, name: d.name, text: 'À jouer jusqu’au bout contre Stockfish.', fen: d.fen, href: `#apprendre=finale/${x}`, ok: over.includes('finale-' + x), action: 'Jouer la finale' } }
   const rule = RULES.find((y) => y.id === id), l = rule ?? LESSONS.find((y) => y.id === id)!, s = l.steps.find((y) => y.moves.length)

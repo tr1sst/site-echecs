@@ -400,11 +400,7 @@ time.low.on { background: #cf4437; color: #fff }
 
 /* Coach */
 .face { width: 84px; height: 84px; flex: none; animation: nod 320ms cubic-bezier(.2, .9, .3, 1.4) }
-.face .body { fill: var(--accent) }
-.face .eyes { fill: var(--on); transform-origin: 50px 35px; animation: blink 4.6s infinite }
-.face .line { fill: none; stroke: var(--on); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
-.face.think .eyes { animation: blink 4.6s infinite, glance 2.4s ease-in-out infinite }
-.face.wow { animation: jump 520ms cubic-bezier(.2, .9, .3, 1.4) }
+
 @keyframes blink { 0%, 94%, 100% { transform: none } 97% { transform: scaleY(.1) } }
 @keyframes glance { 0%, 100% { translate: -3px 2px } 50% { translate: 4px 2px } }
 @keyframes nod { from { translate: 0 8px; rotate: -5deg } }
@@ -575,7 +571,7 @@ p.clocks time { margin: 0; justify-self: start }
   .bench a { flex-direction: row }
 }
 @media (prefers-reduced-motion: reduce) {
-  .face, .face .eyes, .bubble, .sq::after, .glow i, .glow svg, .end, .veil { animation: none !important }
+  .face, .bubble, .sq::after, .glow i, .glow svg, .end, .veil { animation: none !important }
   .glow svg { display: none }
   .glow i { opacity: .55 }
   .pc img, .clip .board { transition: none }
@@ -586,13 +582,7 @@ p.clocks time { margin: 0; justify-self: start }
 
 /* Coachs, tuiles et jeux */
 .face { overflow: visible }
-.face .tone { fill: color-mix(in srgb, var(--accent) 45%, var(--bg)) }
-.face .ink { fill: var(--on) }
-.face.face .thin { stroke-width: 2 }
-.coaches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100% }
-.coaches button { display: grid; justify-items: center; gap: 4px; padding: 16px 4px 8px; background: none; border: 2px solid var(--line); font-size: 15px }
-.coaches button[aria-pressed=true] { border-color: var(--accent); background: var(--fill); color: inherit }
-.coaches .face { width: 50px; height: 50px }
+
 .rival .face { width: 104px; height: 104px }
 .rival b { font-size: 32px }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; width: 100% }
@@ -699,10 +689,7 @@ ol.shelf, ul.shelf { list-style: none; padding: 0 }
 /* Illustrations, portraits et panneaux agrandis */
 nav a { min-height: clamp(38px, 6dvh, 52px) }
 .art { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden }
-.face .eyes { transform-origin: 60px 57px }
-.face .look { transition: none }
-.face.think .eyes { animation: blink 4.600s infinite }
-.face.think .look { animation: glance 2.400s ease-in-out infinite }
+
 .portrait { display: grid; place-items: end center; background: #ffcf5c }
 .portrait .face.face { width: auto; height: 94% }
 .home.home, .page.wide { max-width: 1240px }
@@ -731,11 +718,7 @@ nav a { min-height: clamp(38px, 6dvh, 52px) }
 .setup.wide { display: grid; grid-template-columns: minmax(0, 1.250fr) minmax(320px, 1fr); gap: 48px; align-items: start; width: 100% }
 .setup .setup { width: 100% }
 .gallery { display: grid; gap: 20px }
-.coaches { gap: 12px }
-.coaches button { align-content: start; padding: 16px 6px 14px; border-radius: 12px; font-size: 20px; line-height: 1.250 }
-.coaches .face { width: min(100%, 118px); height: auto }
-.coaches small { font-size: 15px; font-weight: 500; color: var(--soft) }
-.meet .face { width: 130px; height: 130px }
+
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-radius: 12px; background: var(--fill); font-weight: 700 }
 .force b { font-size: 40px; font-weight: 800; line-height: 1.100 }
 @media (min-width: 1181px) {
@@ -770,10 +753,7 @@ nav a { min-height: clamp(38px, 6dvh, 52px) }
   .again .art { width: 110px }
   .shelf strong { font-size: 17px }
   .setup.wide { grid-template-columns: minmax(0, 1fr); gap: 24px }
-  .coaches { gap: 8px }
-  .coaches button { font-size: 16px; padding: 10px 2px }
-  .coaches small { display: none }
-  .meet .face { width: 92px; height: 92px }
+
 }
 .hub .art { aspect-ratio: 16 / 9 }
 .portrait { position: relative }
@@ -852,11 +832,7 @@ header .week li { font-size: 13px }
 .stage dl div { display: flex; gap: 10px }
 .stage dt { opacity: .7; flex: none }
 .stage dd { margin: 0; font-weight: 700 }
-.stage .coaches { grid-column: 1 / -1; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px }
-.stage .coaches button { padding: 8px 2px; font-size: 14px; border: 0; border-radius: 12px; background: none; color: #08292c; min-width: 0 }
-.stage .coaches button:hover { background: #ffffff66 }
-.stage .coaches button[aria-pressed=true] { background: #fff; color: #08292c }
-.stage .coaches .face { width: min(100%, 56px); height: auto; animation: none }
+
 .form { align-content: start; gap: 20px }
 .form fieldset { display: grid; gap: 10px }
 .form legend { font-weight: 700; font-size: 18px; color: var(--text); padding: 0; margin-bottom: 10px }
@@ -910,7 +886,7 @@ details p { margin-top: 6px }
   .stage h1 { font-size: 28px }
   .stage blockquote { font-size: 17px; margin: 8px 0 }
   .stage dl { display: none }
-  .stage .coaches { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+
   .tomes { grid-template-columns: minmax(0, 1fr) }
   .play .acts.acts { overflow: visible }
   .play .acts .tools { flex: 1; min-width: 0 }
@@ -922,13 +898,11 @@ details p { margin-top: 6px }
 
 /* Portraits, volets du menu, parcours et légendes */
 .face.face { border-radius: 24%; object-fit: cover; display: block; background: none }
-.face.worry { animation: shake 420ms ease-out }
-.face.think { animation: ponder 2.600s ease-in-out infinite }
+
 @keyframes shake { 25% { transform: rotate(-5deg) } 60% { transform: rotate(4deg) } }
 @keyframes ponder { 50% { transform: rotate(-4deg) translateY(2px) } }
 .says { align-items: flex-start }
 .stage > .face.face { width: 220px; height: 220px }
-.stage .coaches .face.face { width: min(100%, 68px); aspect-ratio: 1; height: auto }
 
 nav .top { display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 54px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: var(--soft); font-size: 19px; font-weight: 700; text-align: left; transition: background 120ms, color 120ms }
 nav .top:hover, nav .top[aria-expanded=true] { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent) }
@@ -990,9 +964,7 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .duo { display: flex }
 .duo .champion + .champion { margin-left: -18px; outline: 3px solid var(--bg) }
 .credit { font-size: 13px }
-.faces { display: flex; flex-wrap: wrap; gap: 8px }
-.faces button { width: 52px; height: 52px; min-height: 0; padding: 0; border-radius: 24%; overflow: hidden }
-.faces img { width: 100%; height: 100%; display: block }
+
 .photo .avatar { border-radius: 24% }
 @media (min-width: 821px) and (max-width: 1180px) {
   nav .top { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; font-size: 13px; text-align: center }
@@ -1044,20 +1016,9 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 
 /* Coachs : panneau sombre, buste, bulle blanche, grille de portraits */
 .face.face { background: var(--who) }
-.hero .face.face, .meet-coach .face.face, .stage .coaches .face.face { background: none }
+.hero .face.face { background: none }
 .stage.stage { display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 16px; background: #1c2327; color: #fff }
-.meet-coach { display: flex; align-items: center; gap: 22px; border-bottom: 1px solid #ffffff1f }
-.meet-coach .face.face { width: 210px; height: 210px; border-radius: 0 }
-.stage .meet-coach blockquote { position: relative; margin: 0; padding: 16px 20px; border-radius: 12px; background: #fff; color: #1c2327; font-size: 20px; font-weight: 700; line-height: 1.350; animation: nod 260ms ease-out }
-.meet-coach blockquote::before { content: ''; position: absolute; left: -11px; top: 50%; margin-top: -9px; border: solid #0000; border-width: 9px 12px 9px 0; border-right-color: #fff }
-.stage .about h1 { font-size: 30px; line-height: 1.200 }
-.stage .about p { margin: 4px 0 0; font-size: 16px; line-height: 1.400; color: #c0c9cd }
-.stage .coaches.coaches { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px }
-.stage .coaches.coaches button, .stage .coaches.coaches button:hover, .stage .coaches.coaches button[aria-pressed=true] { display: grid; gap: 6px; padding: 0; background: none; color: #d9dfe2; font-size: 16px; font-weight: 700 }
-.stage .coaches .face.face { width: 100%; height: auto; aspect-ratio: 1; padding: 6% 6% 0; border-radius: 12px; background: #2f393e; outline: 3px solid #0000; outline-offset: -3px; animation: none; transition: background .15s }
-.stage .coaches button:hover .face.face { background: #3d494f }
-.stage .coaches button[aria-pressed=true] .face.face { outline-color: #22c1b7 }
-.stage .coaches.coaches button[aria-pressed=true] { color: #35cdc3 }
+
 /* Accueil : les deux colonnes finissent à la même hauteur */
 @media (min-width: 1001px) {
   .board-home { align-items: stretch }
@@ -1077,51 +1038,25 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .versus small { align-self: start; font-size: 14px; color: var(--soft) }
 @media (max-width: 820px) {
   .stage.stage { padding: 16px; gap: 14px }
-  .meet-coach { gap: 16px }
-  .meet-coach .face.face { width: 124px; height: 124px }
-  .stage .meet-coach blockquote { font-size: 16px; padding: 12px 14px }
-  .stage .coaches.coaches { gap: 10px 8px }
-  .stage .coaches.coaches button { font-size: 14px }
+
 }
-.stage .meet-coach blockquote { flex: 0 1 auto; min-width: 0 }
+
 .main-col .tile { align-content: center }
 @media (max-width: 820px) { .versus > span > :first-child { width: 44px; height: 44px } }
-.stage > .meet-coach, .stage > .about { grid-column: 1 / -1 }
 
 /* Coachs vivants : tête, corps, paupières et lèvres sont animés dans Coach.tsx */
-.face.face, .meet-coach .face.face, .hero .face.face, .stage .coaches .face.face { position: relative; overflow: hidden; background: #2f393e; aspect-ratio: 1; padding: 0; animation: none; display: block }
-.meet-coach .face.face { border-radius: 18px }
-.face img, .face svg, .face .tete { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0 }
-.face .corps { transform-origin: 50% 100% }
-.face .corps, .face .tete { will-change: transform; transform: translateY(1.2%) scale(1.035) }
-.face .nue, .face .lips, .face .lid { opacity: 0 }
-.speaker { display: grid; justify-items: center; gap: 4px; flex: none }
-.again-say.again-say { display: block; width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 18px; cursor: pointer }
-.mute.mute { display: grid; place-items: center; width: 40px; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--soft) }
-.mute.mute:hover { background: var(--fill); color: var(--text) }
-.mute .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-.meet-coach.meet-coach { border: 0 }
-.meet-coach .mute.mute { align-self: flex-start; margin-left: auto; color: #c0c9cd }
-.meet-coach .mute.mute:hover { background: #2f393e; color: #fff }
-.stage .about h1 span { font-weight: 500; color: #c0c9cd }
-.stage .coaches.coaches { grid-template-columns: repeat(5, minmax(0, 1fr)) }
-@media (max-width: 820px) { .meet-coach { gap: 12px } .stage .coaches.coaches { gap: 8px 6px } }
-.meet-coach .again-say { flex: none }
-.meet-coach .mute.mute { flex: none }
-@media (max-width: 820px) { .meet-coach .again-say { width: 112px } .meet-coach .face.face { width: 112px; height: 112px } .meet-coach { position: relative } .meet-coach .mute.mute { position: absolute; right: -6px; top: calc(100% + 12px) } }
-.mute.mute { grid-auto-flow: column; gap: 4px; width: auto; min-width: 40px }
-.mute small { font-size: 12px; font-weight: 600 }
+.face.face, .hero .face.face { position: relative; overflow: hidden; background: #2f393e; aspect-ratio: 1; padding: 0; animation: none; display: block }
+
+.face img, .face svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0 }
 
 /* Coachs animés : pas de cadre, le buste sort du bas ; le salut et les cheveux peuvent dépasser (rig.ts) */
-.face.free.free, .meet-coach .face.free.free, .hero .face.free.free { background: none; overflow: visible; border-radius: 0; clip-path: inset(-30% -30% 0 -14%) }
-.face .bust { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; will-change: transform }
-.face .bust > img, .face canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+
+.face canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 .face canvas { visibility: hidden }
 .face.glass canvas { visibility: visible }
-.face.glass .tete > img { visibility: hidden }
+
 .face .over { overflow: visible; pointer-events: none }
-.face .pleine.nue { opacity: 1 }
-::highlight(reste) { color: transparent }
+
 .says .bubble { border-radius: 14px }
 .says .bubble::before { content: ''; position: absolute; left: -11px; top: 38px; border: solid #0000; border-width: 9px 12px 9px 0; border-right-color: var(--fill) }
 .talk > .said { font-size: .95em; font-weight: 800; color: var(--text) }
@@ -1383,10 +1318,10 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .ideas-row button { min-height: 38px !important; padding: 4px 14px !important; border-radius: 19px !important; font-size: 15px !important; font-weight: 700 }
 .named p { margin: 0 } .named h1 { margin: 0 }
 .daily small:first-child { display: block }
-.about { animation: present 420ms ease-out }
+
 @keyframes present { from { opacity: 0; transform: translateX(-18px) } }
 @keyframes bob { 50% { transform: translateY(-5px) } }
-@media (prefers-reduced-motion: reduce) { .about, .trail em { animation: none !important } }
+@media (prefers-reduced-motion: reduce) { .trail em { animation: none !important } }
 @media (max-width: 1000px) and (min-width: 821px) { .course { --k: 1px; grid-template-columns: minmax(0, 300px) calc(490 * var(--k)); gap: 24px } }
 @media (max-width: 820px) {
   .course { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 0 0 170px }
@@ -1413,8 +1348,7 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 @media (max-width: 820px) {
   .game .voice { display: flex; flex-direction: column }
   .game:not(.done) .voice:not(:has(.explain)) > :last-child { margin-top: auto }
-  .play.game .speaker { position: relative }
-  .play.game .mute { position: absolute; left: -12px; bottom: -14px; min-height: 0; padding: 6px; opacity: .8 }
+
 }
 @media (max-width: 820px) and (max-height: 720px) { .play.game .says .face { width: 58px; height: 58px } .play.game .bubble { font-size: 16px; margin-bottom: 4px } .gamebar { min-height: 44px } }
 .stage .ask { max-width: none; justify-self: stretch; background: #fff; color: #17171f; border: 0 } .stage .ask input { color: #17171f } .stage .ask input::placeholder { color: #48666a } .stage .ask > button { color: #17171f !important }
@@ -1587,12 +1521,12 @@ nav .whoami { margin-top: 10px; border-top: 0; color: var(--text) } .whoami stro
 body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: none }
 .landing { max-width: 1200px; margin: 0 auto; padding: 28px 32px 40px } main.landing > .brand { display: block } .landing > * + * { margin-top: 64px }
 .pitch { display: grid; grid-template-columns: minmax(0, 1fr) min(480px, 100dvh - 260px); justify-content: space-between; align-items: center; gap: 72px } .landing > .pitch { margin-top: 32px } .words { display: grid; gap: 22px; max-width: 560px } .words h1 { margin: 0; font-size: clamp(42px, 5.200vw, 68px); line-height: 1.040; font-weight: 800; letter-spacing: -.025em } .words p { font-size: 21px } .words .soft { font-size: 16px } .words .row { gap: 14px 26px } .words .big { width: auto; padding: 0 30px }
-.try { display: grid; gap: 14px } .try .board { border-radius: 8px } .hint-of { display: flex; align-items: center; gap: 16px } .hint-of .face.face { width: 84px; height: 84px; flex: none } .hint-of .bubble { flex: 1; min-height: 66px; margin: 0 }
-.team h2, .points h2 { margin: 0 } .team h2 { font-size: 30px; font-weight: 800; margin-bottom: 18px } .team ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px } .team li { display: grid; justify-items: center; padding: 18px 8px 14px; border-radius: 14px; color: #0c2b2f; font-size: 19px } .team li { overflow: hidden; padding: 14px 8px 0 } .team li span { position: relative; order: 2; width: min(170px, 100%); aspect-ratio: 1 } .team img { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateY(1.200%) scale(1.035) }
+.try { display: grid; gap: 14px } .try .board { border-radius: 8px }
+.points h2 { margin: 0 }
 .points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px } .points p { margin-top: 8px; color: var(--soft) } .landing footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 24px; border-top: 1px solid var(--line) }
 @media (max-width: 820px) {
   .halves { grid-template-columns: minmax(0, 1fr); gap: 32px } .me > header { flex-wrap: wrap; gap: 14px } .me > header h1 { font-size: 28px } .me > header .button { width: 100%; justify-content: center } .me > header .avatar { width: 68px; height: 68px; font-size: 30px } .tallies { grid-template-columns: repeat(2, minmax(0, 1fr)) } .tallies li:nth-child(n + 3) { border-top: 1px solid var(--line) } .case { grid-template-columns: minmax(0, 1fr); gap: 20px } .shelf-of .medal { width: 72px } .curve text { font-size: 24px } .curve .latest { font-size: 30px }
-  .landing { padding: 18px 16px 32px } .landing > * + * { margin-top: 44px } .landing > .pitch { margin-top: 20px } .pitch { grid-template-columns: minmax(0, 1fr); gap: 28px } .words { gap: 16px } .words p { font-size: 18px } .words .big { width: 100% } .try .board { width: 100%; max-width: 480px; margin: 0 auto } .team ul { display: flex; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none } .team li { flex: none; width: 124px } .points { grid-template-columns: minmax(0, 1fr); gap: 24px }
+  .landing { padding: 18px 16px 32px } .landing > * + * { margin-top: 44px } .landing > .pitch { margin-top: 20px } .pitch { grid-template-columns: minmax(0, 1fr); gap: 28px } .words { gap: 16px } .words p { font-size: 18px } .words .big { width: 100% } .try .board { width: 100%; max-width: 480px; margin: 0 auto } .points { grid-template-columns: minmax(0, 1fr); gap: 24px }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none } }
 
@@ -1610,8 +1544,6 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 .twin header { display: flex; align-items: center; gap: 20px } .twin header .face.face.face { width: 112px; height: 112px; flex: none; border-radius: 24%; clip-path: none; overflow: hidden; background: linear-gradient(135deg, #12a59c, #075f63) } .twin h1 { font-size: 32px } .twin header p { margin: 4px 0 0; font-size: 19px; color: #c0c9cd }
 .twin dl { margin: 0; display: grid; gap: 18px } .twin dt { color: #c0c9cd; font-size: 16px } .twin dd { margin: 4px 0 0; display: grid; gap: 6px; font-size: 20px; font-weight: 700; line-height: 1.3 } .twin dd span { display: flex; align-items: center; gap: 10px } .twin dd .camp.camp { width: 18px; height: 18px; border-radius: 5px; flex: none }
 .known { margin-top: auto; display: grid; gap: 8px } .known p { margin: 0; color: #c0c9cd; font-size: 16px } .known b { color: #fff; font-size: 22px } .known progress { width: 100%; height: 10px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: #ffffff1f } .known progress::-webkit-progress-bar { background: #ffffff1f } .known progress::-webkit-progress-value { background: #22c1b7; border-radius: 5px } .known progress::-moz-progress-bar { background: #22c1b7 }
-.row.pair-of { display: grid; grid-template-columns: 1fr 1fr } .pair-of button:disabled { opacity: .5 }
-.mate-of .face.face { width: 44px; height: 44px; border-radius: 10px }
 
 /* L'échiquier vivant : le danger tremble et chauffe, le bon coup s'allume */
 .pc.tremble img { animation: tremble 2.4s infinite }

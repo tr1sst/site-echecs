@@ -24,7 +24,7 @@ export function Profile({ s: look }: { s: Settings }) {
   useEffect(() => { let on = true; void openings().then((b) => on && setBook(b)); return () => { on = false } }, [])
   const own = useMemo(() => list.filter((g) => g.review.me && scoreOf(g) !== undefined), [list.length, ready]) // eslint-disable-line
   const wins = own.filter((g) => scoreOf(g) === 1), online = own.filter((g) => g.elo).reverse(), have = won(), last = ALL.filter((t) => have[t.id]).sort((a, b) => have[b.id] - have[a.id])
-  const coachLine: Point[] = Object.entries(journal()).filter(([, d]) => d.e).sort(([a], [b]) => +a - +b).map(([d, x]) => ({ when: date(+d * 864e5, true), elo: x.e! })), onlineLine: Point[] = online.map((g) => ({ when: date(g.at), elo: g.elo! }))
+  const twinLine: Point[] = Object.entries(journal()).filter(([, d]) => d.e).sort(([a], [b]) => +a - +b).map(([d, x]) => ({ when: date(+d * 864e5, true), elo: x.e! })), onlineLine: Point[] = online.map((g) => ({ when: date(g.at), elo: g.elo! }))
   const top = [...wins].filter((g) => g.foe && !g.helped).sort((a, b) => b.foe! - a.foe! || b.at - a.at).slice(0, 3), kept = new Set(stars().map((x) => x.id)), r = results()
   const open = useMemo(() => (book ? (['w', 'b'] as const).map((c) => [c, favourites(book, own, c)] as const) : []), [book, own])
   return (
@@ -36,7 +36,7 @@ export function Profile({ s: look }: { s: Settings }) {
       {failed && <p role="alert">Tes parties en ligne n’ont pas pu être chargées : elles manquent ici.</p>}
       <div className="halves">
         <section><div className="head"><h2>Mon Elo</h2>{onlineLine.length > 0 && <div className="tabs"><button aria-pressed={!line} onClick={() => setLine(false)}>Ton double</button><button aria-pressed={line} onClick={() => setLine(true)}>En ligne</button></div>}</div>
-          <Curve key={String(line)} list={line ? onlineLine : coachLine} name={line ? 'Elo en ligne' : 'Le niveau de ton double, qui suit le tien'} /></section>
+          <Curve key={String(line)} list={line ? onlineLine : twinLine} name={line ? 'Elo en ligne' : 'Le niveau de ton double, qui suit le tien'} /></section>
         <section><div className="head"><h2>Trophées</h2><a href="#trophees">{last.length ? `Voir les ${ALL.length}` : 'Tout voir'}</a></div>
           {last.length ? <ul className="shelf-of">{last.slice(0, 4).map((t) => <li key={t.id}><Medal t={t} /><span>{t.name}</span></li>)}</ul> : <p className="soft">Ton premier trophée t’attend : mets un adversaire échec et mat.</p>}</section>
         <section><h2>Mes ouvertures</h2>

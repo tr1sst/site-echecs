@@ -1,7 +1,7 @@
 import { OPENINGS } from './openings'
 import { load, save } from './settings'
 
-/** Tout ce que les coachs savent jouer : les ouvertures des leçons, et celles-ci en plus. « id|nom|camp|coups ; coups » */
+/** Toutes les ouvertures connues : les ouvertures des leçons, et celles-ci en plus. « id|nom|camp|coups ; coups » */
 const MORE = `
 alekhine|la défense Alekhine|b|e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7;e4 Nf6 e5 Nd5 c4 Nb6 d4 d6 exd6 cxd6 Nc3 g6;e4 Nf6 Nc3 d5 e5 Ne4
 moderne|la défense moderne|b|e4 g6 d4 Bg7 Nc3 d6 Be3 a6 Nf3 b5;d4 g6 c4 Bg7 Nc3 d6 e4 Nc6
@@ -46,7 +46,7 @@ export const wished = (key?: string) => {
 }
 const fits = (o: Known, sans: string[]) => o.lines.filter((l) => l.moves.length >= sans.length && sans.every((m, i) => l.moves[i] === m))
 
-/** Le prochain coup d'ouverture du coach. Il connaît tout, et choisit surtout ce que tu as le moins rencontré. */
+/** Le prochain coup d'ouverture de l'adversaire. Il connaît tout, et choisit surtout ce que tu as le moins rencontré. */
 export function habit(sans: string[], elo: number, want?: string, random = Math.random) {
   const next = (l: { moves: string[] }[]) => l.filter((x) => x.moves.length > sans.length)
   const w = wished(want), asked = w ? next(fits(w, sans)) : []

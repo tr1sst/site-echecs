@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { past } from './history'
 import { eloOf } from './levels'
 import type { Review } from './Play'
-import { named } from './coachs'
 import { award } from './trophees'
 import { load, save } from './settings'
 
@@ -18,7 +17,8 @@ export const stars = () => load<Entry[]>('favoris', [])
 export const star = (e: Entry) => { const s = stars(); save('favoris', s.some((x) => x.id === e.id) ? s.filter((x) => x.id !== e.id) : [e, ...s].slice(0, 200)) }
 
 export const local = (): Entry[] => past().map((p) => {
-  const foe = p.who ? named(p.who).name : 'Coach', names: [string, string] = p.level === undefined ? ['Blancs', 'Noirs'] : p.me === 'w' ? ['Toi', foe] : [foe, 'Toi']
+  // Les anciennes parties gardent le nom de l'adversaire d'alors.
+  const foe = p.who === 'double' ? 'Ton double' : 'Ordinateur', names: [string, string] = p.level === undefined ? ['Blancs', 'Noirs'] : p.me === 'w' ? ['Toi', foe] : [foe, 'Toi']
   return { id: String(p.id), at: p.id, names, kind: p.level === undefined ? 'Face à face' : `${foe}, ${eloOf(p.level)} Elo`, foe: p.level === undefined ? undefined : eloOf(p.level), helped: p.helped, review: { id: String(p.id), sans: p.sans, me: p.me, names, result: p.result } }
 })
 

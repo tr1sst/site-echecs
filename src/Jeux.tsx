@@ -1,7 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Board } from './Board'
-import { Says } from './Coach'
+import { Says } from './Reflet'
 import { exchange, loose, pass, VALUE } from './facts'
 import { better, GAMES, LONG, QUICK, record, type Kind } from './catalogue'
 import { Tile } from './Tile'

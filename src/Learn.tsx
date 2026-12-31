@@ -10,8 +10,7 @@ import { Glyph } from './Glyph'
 import { Mini } from './Mini'
 import { player } from './player'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
-import { Face, Says, Talk } from './Coach'
-import { line } from './coachs'
+import { Face, line, Says, Talk } from './Reflet'
 import { hasServer } from './lock'
 import { following, units } from './parcours'
 import { again, due, memory, OPENINGS, portrait, remember, TIERS, tierOf, today, type Opening } from './openings'
@@ -75,7 +74,7 @@ function Home() {
     <main className="course" style={{ '--c': tint } as React.CSSProperties}>
       <h1 className="hush">Mon parcours</h1>
       <div className="lead-in">
-        <div className="says"><Face mood="happy" live /><div className="bubble" key={sel.id}><strong>{sel.name}</strong><p>{sel.text}</p></div></div>
+        <div className="says"><Face live /><div className="bubble" key={sel.id}><strong>{sel.name}</strong><p>{sel.text}</p></div></div>
         {sel.fen && <a className="peek" href={sel.href} aria-label={`Ouvrir : ${sel.name}`}><Mini fen={sel.fen} flipped={sel.fen.split(' ')[1] === 'b'} /></a>}
         <div className="go">
           <button aria-label={list ? 'Voir le parcours' : 'Voir la liste'} aria-pressed={list} onClick={() => setList(!list)}><Icon name="list" /></button>

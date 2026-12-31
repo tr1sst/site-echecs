@@ -1,7 +1,7 @@
 import { REPERTOIRE } from './repertoire'
 import type { Taste } from './rival'
 
-/** Ce qu'on peut demander au coach. Il comprend des phrases simples, sans intelligence artificielle en ligne. */
+/** Ce qu'on peut demander à ton double. Il comprend des phrases simples, sans intelligence artificielle en ligne. */
 export type Wish = { open?: string; mine?: boolean; color?: 'w' | 'b'; level?: number; by?: number; taste?: Taste; ask?: 'edge' | 'plan' | 'hint' | 'undo' | 'draw' | 'vary' }
 export const plain = (t: string) => ` ${t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
 
@@ -17,7 +17,7 @@ export function understand(text: string): Wish | undefined {
   const t = plain(text), w: Wish = {}, open = NAMES.find(([r]) => r.test(t))?.[1]
   if (open) {
     w.open = open
-    // « je veux jouer la française » : c'est moi qui la joue. Sinon, c'est le coach.
+    // « je veux jouer la française » : c'est moi qui la joue. Sinon, c'est ton double.
     w.mine = / (je|j) (la |l )?(veux |voudrais |vais |aimerais |peux |prends |commence |ai envie de )*(la |l )?(jouer|joue|prends|travailler|reviser) /.test(t) && !/ contre /.test(t)
     const side = REPERTOIRE.find((o) => o.id === open.split('/')[0])!.side
     w.color = w.mine ? side : side === 'w' ? 'b' : 'w'

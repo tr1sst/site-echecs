@@ -31,7 +31,6 @@ const PATHS = {
   flip: 'M4 9h14l-4-5M20 15H6l4 5',
   plus: 'M12 5v14M5 12h14',
   twin: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-7 13-7 13 0M15 4.200a3.500 3.500 0 0 1 0 6.600M18 14.800c2.200.9 3.500 2.700 3.500 5.200',
-  coach: 'M12 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM4 21c0-7 16-7 16 0M7 7 5 3l5 1.500M17 7l2-4-5 1.500',
 }
 export type IconName = keyof typeof PATHS
 export const Icon = ({ name, color }: { name: IconName; color?: string }) => <svg className="icon" viewBox="0 0 24 24" style={color ? { color } : undefined} aria-hidden><path d={PATHS[name]} /></svg>

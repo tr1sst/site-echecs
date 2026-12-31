@@ -55,11 +55,10 @@ export function note(k: 'v' | 'p' | 'm' | 'l', by = 1, cause?: string) {
   save('journal', Object.fromEntries(Object.entries({ ...j, [d]: x }).filter(([k]) => +k > d - 70)))
 }
 
-/** Erreurs qui reviennent : le coach s'en souvient d'une partie à l'autre. */
+/** Erreurs qui reviennent : ton double s'en souvient d'une partie à l'autre. */
 export type Weak = Record<string, number>
 export const weak = () => load<Weak>('faiblesses', {})
 export function stumble(cause: string) { const w = weak(); w[cause] = (w[cause] ?? 0) + 1; save('faiblesses', w); note('v', 0, cause); return w[cause] }
-export const weakest = () => Object.entries(weak()).filter(([k, n]) => k !== 'unclear' && n > 1).sort((a, b) => b[1] - a[1])[0]?.[0]
 
 /** Problème du jour : le même pour tout le monde, choisi par la date. */
 export const daily = <T extends { rating?: number }>(list: T[], day = today()) => {

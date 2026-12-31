@@ -1,6 +1,6 @@
 # InCheck
 
-Site d'échecs libre, en français. Partie contre l’ordinateur, avec un ami ou en ligne, coach, problèmes, ouvertures à réviser, leçons et analyse.
+Site d'échecs libre, en français. Partie contre ton double (un adversaire fabriqué avec tes parties), avec un ami ou en ligne, problèmes, ouvertures à réviser, leçons et analyse.
 
 ## Lancer le site chez soi
 
