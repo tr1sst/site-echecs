@@ -8,6 +8,8 @@ import { moments } from './judge'
 import { streaks, type Judged } from './progress'
 import { french } from './rules'
 import type { Settings } from './settings'
+import { Share, type Shot } from './Share'
+import { buzz } from './sound'
 
 /** Le moment fort, rejoué en boucle comme un ralenti. */
 function Clip({ all, at, s, flipped }: { all: Judged[]; at: number; s: Settings; flipped: boolean }) {
@@ -27,13 +29,17 @@ function Clip({ all, at, s, flipped }: { all: Judged[]; at: number; s: Settings;
 }
 
 /** Le menu de fin de partie, posé sur l'échiquier. */
-export function End({ title, why, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children }: {
-  title: string; why: string; elo?: number; delta?: number; all: Judged[]; total: number; me?: 'w' | 'b'; s: Settings; flipped: boolean; won?: boolean
+export function End({ title, why, share, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children }: {
+  title: string; why: string; share?: { sans: string[]; foe?: string }; elo?: number; delta?: number; all: Judged[]; total: number; me?: 'w' | 'b'; s: Settings; flipped: boolean; won?: boolean
   onReview?: () => void; onClose: () => void; children: ReactNode
 }) {
   const ready = all.filter((x) => x.verdict).length, done = ready === total && total > 0, mine = all.filter((x) => (!me || x.move.color === me) && x.verdict)
   const { best } = done ? moments(all, me) : { best: undefined }
   const count = (Object.keys(CATS) as Cat[]).filter((c) => !isError(c) && c !== 'book').map((c) => [c, mine.filter((x) => x.verdict!.cat === c).length] as const).filter(([, n]) => n).slice(0, 3)
+  const [sharing, setSharing] = useState(false), kinds: Shot[] = !share || (won === undefined && !best) ? [] : [
+    ...(won && me ? [{ name: 'Ma victoire', title: 'Victoire !', text: `${share.sans.at(-1)!.endsWith('#') ? `Échec et mat en ${Math.ceil(share.sans.length / 2)} coups` : why.replace(/^Tu as gagné /, 'Gagné ').replace(/\.$/, '')}${share.foe ? `, contre ${share.foe}` : ''}`, sans: share.sans }] : []),
+    ...(best ? [{ name: me ? 'Mon plus beau coup' : 'Le plus beau coup', title: me ? 'Mon plus beau coup' : 'Le plus beau coup', text: `${french(best.move.san)}${share.foe ? `, contre ${share.foe}` : ''}`, sans: share.sans.slice(0, best.i + 1) }] : [])]
+  useEffect(() => { if (won && me && s.buzz) buzz('win') }, []) // eslint-disable-line
   useEffect(() => {
     const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', f)
@@ -50,7 +56,9 @@ export function End({ title, why, elo, delta, all, total, me, s, flipped, won, o
         {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}
         {onReview && <button className="main big" onClick={onReview}>Voir le bilan</button>}
         <div className="row three">{children}</div>
+        {kinds.length > 0 && <button className="link" onClick={() => setSharing(true)}>Partager en image</button>}
       </section>
+      {sharing && <Share kinds={kinds} flipped={me === 'b'} s={s} onClose={() => setSharing(false)} />}
     </div>
   )
 }

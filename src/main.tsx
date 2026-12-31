@@ -6,10 +6,12 @@ import { Home } from './Home'
 import { Jeu, Jeux } from './Jeux'
 import { DUELS, GAMES, SOLOS, type Kind } from './catalogue'
 import { Options } from './Options'
+import { Menu } from './Menu'
 import { Play } from './Play'
 import { Puzzles } from './Puzzles'
 import { hasServer, locked } from './lock'
-import { visit } from './player'
+import { player, visit } from './player'
+import { Toast } from './Medal'
 import { boot } from './app'
 import { useSettings } from './settings'
 import './style.css'
@@ -24,8 +26,8 @@ const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
 const Bilan = lazy(() => import('./Bilan').then((m) => ({ default: m.Bilan })))
-
-import { Menu } from './Menu'
+const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })))
+const Trophies = lazy(() => import('./Profile').then((m) => ({ default: m.Trophies })))
 
 /** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
 const fromMail = /[#&](access_token|error)/.test(location.hash)
@@ -54,7 +56,7 @@ function App() {
   // La progression vient d'arriver d'un autre appareil : la page se relit, sauf si l'on est en train de jouer.
   const [gen, setGen] = useState(0)
   useEffect(() => {
-    const f = () => { setFire(visit()); if (['', '#', '#accueil', '#problemes', '#apprendre', '#regles', '#jeux', '#bilan', '#parametres'].includes(location.hash)) setGen((n) => n + 1) }
+    const f = () => { setFire(visit()); if (['', '#', '#accueil', '#problemes', '#apprendre', '#regles', '#jeux', '#bilan', '#parametres', '#profil', '#trophees'].includes(location.hash)) setGen((n) => n + 1) }
     addEventListener('progression', f)
     return () => removeEventListener('progression', f)
   }, [])
@@ -76,6 +78,8 @@ function App() {
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
       ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} quick={at === '#en-ligne' && id === 'vite'} />
       : at === '#bilan' ? <Bilan />
+      : at === '#profil' && player() ? <Profile s={s} />
+      : at === '#trophees' ? <Trophies />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
       : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : SOLOS.includes(id as Kind) ? <Solo key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
@@ -90,6 +94,7 @@ function App() {
       : here === '#regarder' ? <Watch key={id} s={s} set={set} id={id} />
       : here === '#jouer' ? <Play key={id} s={s} set={set} two={id === 'deux'} /> : <Home key={page} s={s} />}
       </Suspense>
+      <Toast />
       {hasServer && localStorage.getItem('compte') && <Suspense><Alerts page={page} /></Suspense>}
     </>
   )

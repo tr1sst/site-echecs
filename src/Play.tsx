@@ -228,7 +228,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
   useEffect(() => {
     if (!game || !sans.length || !st.over) return
     if (!review && !playedOnce.current) { playedOnce.current = true; playedToday() }
-    if (!review) keep({ id: game.id ?? 0, sans, me: game.level === undefined ? undefined : game.me, level: game.level, result: st.text })
+    if (!review) keep({ id: game.id ?? 0, sans, me: game.level === undefined ? undefined : game.me, level: game.level, result: st.text, helped: !!game.helped })
   }, [st.over, sans]) // eslint-disable-line
 
   const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setShown(undefined); setNews([]); setClosed(undefined); setGame(game && { ...game, helped: true, lost: undefined, quit: undefined, drawn: undefined }) }
@@ -333,7 +333,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
         <End title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${who} a gagné` : 'Tu as gagné !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} ont gagné`}
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
-          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
+          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} share={{ sans, foe: vs ? `${who}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
           <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, id: Date.now(), me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>

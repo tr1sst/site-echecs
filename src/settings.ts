@@ -20,7 +20,7 @@ const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
   light: BOARDS.InCheck[0], dark: BOARDS.InCheck[1],
   mat: 'uni', skin: 'InCheck',
-  pieces: 'lisse', coords: true, sound: true, speed: 170,
+  pieces: 'lisse', coords: true, sound: true, buzz: true, speed: 170,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
   coach: true, guide: 'marcel',
   side: 'w' as 'w' | 'b' | 'turn',
@@ -45,7 +45,8 @@ export function save(key: string, value: unknown) {
     const text = JSON.stringify(value)
     if (localStorage.getItem(key) === text) return
     localStorage.setItem(key, text)
-    if (RULES[key]) touch(key)
+    if (!RULES[key]) return
+    touch(key); dispatchEvent(new Event('progres'))
   } catch { /* stockage indisponible : le site marche quand même */ }
 }
 /** Si l'appareil est relié à un compte, note que cette clé est à envoyer. */

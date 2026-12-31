@@ -13,6 +13,18 @@
 <title>InCheck, jouer aux échecs</title>
 <meta name="application-name" content="InCheck">
 <meta name="apple-mobile-web-app-title" content="InCheck">
+<style>
+#ouverture{display:none;position:fixed;inset:0;z-index:99;place-items:center;pointer-events:none;background:light-dark(#f7f8f9,#121619);animation:oF .25s 1s forwards}
+.ouvre #ouverture{display:grid}
+#ouverture svg{width:min(150px,34vw);overflow:visible}
+#ouverture .p{transform-origin:50px 99px;animation:oP .45s cubic-bezier(.2,.9,.3,1.25) backwards}
+#ouverture .l{fill:light-dark(#0b5f63,#fff)}#ouverture .r{fill:#22c1b7}
+#ouverture .c{fill:none;stroke:light-dark(#f7f8f9,#121619);stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;animation:oC .35s .5s ease-out backwards}
+@keyframes oP{from{opacity:0;transform:translateY(18px) scale(.8)}}
+@keyframes oC{from{stroke-dashoffset:50;opacity:0}1%{opacity:1}}
+@keyframes oF{to{opacity:0;visibility:hidden}}
+</style>
+<script>try{var r=JSON.parse(localStorage.getItem('reglages')||'{}');if(!sessionStorage.getItem('ouverture')&&r.speed!==0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){sessionStorage.setItem('ouverture','1');document.documentElement.classList.add('ouvre')}document.documentElement.style.colorScheme=r.mode&&r.mode!=='auto'?r.mode:'light dark'}catch(e){}</script>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+<body><div id="ouverture" aria-hidden="true"><svg viewBox="0 0 100 100"><g class="p"><g class="l"><circle cx="50" cy="9" r="8"/><path d="M50 18C65 28 76 40 76 52C76 64 65 70 50 70S24 64 24 52C24 40 35 28 50 18Z"/><rect x="29" y="75" width="42" height="8" rx="4"/><rect x="17" y="87" width="66" height="12" rx="6"/></g><g class="r" style="clip-path:inset(0 0 0 50%)"><circle cx="50" cy="9" r="8"/><path d="M50 18C65 28 76 40 76 52C76 64 65 70 50 70S24 64 24 52C24 40 35 28 50 18Z"/><rect x="29" y="75" width="42" height="8" rx="4"/><rect x="17" y="87" width="66" height="12" rx="6"/></g><path class="c" d="M39 49L48 58L73 31"/></g></svg></div><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

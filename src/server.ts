@@ -114,7 +114,7 @@ export async function played(): Promise<Entry[]> {
   const { data, error } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').not('reason', 'in', '(cancelled,declined)').order('created_at', { ascending: false }).limit(200)
   if (error) throw error
   return (data as (OnlineGame & { w: { pseudo: string } | null; b: { pseudo: string } | null })[]).map((r) => {
-    const side = r.white === me ? 'w' : 'b', names: [string, string] = [r.w?.pseudo ?? 'Compte supprimé', r.b?.pseudo ?? 'Compte supprimé']
-    return { id: r.id, at: Date.parse(r.created_at), names, kind: `En ligne, ${speed(r.base, r.inc).toLowerCase()} ${cadence(r.base, r.inc)}`, review: { id: r.id, sans: r.moves, me: side, names, result: outcome(r, side) } }
+    const side = r.white === me ? 'w' : 'b', elo = side === 'w' ? r.white_elo : r.black_elo, names: [string, string] = [r.w?.pseudo ?? 'Compte supprimé', r.b?.pseudo ?? 'Compte supprimé']
+    return { id: r.id, at: Date.parse(r.created_at), names, kind: `En ligne, ${speed(r.base, r.inc).toLowerCase()} ${cadence(r.base, r.inc)}`, foe: (side === 'w' ? r.black_elo : r.white_elo) ?? undefined, elo: r.rated === false || !elo ? undefined : elo + ((side === 'w' ? r.white_delta : r.black_delta) ?? 0), review: { id: r.id, sans: r.moves, me: side, names, result: outcome(r, side) } }
   })
 }

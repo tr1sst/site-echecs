@@ -1,4 +1,6 @@
+import { Avatar } from './Avatar'
 import { Brand } from './Brand'
+import { Landing } from './Landing'
 import { Chess } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
@@ -100,7 +102,8 @@ function Start({ s, me }: { s: Settings; me: Player }) {
 }
 
 export function Home({ s }: { s: Settings }) {
-  const [first, setFirst] = useState(!player())
+  const [first, setFirst] = useState(!player()), [hello, setHello] = useState(!signedIn()), who = useMe()
+  if (first && hello) return <Landing s={s} onStart={() => { setHello(false); scrollTo(0, 0) }} />
   if (first) return <First onDone={() => setFirst(false)} />
   const me = player()!, later = due().length
   return (
@@ -116,7 +119,7 @@ export function Home({ s }: { s: Settings }) {
           <Again />
         </div>
         <div className="side-col">
-          <header><Week /><a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a></header>
+          <header><Week /><a className="gear mug" href="#profil" aria-label="Mon profil"><Avatar src={who.photo} name={who.name} /></a><a className="gear" href="#parametres" aria-label="Paramètres"><Icon name="gear" /></a></header>
           <Daily />
           <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
         </div>

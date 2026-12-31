@@ -1,4 +1,6 @@
+import { Avatar } from './Avatar'
 import { Brand } from './Brand'
+import { useMe } from './Seat'
 import { useEffect, useRef, useState } from 'react'
 import { Fire } from './Home'
 import { clearOver } from './history'
@@ -38,12 +40,12 @@ const MENU: Top[] = [
     { href: '#ouvertures', name: 'Explorateur', sub: 'Le nom de chaque ouverture', icon: 'fork' }] },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {
   const [open, setOpen] = useState<string>(), mouse = useRef(false), leave = useRef(0), box = useRef<HTMLElement>(null)
-  const tab = OWN[page.split('=')[0]] ?? 'accueil', group = MENU.find((x) => x.id === open)
+  const me = useMe(), tab = OWN[page.split('=')[0]] ?? 'accueil', group = MENU.find((x) => x.id === open)
   useEffect(() => { setOpen(undefined) }, [page])
   useEffect(() => {
     if (!open) return
@@ -61,7 +63,7 @@ export function Menu({ page, flame }: { page: string; flame: number }) {
           ? <button key={x.id} className="top" aria-expanded={open === x.id} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over} onClick={() => setOpen(mouse.current || open !== x.id ? x.id : undefined)}>{inside}</button>
           : <a key={x.id} className={x.wide ? 'top wide' : 'top'} href={x.href} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over}>{inside}</a>
       })}
-      <p className="flame wide" title={`${flame} jour${flame > 1 ? 's' : ''} de suite`}><Fire />{flame}</p>
+      <a className="top wide whoami" href="#profil" aria-label={`Mon profil, ${flame} jour${flame > 1 ? 's' : ''} de suite`} aria-current={tab === 'profil' ? 'page' : undefined} onPointerEnter={() => setOpen(undefined)}><Avatar src={me.photo} name={me.name} /><strong>{me.name === 'Toi' ? 'Mon profil' : me.name}</strong><span><Fire />{flame}</span></a>
       {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.map((x) => <a key={x.name} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={group.color} /><span><strong>{x.name}</strong><small>{x.sub}</small></span></a>)}</div>}
     </nav>
   )

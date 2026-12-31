@@ -1,3 +1,4 @@
+import { buzz } from './sound'
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Badge } from './CoachPanel'
@@ -53,7 +54,7 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ facing, fen, last, flipped, s, onMove, badge, arrow, hint, peek, warn, own }: {
+export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own }: {
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
   peek?: 'w' | 'b' | 'all'; warn?: Square[]
   /** Le camp du joueur : ses coups peuvent être préparés pendant le tour adverse. */
@@ -65,6 +66,7 @@ export function Board({ facing, fen, last, flipped, s, onMove, badge, arrow, hin
   onMove?: (m: { from: Square; to: Square; promotion?: PieceSymbol }) => void
 }) {
   const g = useMemo(() => new Chess(fen, { skipValidation: true }), [fen])
+  const onMove = move && ((m: Parameters<typeof move>[0]) => { if (s.buzz) buzz(g.get(m.to) ? 'capture' : 'move'); move(m) })
   const [seen, setSeen] = useState(() => ({ fen, ...track([], g, undefined) }))
   const [sel, setSel] = useState<Square>()
   const [drag, setDrag] = useState<{ again: boolean; over?: Square }>()

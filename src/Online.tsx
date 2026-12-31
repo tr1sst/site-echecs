@@ -383,7 +383,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
       {ended && !closed && (
         <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined}
           elo={g.rated === false ? undefined : ((mine === 'w' ? g.white_elo : g.black_elo) ?? 0) + ((mine === 'w' ? g.white_delta : g.black_delta) ?? 0)} delta={(mine === 'w' ? g.white_delta : g.black_delta) ?? undefined}
-          all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
+          share={{ sans, foe: people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo }} all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
           {g.cup ? <button className="main" onClick={() => { location.hash = `tournois=${g.cup}`; onNew() }}>Retour au tournoi</button> : <>
             <button disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>
             <button onClick={() => onNew()}>Nouvelle partie</button></>}

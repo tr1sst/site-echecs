@@ -18,3 +18,7 @@ export function play(kind: 'move' | 'capture' | 'check' | 'end') {
     })
   } catch { /* pas de son disponible */ }
 }
+
+/** Petite vibration quand une pièce se pose. L'iPhone ne le permet pas aux sites. */
+export const canBuzz = () => 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches
+export const buzz = (kind: 'move' | 'capture' | 'win') => { try { if (canBuzz()) navigator.vibrate({ move: 12, capture: 28, win: [30, 60, 30, 60, 90] }[kind]) } catch { /* refusé par le téléphone */ } }

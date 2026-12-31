@@ -3,7 +3,7 @@ import { Board } from './Board'
 import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
 import { Keep } from './Keep'
 import { Portrait } from './photo'
-import { play } from './sound'
+import { canBuzz, play } from './sound'
 import { setVoice, useVoice } from './voice'
 
 const A = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1'
@@ -57,6 +57,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs (bilans et analyses)'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
         <Pick label="Conseils du coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
+        {canBuzz() && <Pick label="Vibrations quand une pièce se pose" value={s.buzz} options={onOff} onPick={(buzz) => set({ buzz })} />}
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <Pick label="Voix du coach" value={useVoice()} options={onOff} onPick={setVoice} />

@@ -3,7 +3,7 @@ import { replay, status } from './rules'
 import { load, save } from './settings'
 
 /** Une partie jouée ici, contre l'ordinateur ou à deux. `level` : Elo de l'ordinateur (un numéro de 0 à 6 dans les plus anciennes). */
-export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number; result: string }
+export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number; result: string; helped?: boolean }
 export const past = () => load<Saved[]>('historique', [])
 export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) => x.id !== g.id)].sort((a, b) => b.id - a.id).slice(0, 200))
 
