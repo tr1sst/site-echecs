@@ -54,7 +54,7 @@ export function End({ title, why, share, elo, delta, all, total, me, s, flipped,
         {best && <Clip all={all} at={best.i} s={s} flipped={flipped} />}
         {total > 0 && <Says mood={!done ? 'think' : won === false ? 'calm' : 'happy'}>{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me && <><strong>{line(won ? 'win' : won === false ? 'lose' : 'draw', total)}</strong> </>}{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}</>}</Says>}
         {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}
-        {onReview && <button className="main big" onClick={onReview}>Voir le bilan</button>}
+        {onReview && <button className="main big" onClick={onReview}>Voir le film de la partie</button>}
         <div className="row three">{children}</div>
         {kinds.length > 0 && <button className="link" onClick={() => setSharing(true)}>Partager en image</button>}
       </section>

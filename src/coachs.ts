@@ -3,7 +3,7 @@ import { load } from './settings'
 import type { Mood } from './Coach'
 
 type Moment = Mood | 'hint' | 'win' | 'lose' | 'draw'
-type Coach = { id: string; name: string; title: string; trait: string; hello: string; taste: Taste; words: Record<Moment, string[]> }
+export type Coach = { id: string; name: string; /** Au milieu d'une phrase : « contre ton double ». */ call?: string; title: string; trait: string; hello: string; taste: Taste; words: Record<Moment, string[]> }
 /** Chaque coach a son portrait, ses mots, sa voix (voice.ts), et sa façon de jouer. */
 export const COACHS: Coach[] = [
   { id: 'ines', name: 'Inès', title: 'L’exigeante', trait: 'Précise et directe, elle ne laisse rien passer', hello: 'On vise juste, coup après coup. Je serai franche, et tu vas progresser.', taste: 'solid',
@@ -67,9 +67,17 @@ export const COACHS: Coach[] = [
       draw: ['Personne n’a lâché. Respect !'],
     } },
 ]
+/** Ton reflet : l'adversaire de départ (double.ts). */
+export const DOUBLE: Coach = { id: 'double', name: 'Ton double', call: 'ton double', title: 'Ton reflet', trait: 'Il joue comme toi', hello: 'Je joue comme toi. Trouve la faille.', taste: 'none',
+  words: {
+    happy: ['Bien vu.', 'Bon coup.', 'Oui, c’est ça.'], wow: ['Superbe.', 'Celui-là, je le retiens.'], calm: ['Il y avait mieux.', 'Presque.'], worry: ['Regardons ce moment.', 'Il y a mieux à trouver.'], think: ['Un instant…'],
+    hint: ['Un premier indice.', 'Un indice plus précis.'], win: ['Tu t’es dépassé.'], lose: ['La prochaine sera la bonne.'], draw: ['À égalité avec toi-même.'],
+  } }
 /** Les choix faits avant l'arrivée de cette équipe mènent au coach le plus proche. */
 const BEFORE: Record<string, string> = { gaston: 'marcel', bruno: 'marcel', filou: 'yuna', mina: 'yuna', zip: 'amara', leo: 'amara', hector: 'octave', tao: 'octave' }
-export const named = (id?: string) => COACHS.find((c) => c.id === (BEFORE[id!] ?? id)) ?? COACHS[1]
+export const named = (id?: string) => COACHS.find((c) => c.id === (BEFORE[id!] ?? id)) ?? DOUBLE
+/** Son nom au milieu d'une phrase. */
+export const call = (c: Coach) => c.call ?? c.name
 export const coach = () => named(load<{ guide?: string }>('reglages', {}).guide)
 /** Une de ses phrases pour ce moment. */
 export const line = (when: Moment, n = 0) => { const w = coach().words[when]; return w[n % w.length] }

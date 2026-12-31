@@ -8,8 +8,6 @@ import { french } from './rules'
 import { slips, THEMES } from './puzzles'
 import { weakest } from './player'
 import { Steps } from './Steps'
-import { Mini } from './Mini'
-import { moments } from './judge'
 import { moodOf, Says, Talk } from './Coach'
 import { coach, line, quip } from './coachs'
 import { goal, streaks, type Judged } from './progress'
@@ -30,12 +28,25 @@ const MARK: Record<Cat, ReactNode> = {
 }
 export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
-export function CoachCard({ move, verdict, x, n, streak, news, care, onExplain, onBest }: {
+export function CoachCard({ move, verdict, x, n, streak, news, care, onExplain, onBest, one }: {
+  /** Avec ton double : une phrase courte au plus, l'échiquier montre le reste. */
+  one?: string
+
   /** Un danger sur l'échiquier, à dire à la place du compliment. */
   care?: string
   move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void; onBest?: () => void
 }) {
   const why = verdict && !isError(verdict.cat) && praise(move)
+  if (coach().id === 'double') return (
+    <section className="coach" aria-live="polite">
+      {verdict ? <div key={n} className="said">
+        <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
+        {one && <p className="phrase">{one}</p>}
+        {(x || onBest) && <div className="row">{x && <button className="main" onClick={onExplain}>Expliquer</button>}{onBest && <button onClick={onBest}>Voir le meilleur coup</button>}</div>}
+      </div> : <p className="soft">Je regarde ton coup…</p>}
+      {news.map((x) => <p key={x} className="news">{x}</p>)}
+    </section>
+  )
   return (
     <section className="coach" aria-live="polite">
       {verdict ? (
@@ -96,6 +107,16 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
   )
 }
 
+/** Avant le premier coup contre ton double : à quoi s'attendre, et comment lire l'échiquier. */
+export function Meeting({ known, enough, living, month }: { known: number; enough: number; living: boolean; month?: boolean }) {
+  return (
+    <section className="coach">
+      <p className="phrase">{month ? 'Voici toi, il y a un mois.' : 'Il a ton niveau et tes habitudes.'} À toi de punir ses fautes.</p>
+      {known < enough && <p className="fine">{known ? `Il ne connaît que ${known} de tes parties` : 'Il ne connaît encore aucune de tes parties'} : il te ressemblera vraiment à partir d’une vingtaine.</p>}
+      {living && <ul className="signs"><li><i className="shake" />Ce qui tremble est en danger</li><li><i className="hot" />Une case qui chauffe est risquée</li><li><i className="good" />Un bon coup s’allume</li></ul>}
+    </section>
+  )
+}
 /** Le mot du coach avant le premier coup. Il se souvient des parties précédentes. */
 export function Welcome({ elo, streak, care }: { elo: number; streak: number; care?: string }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
@@ -118,17 +139,7 @@ export function strength(mine: Verdict[], top: number) {
   if (count('best')) return `Tu as trouvé ${times(count('best'))} le meilleur coup.`
   return 'Tu es allé au bout de la partie, et chaque erreur est maintenant analysée.'
 }
-const NEXT = 'Peu d’erreurs cette fois : monte l’Elo du coach d’un cran.'
-
-/** Les deux instants à revoir en premier. */
-function Moments({ all, me, onGo }: { all: Judged[]; me?: 'w' | 'b'; onGo: (ply: number) => void }) {
-  const { best, worst } = moments(all, me)
-  return (
-    <div className="moments">{([['Meilleur moment', best], ['Moment à revoir', worst]] as const).map(([n, x]) => x && (
-      <button key={n} onClick={() => onGo(x.i + 1)}><Mini fen={x.move.after} flipped={(me ?? x.move.color) === 'b'} /><strong>{n}</strong><span><Badge cat={x.verdict.cat} />{Math.floor(x.i / 2) + 1}. {french(x.move.san)}</span></button>
-    ))}</div>
-  )
-}
+const NEXT = 'Peu d’erreurs cette fois : joue contre plus fort que toi.'
 
 export function Summary({ all, lines, me, names, news, helped, onGo }: {
   onGo: (ply: number) => void
@@ -148,7 +159,6 @@ export function Summary({ all, lines, me, names, news, helped, onGo }: {
   const worst = [...causes].sort((a, b) => b[1] - a[1])[0]
   return (
     <section className="coach">
-      <Moments all={all} me={me} onGo={onGo} />
       <table>
         <thead><tr><td /><th scope="col">{names[0]}</th><th scope="col">{names[1]}</th></tr></thead>
         <tbody>

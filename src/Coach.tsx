@@ -15,7 +15,7 @@ export function Written({ children }: { children: string }) {
   return <span ref={ref}>{children}</span>
 }
 
-export const COLOR: Record<string, string> = { ines: '#8fb6dc', marcel: '#a9c79a', yuna: '#7fd6cb', octave: '#f0bf86', amara: '#bda4ee' }
+export const COLOR: Record<string, string> = { double: '#0b7d78', ines: '#8fb6dc', marcel: '#a9c79a', yuna: '#7fd6cb', octave: '#f0bf86', amara: '#bda4ee' }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || load<{ speed?: number }>('reglages', {}).speed === 0
 
 const TIPS = ['M-20 -34Q-30 -58 -38 -72', 'M-9 -40Q-15 -72 -19 -91', 'M4 -41Q4 -76 4 -98', 'M16 -37Q21 -68 25 -87'], CURL = ['M-20 -38L-17 -21', 'M-9 -44L-8 -22', 'M4 -45L3 -22', 'M16 -41L13 -21']
@@ -52,8 +52,14 @@ function Arm({ who }: { who: string }) {
     </g>
   )
 }
+/** Ton double : ta photo ou ton initiale, comme dans un miroir. */
+function Reflet({ free }: { free?: boolean }) {
+  const photo = load<string>('photo', ''), name = load<string>('pseudo', '')
+  return <span className={'face reflet' + (free ? ' grand' : '')} aria-hidden>{photo ? <img src={photo} alt="" /> : <svg viewBox="0 0 100 100"><g>{name ? <text x="50" y="69" textAnchor="middle">{name[0].toUpperCase()}</text> : <path d="M50 20a14 14 0 0 1 8 25.500c1 9 4.500 16 11 23.500H31c6.500-7.500 10-14.500 11-23.500A14 14 0 0 1 50 20zM28 73h44v8H28z" />}</g></svg>}</span>
+}
+export const Face = (p: { mood?: Mood; who?: string; live?: boolean; hi?: boolean }) => ((p.who ?? coach().id) === 'double' ? <Reflet free={p.live} /> : <Portrait {...p} />)
 /** Le portrait du coach. `live` : il cligne des yeux et parle. `hi` : il salue en arrivant (accueil et choix du coach seulement). */
-export function Face({ mood = 'calm', who = coach().id, live, hi }: { mood?: Mood; who?: string; live?: boolean; hi?: boolean }) {
+function Portrait({ mood = 'calm', who = coach().id, live, hi }: { mood?: Mood; who?: string; live?: boolean; hi?: boolean }) {
   const box = useRef<HTMLSpanElement>(null), alive = useRef<Rig>(undefined), l = LOOKS[who], id = useId(), [moves] = useState(() => !!live && !still())
   useEffect(() => {
     if (!moves) return

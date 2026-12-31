@@ -2,8 +2,7 @@ import { Chess, type Square } from 'chess.js'
 import { useState } from 'react'
 import { Board } from './Board'
 import { Brand } from './Brand'
-import { COLOR, Face } from './Coach'
-import { COACHS } from './coachs'
+import { Icon } from './Icon'
 import { hasServer } from './lock'
 import type { Settings } from './settings'
 import { play } from './sound'
@@ -23,21 +22,21 @@ export function Landing({ s, onStart }: { s: Settings; onStart: () => void }) {
       <div className="pitch">
         <div className="words">
           <h1>Joue. Comprends. Progresse.</h1>
-          <p>Aux échecs, on progresse quand on comprend ses coups. Sur InCheck, un coach t’explique chacun des tiens, en français.</p>
+          <p>Aux échecs, on progresse quand on comprend ses coups. Sur InCheck, ton adversaire, c’est toi : ton double a ton niveau, joue tes ouvertures et refait tes erreurs. Bats-le, et vous montez tous les deux.</p>
           <div className="row"><button className="main big" onClick={onStart}>Commencer gratuitement</button>{hasServer && <a href="#en-ligne">J’ai déjà un compte</a>}</div>
-          <p className="soft">Sans publicité. Aucun compte nécessaire pour jouer contre un coach.</p>
+          <p className="soft">Sans publicité. Aucun compte nécessaire pour jouer contre ton double.</p>
         </div>
         <div className="try">
-          <div className="hint-of"><Face mood={last ? 'happy' : miss ? 'worry' : 'calm'} who="marcel" live /><p className="bubble" role="status">{last ? 'Échec et mat ! Ses propres pions enferment son roi.' : miss > 1 ? 'Regarde ta tour : la dernière rangée est sans défense.' : miss ? 'Pas encore : son roi s’en sort. Essaie un autre coup.' : 'À toi : les Blancs font mat en un coup.'}</p></div>
-          <Board fen={last?.after ?? FEN} last={last} flipped={false} s={{ ...s, coords: false }} onMove={last ? undefined : go} hint={miss > 1 && !last ? 'd1' : undefined} badge={last ? { sq: last.to, cat: 'great' } : undefined} />
+          <p className="phrase" role="status">{last ? 'Échec et mat ! Ses propres pions enferment son roi.' : miss > 1 ? 'Regarde ta tour : la dernière rangée est sans défense.' : miss ? 'Pas encore : son roi s’en sort. Essaie un autre coup.' : 'À toi : les Blancs font mat en un coup.'}</p>
+          <Board fen={last?.after ?? FEN} last={last} flipped={false} s={{ ...s, coords: false }} onMove={last ? undefined : go} alive={{ glow: last?.to ?? (miss > 1 ? 'd1' : undefined), feel: true }} badge={last ? { sq: last.to, cat: 'great' } : undefined} />
         </div>
       </div>
-      <section className="team"><h2>Choisis qui t’accompagne</h2><ul>{COACHS.map((c) => <li key={c.id} style={{ background: COLOR[c.id] }}><span><img src={`/coachs/${c.id}-corps.webp`} alt="" /><img src={`/coachs/${c.id}-tete.webp`} alt="" /></span><strong>{c.name}</strong></li>)}</ul></section>
       <section className="points">
-        <div><h2>Un coach qui explique</h2><p>Il te dit pourquoi un coup est bon ou risqué, et il se souvient des erreurs qui reviennent.</p></div>
-        <div><h2>De quoi t’entraîner</h2><p>Un problème par jour, des leçons courtes, des ouvertures et des petits jeux.</p></div>
-        <div><h2>De vrais adversaires</h2><p>Joue en ligne, défie tes amis ou entre dans un tournoi. L’aide de l’ordinateur y est coupée.</p></div>
+        <div><Icon name="twin" /><h2>Ton double</h2><p>Un adversaire fabriqué avec tes parties. Tu oublies les fourchettes ? Lui aussi. Corrige ce défaut, et il le perd avec toi. Il te ressemble vraiment après une vingtaine de parties.</p></div>
+        <div><Icon name="board" /><h2>L’échiquier vivant</h2><p>Une pièce en danger tremble, une case risquée chauffe, un bon coup s’allume. Tu vois, sans lire de longues phrases.</p></div>
+        <div><Icon name="play" /><h2>Le film de ta partie</h2><p>Trois moments à revoir, pas plus. L’échiquier rejoue l’erreur, puis c’est à toi de trouver mieux.</p></div>
       </section>
+      <p className="soft">Et aussi : des problèmes, des leçons, et de vrais adversaires en ligne, où toute aide est coupée.</p>
       <footer><button className="main" onClick={onStart}>Commencer</button><a className="soft" href="/licences.txt" target="_blank" rel="noreferrer">Mentions légales</a></footer>
     </main>
   )

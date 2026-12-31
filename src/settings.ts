@@ -22,7 +22,7 @@ const DEFAULTS = {
   mat: 'uni', skin: 'InCheck',
   pieces: 'lisse', coords: true, sound: true, buzz: true, speed: 170,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
-  coach: true, guide: 'marcel',
+  coach: true, guide: 'double', living: true,
   side: 'w' as 'w' | 'b' | 'turn',
 }
 export type Settings = typeof DEFAULTS
@@ -76,6 +76,8 @@ export function useSettings() {
       if (old.dark === '#68a19e') { delete old.light; delete old.dark }
       save('version', 4)
     }
+    // Une seule fois : ton double prend la place des coachs. Ils restent au choix dans les réglages.
+    if (load('version', 0) < 5) { delete old.guide; save('version', 5) }
     return { ...DEFAULTS, ...old }
   })
   // Les réglages reçus d'un autre appareil.

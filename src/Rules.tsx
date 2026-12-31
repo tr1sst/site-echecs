@@ -44,7 +44,7 @@ function Challenge({ s }: { s: Settings }) {
       <h1>{right === QUIZ.length ? 'Sans faute !' : 'Défi terminé'}</h1>
       <p>{right} bonnes réponses du premier coup sur {QUIZ.length}. {right === QUIZ.length ? 'Tu connais les règles sur le bout des doigts.' : 'Et tu as fini par trouver toutes les autres.'}</p>
       <div className="ways">
-        <Way href="#jouer" k="bP" title="Jouer ta première partie" sub="Le coach s’adapte à ton niveau" />
+        <Way href="#jouer" k="bP" title="Jouer ta première partie" sub="Contre un adversaire de ton niveau" />
         <Way href="#regles" k="wP" dark title="Revoir les règles" sub="Une leçon par pièce et par règle" />
       </div>
     </main>

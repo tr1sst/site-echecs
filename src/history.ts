@@ -3,7 +3,7 @@ import { replay, status } from './rules'
 import { load, save } from './settings'
 
 /** Une partie jouée ici, contre l'ordinateur ou à deux. `level` : Elo de l'ordinateur (un numéro de 0 à 6 dans les plus anciennes). */
-export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number; result: string; helped?: boolean }
+export type Saved = { id: number; sans: string[]; me?: 'w' | 'b'; level?: number; result: string; helped?: boolean; /** Ton double, ou l'identifiant du coach. */ who?: string }
 export const past = () => load<Saved[]>('historique', [])
 export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) => x.id !== g.id)].sort((a, b) => b.id - a.id).slice(0, 200))
 
@@ -15,7 +15,7 @@ export function running() {
 }
 /** Une partie déjà finie ne bloque pas l'écran de jeu. */
 export function clearOver() { if (!running()) { save('partie', []); save('adversaire', null) } }
-/** Lance tout de suite une partie contre le coach, avec les derniers réglages choisis. */
+/** Lance tout de suite une partie contre ton double ou ton coach, avec les derniers réglages choisis. */
 export function begin(level: number, me: 'w' | 'b', first?: string) {
   save('partie', first ? [first] : []); save('analyses', {})
   save('adversaire', { level, me, flip: false, id: Date.now(), time: load<Pace | null>('cadence', null) ?? undefined, rated: false })

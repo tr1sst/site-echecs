@@ -111,7 +111,7 @@ function Live({ s, id }: { s: Settings; id: string }) {
 
 const Legends = () => (
   <main className="page wide">
-    <h1>Parties de légende</h1><p>Ton coach te raconte chaque partie, coup par coup.</p>
+    <h1>Parties de légende</h1><p>Chaque partie est racontée coup par coup.</p>
     <div className="tomes">{LEGENDS.map((x) => <a key={x.id} href={`#regarder=${x.id}`}><Champion name={/Blancs abandonnent/.test(x.end) || ['siecle', 'polonaise'].includes(x.id) ? x.black : x.white} /><span><strong>{x.title}</strong><small>{x.white} – {x.black}, {x.year}</small></span></a>)}</div>
   </main>
 )

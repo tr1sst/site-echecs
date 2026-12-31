@@ -4,9 +4,9 @@ import { french } from './rules'
 export const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
 const NAME: Record<PieceSymbol, [string, boolean]> = { p: ['pion', false], n: ['cavalier', false], b: ['fou', false], r: ['tour', true], q: ['dame', true], k: ['roi', false] }
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
-const fem = (t: PieceSymbol) => NAME[t][1]
+export const fem = (t: PieceSymbol) => NAME[t][1]
 /** « ton cavalier » ou « le cavalier adverse ». */
-const label = (t: PieceSymbol, mine: boolean) => (mine ? `${fem(t) ? 'ta' : 'ton'} ${NAME[t][0]}` : `${fem(t) ? 'la' : 'le'} ${NAME[t][0]} adverse`)
+export const label = (t: PieceSymbol, mine: boolean) => (mine ? `${fem(t) ? 'ta' : 'ton'} ${NAME[t][0]}` : `${fem(t) ? 'la' : 'le'} ${NAME[t][0]} adverse`)
 
 /** Gain net, pour le camp au trait, des prises successives sur une case. */
 export function exchange(g: Chess, sq: Square): number {

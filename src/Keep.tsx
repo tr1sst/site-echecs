@@ -66,8 +66,8 @@ export function Keep() {
         : <p className="soft">Sauvegarde en cours…</p>}
     </fieldset>}
     <fieldset><legend>L’app InCheck</legend>
-      {installed() ? <p className="soft">InCheck est installé sur cet appareil. Le coach et les exercices marchent aussi sans connexion.</p>
-        : can ? <><p className="soft">Une icône sur ton écran d’accueil, et le coach et les exercices même sans connexion.</p><button className="main" onClick={() => void install()}>Installer InCheck</button></>
+      {installed() ? <p className="soft">InCheck est installé sur cet appareil. Ton double et les exercices marchent aussi sans connexion.</p>
+        : can ? <><p className="soft">Une icône sur ton écran d’accueil, et ton double et les exercices même sans connexion.</p><button className="main" onClick={() => void install()}>Installer InCheck</button></>
         : <p className="soft">{iphone() ? 'Pour l’installer : dans Safari, touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour l’installer : ouvre le menu de ton navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».'}</p>}
     </fieldset>
     {hasServer && <Reminders />}

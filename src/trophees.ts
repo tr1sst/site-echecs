@@ -16,9 +16,9 @@ export const TROPHIES: { name: string; list: Trophy[] }[] = [
     { id: 'geant', name: 'Petit géant', how: 'Donne le mat avec un pion', metal: 2, mark: 'flag', at: (f) => +f.mates.some((m) => /^[a-h]/.test(m)), goal: 1 },
     { id: 'eclair', name: 'Éclair', how: 'Donne le mat en 15 coups ou moins', metal: 1, mark: 'skip', at: (f) => +(f.quick <= 15), goal: 1 },
     { id: 'duel', name: 'Premier duel', how: 'Gagne une partie en ligne', metal: 0, mark: 'globe', at: (f) => f.online, goal: 1 },
-    { id: 'coach1000', name: 'Élève doué', how: 'Bats un coach à 1000 Elo, sans aide', metal: 0, mark: 'coach', at: (f) => +(f.beaten >= 1000), goal: 1 },
-    { id: 'coach1500', name: 'Bras de fer', how: 'Bats un coach à 1500 Elo, sans aide', metal: 1, mark: 'coach', at: (f) => +(f.beaten >= 1500), goal: 1 },
-    { id: 'coach2000', name: 'Le maître s’incline', how: 'Bats un coach à 2000 Elo, sans aide', metal: 2, mark: 'coach', at: (f) => +(f.beaten >= 2000), goal: 1 },
+    { id: 'coach1000', name: 'Élève doué', how: 'Bats ton double ou un coach à 1000 Elo, sans aide', metal: 0, mark: 'coach', at: (f) => +(f.beaten >= 1000), goal: 1 },
+    { id: 'coach1500', name: 'Bras de fer', how: 'Bats ton double ou un coach à 1500 Elo, sans aide', metal: 1, mark: 'coach', at: (f) => +(f.beaten >= 1500), goal: 1 },
+    { id: 'coach2000', name: 'Le maître s’incline', how: 'Bats ton double ou un coach à 2000 Elo, sans aide', metal: 2, mark: 'coach', at: (f) => +(f.beaten >= 2000), goal: 1 },
     { id: 'parties10', name: 'Lancé', how: 'Finis 10 parties', metal: 0, mark: '10', at: (f) => f.games, goal: 10 },
     { id: 'parties100', name: 'Centurion', how: 'Finis 100 parties', metal: 2, mark: '100', at: (f) => f.games, goal: 100 }] },
   { name: 'Au fil des jours', list: [

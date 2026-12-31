@@ -33,7 +33,7 @@ const s = (n: number) => (n > 1 ? 's' : '')
 /** Un seul constat positif, et vrai : le plus fort que les chiffres permettent. */
 export function best(w: Week, last: Week): string | undefined {
   const up = w.elo && w.elo[1] - w.elo[0]
-  return up && up >= 15 ? `Ton classement contre le coach a gagné ${up} points.`
+  return up && up >= 15 ? `Ton double a gagné ${up} points, parce que toi aussi.`
     : w.solved >= 5 && w.solved / w.tried >= 0.7 ? `Tu as l’œil : ${w.solved} problèmes réussis sur ${w.tried}.`
     : w.games > 1 && w.won > w.lost ? `Tu as gagné plus de parties que tu n’en as perdu.`
     : w.active.filter(Boolean).length >= 5 ? `Tu es venu ${w.active.filter(Boolean).length} jours : la régularité, c’est ce qui fait le plus progresser.`

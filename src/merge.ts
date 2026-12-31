@@ -27,6 +27,7 @@ type Solved = { score: number; streak: number; best: number; solved: string[] }
 export const same = (a: any) => a
 /** Chaque clé, et sa façon de réunir : `a` vient de cet appareil, `b` du compte. */
 export const RULES: Record<string, (a: any, b: any) => any> = {
+  comptees: words, double: (a, b) => (a && b ? (a.games >= b.games ? a : b) : a ?? b),
   joueur: (a, b) => (a && b ? (a.games >= b.games ? a : b) : a ?? b), flamme: flames, journal: days,
   problemes: (a: Solved, b: Solved) => ({ ...(a.solved.length >= b.solved.length ? a : b), best: top(a.best, b.best), solved: words(a.solved, b.solved) }),
   progres: (a, b) => ({ ...(a.day >= b.day ? a : b), days: top(a.days, b.days), streak: top(a.streak, b.streak) }),

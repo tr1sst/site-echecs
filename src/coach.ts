@@ -160,11 +160,11 @@ function drop(m: Move, pre: Line[], post: Line[]) {
   return loss[top] >= 2 ? FALLS[top] : undefined
 }
 
-export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
+/** La nature d'une faute, sans les textes : bien plus rapide qu'une explication entière. */
+export function causeOf(m: Move, pre: Line[], post: Line[], v: Pick<Verdict, 'score'>) {
   const me = m.color, top = pre[0].score
   const punish = follow(m.after, post[0].pv), best = follow(m.before, pre[0].pv)
   const bad = material([m, ...punish], me), good = material(best, me)
-  const reply = punish[0] && describe(punish[0], me, m)
   const mated = 'mate' in v.score && v.score.mate < 0 ? -v.score.mate : 0
   const missedMate = 'mate' in top && top.mate > 0 ? top.mate : 0
   const costs = good.net - bad.net >= 1
@@ -173,9 +173,14 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
   if (mated) cause = 'mate'
   else if (missedMate) cause = 'missedMate'
   else if (costs && bad.net <= -1) {
-    const lost = punish[0]?.captured
+    const lost = punish[0]?.captured, reply = punish[0] && describe(punish[0], me, m)
     cause = reply?.tag === 'fork' ? 'fork' : reply?.tag === 'pin' ? 'pin' : reply?.tag === 'skewer' ? 'skewer' : lost ? (punish[0].to === m.to ? 'unsafe' : exchange(new Chess(m.after), punish[0].to) > 0 ? 'hanging' : 'tactic') : 'tactic'
   } else if (costs) cause = best[0]?.captured ? 'missedTake' : 'missedTactic'
+  return { cause, me, punish, best, bad, good, mated, missedMate, costs }
+}
+
+export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
+  const { cause, me, punish, best, bad, good, mated, missedMate, costs } = causeOf(m, pre, post, v)
 
   // La tactique que le joueur pouvait jouer : c'est elle que le coach montre alors.
   const seen = best[0] && describe(best[0], me).tag as Tag | undefined

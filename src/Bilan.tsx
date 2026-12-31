@@ -28,7 +28,7 @@ export function Bilan() {
           <Fact n={w.games} name={w.games > 1 ? 'parties finies' : 'partie finie'} more={w.games ? `${w.won} gagnée${w.won > 1 ? 's' : ''}, ${w.drawn} nulle${w.drawn > 1 ? 's' : ''}, ${w.lost} perdue${w.lost > 1 ? 's' : ''}` : undefined} />
           <Fact n={w.solved} name={w.solved > 1 ? 'problèmes réussis' : 'problème réussi'} more={w.tried ? `sur ${w.tried} essayé${w.tried > 1 ? 's' : ''}` : undefined} />
           <Fact n={w.lessons} name={w.lessons > 1 ? 'leçons ou révisions' : 'leçon ou révision'} />
-          {w.elo && <Fact n={w.elo[1]} name="Elo contre le coach" more={up ? `${up > 0 ? '+' : '−'}${Math.abs(up)} cette semaine` : 'stable'} />}
+          {w.elo && <Fact n={w.elo[1]} name="Elo de ton double" more={up ? `${up > 0 ? '+' : '−'}${Math.abs(up)} cette semaine` : 'stable'} />}
         </ul>
         {m && <section className="work"><h2>À travailler</h2><p>L’erreur qui est revenue le plus souvent dans tes parties : <b>{m.weak}</b>. {m.look}</p>
           <a className="button main" href="#problemes" onClick={() => save('filtre', { theme: m.theme ?? 'all', level: 'mine' })}>{m.theme ? 'M’entraîner là-dessus' : 'Faire quelques problèmes'}</a></section>}

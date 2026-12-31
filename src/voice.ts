@@ -63,6 +63,7 @@ const said = (text: string) => Math.min(1.7, .3 + text.length * .016)
 /** Le coach prend la parole : sa réplique enregistrée si le texte en contient une, sinon seulement ses lèvres. */
 export function speak(text: string, who: string) {
   hush()
+  if (who === 'double') return // ton double ne parle pas : l'échiquier montre
   const n = turn, clip = recorded(text, who)?.[1]
   const mime = () => { if (n !== turn) return; now = { who, t0: performance.now(), track: clip?.[2] ?? mimed(text).slice(0, Math.round(said(text) * 25)) }; queued = false; timer = window.setTimeout(() => end(n), now.track.length * 40) }
   queued = true

@@ -26,6 +26,15 @@ export function settleGame(p: Player, id: number, foe: number, score: 0 | 0.5 | 
   return { ...p, elo, games: p.games + 1, last: id, delta: elo - p.elo }
 }
 
+/** Le niveau de ton double : il part du tien, puis suit tes résultats contre lui. */
+export const mirror = () => load<Player | null>('double', null)?.elo ?? player()?.elo ?? 500
+export function settleMirror(id: number, foe: number, score: 0 | 0.5 | 1) {
+  const p = load<Player | null>('double', null) ?? { start: mirror(), elo: mirror(), games: 0 }, next = settleGame(p, id, foe, score)
+  if (next === p) return
+  save('double', next); note('v', 0)
+  return [p.elo, next.elo] as const
+}
+
 /** Flamme : un jour de plus à chaque jour de visite, retour à un dès qu'un jour manque. */
 export type Flame = { day: number; n: number; best: number }
 export const flame = () => load<Flame>('flamme', { day: 0, n: 0, best: 0 })
@@ -42,8 +51,7 @@ export function note(k: 'v' | 'p' | 'm' | 'l', by = 1, cause?: string) {
   const j = journal(), d = today(), x: Day = { ...j[d], v: 1 }
   if (by) x[k] = (x[k] ?? 0) + by
   if (cause) x.c = { ...x.c, [cause]: (x.c?.[cause] ?? 0) + 1 }
-  const e = player()?.elo
-  if (e) x.e = e
+  if (player()) x.e = mirror()
   save('journal', Object.fromEntries(Object.entries({ ...j, [d]: x }).filter(([k]) => +k > d - 70)))
 }
 

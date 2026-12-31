@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Board } from './Board'
+import { Face } from './Coach'
+import { COACHS, DOUBLE, named } from './coachs'
 import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
 import { Keep } from './Keep'
 import { Portrait } from './photo'
@@ -22,7 +24,7 @@ function Pick<T extends string | number | boolean>({ label, value, options, onPi
 const Group = ({ label, children }: { label: string; children: ReactNode }) => <fieldset><legend>{label}</legend><div className="row">{children}</div></fieldset>
 
 export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
-  const [moved, setMoved] = useState(false)
+  const [moved, setMoved] = useState(false), voice = useVoice()
   const onOff: [boolean, string][] = [[true, 'Oui'], [false, 'Non']]
   return (
     <main className="options">
@@ -56,11 +58,15 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         <Pick label="Fond du site" value={s.skin} options={Object.keys(SKINS).map((k) => [k, k])} onPick={(skin) => set({ skin })} />
         <Pick label="Orientation, à deux sur le même écran" value={s.side} options={[['w', 'Blancs en bas'], ['b', 'Noirs en bas'], ['turn', 'Tourne à chaque coup']]} onPick={(side) => set({ side })} />
         <Pick label="Barre d’évaluation" value={s.bar} options={[['five', '5 couleurs (bilans et analyses)'], ['classic', 'Noir et blanc'], ['off', 'Masquée']]} onPick={(bar) => set({ bar })} />
-        <Pick label="Conseils du coach" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
+        <Group label="Ton adversaire d’entraînement">
+          {[DOUBLE, ...COACHS].map((c) => <button key={c.id} className="set mate-of" aria-pressed={named(s.guide).id === c.id} onClick={() => set({ guide: c.id })}><Face who={c.id} />{c.name}</button>)}
+        </Group>
+        <Pick label="Échiquier vivant : les dangers tremblent et chauffent (jamais en ligne)" value={s.living} options={onOff} onPick={(living) => set({ living })} />
+        <Pick label="Note et analyse de mes coups" value={s.coach} options={onOff} onPick={(coach) => set({ coach })} />
         {canBuzz() && <Pick label="Vibrations quand une pièce se pose" value={s.buzz} options={onOff} onPick={(buzz) => set({ buzz })} />}
         <Pick label="Animations" value={s.speed} options={[[0, 'Aucune'], [110, 'Rapides'], [170, 'Normales'], [260, 'Douces']]} onPick={(speed) => set({ speed })} />
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
-        <Pick label="Voix du coach" value={useVoice()} options={onOff} onPick={setVoice} />
+        {named(s.guide).id !== 'double' && <Pick label="Voix du coach" value={voice} options={onOff} onPick={setVoice} />}
         <Pick label="Sons" value={s.sound} options={onOff} onPick={(sound) => set({ sound })} />
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
         <a className="soft small" href="/licences.txt" target="_blank" rel="noreferrer">Mentions légales</a>

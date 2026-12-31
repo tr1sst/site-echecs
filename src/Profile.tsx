@@ -1,3 +1,4 @@
+import { favourites } from './preferees'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar } from './Avatar'
 import { Curve, type Point } from './Curve'
@@ -5,11 +6,10 @@ import { star, stars, useGames, type Entry } from './games'
 import { Fire } from './Home'
 import { Icon } from './Icon'
 import { Medal } from './Medal'
-import { named, openings, type Book } from './names'
+import { openings, type Book } from './names'
 import { Row } from './Past'
-import { flame, journal, player } from './player'
+import { flame, journal, mirror } from './player'
 import { results } from './puzzles'
-import { replay } from './rules'
 import { Flag, useMe } from './Seat'
 import { scoreOf } from './semaine'
 import type { Settings } from './settings'
@@ -19,20 +19,8 @@ import { ALL, facts, TROPHIES, won } from './trophees'
 const date = (t: number, utc = false) => new Date(t).toLocaleDateString('fr', { day: 'numeric', month: 'short', timeZone: utc ? 'UTC' : undefined })
 const s = (n: number) => (n > 1 ? 's' : '')
 
-/** Les ouvertures jouées le plus souvent, d'après leurs premiers coups. */
-function favourites(book: Book, list: Entry[], me: 'w' | 'b') {
-  const m = new Map<string, { n: number; won: number }>()
-  for (const g of list.filter((x) => x.review.me === me).slice(0, 80)) {
-    const fens = replay(g.review.sans.slice(0, 16)).history({ verbose: true }).map((x) => x.after)
-    let name: string | undefined
-    for (let i = fens.length; i && !name; i--) { const k = named(book, fens.slice(i - 1, i)); name = k.w }
-    if (name) { const o = m.get(name) ?? { n: 0, won: 0 }; m.set(name, { n: o.n + 1, won: o.won + +(scoreOf(g) === 1) }) }
-  }
-  return [...m].sort((a, b) => b[1].n - a[1].n).slice(0, 3)
-}
-
 export function Profile({ s: look }: { s: Settings }) {
-  const me = useMe(), p = player()!, { list, ready, failed } = useGames(), [book, setBook] = useState<Book>(), [line, setLine] = useState(false), [, redraw] = useState(0), [shot, setShot] = useState<Entry>()
+  const me = useMe(), { list, ready, failed } = useGames(), [book, setBook] = useState<Book>(), [line, setLine] = useState(false), [, redraw] = useState(0), [shot, setShot] = useState<Entry>()
   useEffect(() => { let on = true; void openings().then((b) => on && setBook(b)); return () => { on = false } }, [])
   const own = useMemo(() => list.filter((g) => g.review.me && scoreOf(g) !== undefined), [list.length, ready]) // eslint-disable-line
   const wins = own.filter((g) => scoreOf(g) === 1), online = own.filter((g) => g.elo).reverse(), have = won(), last = ALL.filter((t) => have[t.id]).sort((a, b) => have[b.id] - have[a.id])
@@ -41,14 +29,14 @@ export function Profile({ s: look }: { s: Settings }) {
   const open = useMemo(() => (book ? (['w', 'b'] as const).map((c) => [c, favourites(book, own, c)] as const) : []), [book, own])
   return (
     <main className="page wide me">
-      <header><Avatar src={me.photo} name={me.name} /><div><h1>{me.name === 'Toi' ? 'Mon profil' : me.name}{me.flag && <Flag c={me.flag} />}</h1><p className="soft">{p.elo} Elo contre le coach{online.length > 0 && `, ${online.at(-1)!.elo} Elo en ligne`}</p></div><a className="button" href="#parametres">Modifier</a></header>
+      <header><Avatar src={me.photo} name={me.name} /><div><h1>{me.name === 'Toi' ? 'Mon profil' : me.name}{me.flag && <Flag c={me.flag} />}</h1><p className="soft">Ton double est à {mirror()} Elo{online.length > 0 && `, ${online.at(-1)!.elo} Elo en ligne`}</p></div><a className="button" href="#parametres">Modifier</a></header>
       <ul className="tallies">
         <li><b>{own.length}</b>partie{s(own.length)}</li><li><b>{wins.length}</b>victoire{s(wins.length)}</li><li><b>{r.solved.length}</b>problème{s(r.solved.length)} résolu{s(r.solved.length)}</li><li><b><Fire />{flame().best}</b>jour{s(flame().best)} de suite, record</li>
       </ul>
       {failed && <p role="alert">Tes parties en ligne n’ont pas pu être chargées : elles manquent ici.</p>}
       <div className="halves">
-        <section><div className="head"><h2>Mon Elo</h2>{onlineLine.length > 0 && <div className="tabs"><button aria-pressed={!line} onClick={() => setLine(false)}>Coach</button><button aria-pressed={line} onClick={() => setLine(true)}>En ligne</button></div>}</div>
-          <Curve key={String(line)} list={line ? onlineLine : coachLine} name={line ? 'Elo en ligne' : 'Elo contre le coach'} /></section>
+        <section><div className="head"><h2>Mon Elo</h2>{onlineLine.length > 0 && <div className="tabs"><button aria-pressed={!line} onClick={() => setLine(false)}>Ton double</button><button aria-pressed={line} onClick={() => setLine(true)}>En ligne</button></div>}</div>
+          <Curve key={String(line)} list={line ? onlineLine : coachLine} name={line ? 'Elo en ligne' : 'Le niveau de ton double, qui suit le tien'} /></section>
         <section><div className="head"><h2>Trophées</h2><a href="#trophees">{last.length ? `Voir les ${ALL.length}` : 'Tout voir'}</a></div>
           {last.length ? <ul className="shelf-of">{last.slice(0, 4).map((t) => <li key={t.id}><Medal t={t} /><span>{t.name}</span></li>)}</ul> : <p className="soft">Ton premier trophée t’attend : mets un adversaire échec et mat.</p>}</section>
         <section><h2>Mes ouvertures</h2>

@@ -72,7 +72,7 @@ function App() {
       <Menu page={page} flame={fire.n} />
       <Suspense key={gen}>
       {closed ? (
-        <main className="page"><h1>Partie en ligne en cours</h1><p>Le coach, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
+        <main className="page"><h1>Partie en ligne en cours</h1><p>Ton double, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online && !hasServer ? (
         <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>

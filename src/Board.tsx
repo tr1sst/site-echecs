@@ -3,10 +3,11 @@ import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'che
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Badge } from './CoachPanel'
 import type { Cat } from './coach'
-import { pass } from './facts'
+import { exchange, pass, VALUE } from './facts'
 import type { Settings } from './settings'
 
 type Piece = { id: number; k: string; sq: Square }
+export type Alive = { tremble?: Square[]; glow?: Square; feel?: boolean }
 type Last = { from: Square; to: Square } | undefined
 let nextId = 1
 
@@ -54,9 +55,11 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own }: {
+export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive }: {
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
   peek?: 'w' | 'b' | 'all'; warn?: Square[]
+  /** L'échiquier vivant : ce qui tremble est en danger, ce qui s'allume est un bon coup. `feel` : les cases risquées chauffent quand on tient une pièce. */
+  alive?: Alive
   /** Le camp du joueur : ses coups peuvent être préparés pendant le tour adverse. */
   own?: 'w' | 'b'
   /** Posé à plat : les pièces noires regardent le joueur d'en face. */
@@ -100,6 +103,12 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   const mine = (q: Square) => !!onMove && g.get(q)?.color === g.turn()
   const visible = (q: Square) => { const c = g.get(q)?.color; return !!c && (mine(q) || peek === 'all' || peek === c) }
   const targets = useMemo(() => new Map((sel && mine(sel) ? g.moves({ square: sel, verbose: true }) : []).map((m: Move) => [m.to, m])), [g, sel, !onMove]) // eslint-disable-line
+  /** Cases où la pièce tenue serait prise à perte. */
+  const heat = useMemo(() => new Set(!alive?.feel ? [] : [...targets.values()].filter((m) => {
+    if (m.piece === 'k') return false
+    const after = new Chess(m.after)
+    return !after.isGameOver() && after.attackers(m.to, after.turn()).length > 0 && exchange(after, m.to) > (m.captured ? VALUE[m.captured] : 0)
+  }).map((m) => m.to)), [targets, !alive?.feel]) // eslint-disable-line
   /** Les coups d'une pièce que l'on regarde seulement : ce qu'elle ferait si c'était son tour. */
   const looks = useMemo(() => {
     if (!sel || mine(sel) || (own && g.turn() !== own && g.get(sel)?.color === own)) return new Set<Square>()
@@ -220,6 +229,8 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         if (targets.has(q)) c.push(targets.get(q)!.captured ? 'take' : 'dot')
         if (looks.has(q)) c.push(g.get(q) ? 'see take' : 'see dot')
         if (warn?.includes(q)) c.push('warn')
+        if (heat.has(q)) c.push('heat')
+        if (q === alive?.glow) c.push('lit')
         if (ahead.some((m) => m.from === q || m.to === q)) c.push('ahead')
         if (soon.has(q)) c.push(men.get(q) ? 'see take' : 'see dot')
         if (q === hover && targets.has(q)) c.push('over')
@@ -249,7 +260,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         const held = drag && sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(sq)
         return (
           <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
-            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (mated && p.sq === king ? ' mated' : '')}>
+            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : alive?.tremble?.includes(p.sq) ? ' tremble' : '') + (mated && p.sq === king ? ' mated' : '')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )

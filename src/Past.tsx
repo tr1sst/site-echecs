@@ -19,7 +19,7 @@ export function Row({ x, kept, onStar, children }: { x: Entry; kept: boolean; on
   )
 }
 
-/** Toutes les parties, à dérouler. Un clic ouvre le bilan avec le coach. */
+/** Toutes les parties, à dérouler. Un clic ouvre le film de la partie. */
 export function Games() {
   const { list, ready, failed } = useGames()
   const [only, setOnly] = useState(false)
@@ -33,7 +33,7 @@ export function Games() {
       </div>
       {failed && <p role="alert">Tes parties en ligne n’ont pas pu être chargées. Recharge la page.</p>}
       {shown.length ? <ul className="games">{shown.slice(0, n).map((x) => <Row key={x.id} x={x} kept={kept.has(x.id)} onStar={() => { star(x); redraw((k) => k + 1) }} />)}</ul>
-        : ready && <p className="soft">{only ? 'Touche l’étoile d’une partie pour la garder ici.' : 'Termine une partie : elle apparaîtra ici, prête à être revue avec le coach.'}</p>}
+        : ready && <p className="soft">{only ? 'Touche l’étoile d’une partie pour la garder ici.' : 'Termine une partie : elle apparaîtra ici, prête à être revue.'}</p>}
       {shown.length > n && <button onClick={() => setN(n + 20)}>Voir plus de parties</button>}
     </section>
   )

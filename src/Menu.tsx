@@ -1,3 +1,4 @@
+import { coach } from './coachs'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { useMe } from './Seat'
@@ -14,7 +15,7 @@ const redo = () => save('filtre', { theme: 'revanche', level: 'mine' }), all = (
 const MENU: Top[] = [
   { id: 'accueil', name: 'Accueil', icon: 'home', color: '#e2553a', href: '#accueil' },
   { id: 'jouer', name: 'Jouer', icon: 'knight', color: '#3f74f2', items: [
-    { href: '#coach', name: 'Contre un coach', sub: 'Choisis-le et règle sa force', icon: 'coach' },
+    { href: '#coach', name: 'Contre ton double', sub: 'Il joue comme toi', icon: 'twin' },
     { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
     { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
     { href: '#tournois', name: 'Tournois', sub: 'Tous les soirs dès 19 h', icon: 'cup' },
@@ -64,7 +65,7 @@ export function Menu({ page, flame }: { page: string; flame: number }) {
           : <a key={x.id} className={x.wide ? 'top wide' : 'top'} href={x.href} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over}>{inside}</a>
       })}
       <a className="top wide whoami" href="#profil" aria-label={`Mon profil, ${flame} jour${flame > 1 ? 's' : ''} de suite`} aria-current={tab === 'profil' ? 'page' : undefined} onPointerEnter={() => setOpen(undefined)}><Avatar src={me.photo} name={me.name} /><strong>{me.name === 'Toi' ? 'Mon profil' : me.name}</strong><span><Fire />{flame}</span></a>
-      {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.map((x) => <a key={x.name} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={group.color} /><span><strong>{x.name}</strong><small>{x.sub}</small></span></a>)}</div>}
+      {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.map((y) => (y.icon === 'twin' && coach().id !== 'double' ? { ...y, name: `Contre ${coach().name}`, sub: 'Règle sa force et son style', icon: 'coach' as const } : y)).map((x) => <a key={x.name} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={group.color} /><span><strong>{x.name}</strong><small>{x.sub}</small></span></a>)}</div>}
     </nav>
   )
 }
