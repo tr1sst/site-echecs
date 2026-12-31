@@ -1,3 +1,4 @@
+import { Brand } from './Menu'
 import { Chess } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
@@ -103,7 +104,7 @@ export function Home({ s }: { s: Settings }) {
   const me = player()!, later = due().length
   return (
     <main className="home">
-      <h1 className="hush">Accueil</h1>
+      <Brand /><h1 className="hush">Accueil</h1>
       <div className="board-home">
         <div className="main-col">
           <Start s={s} me={me} />

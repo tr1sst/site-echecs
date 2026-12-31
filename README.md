@@ -1,4 +1,4 @@
-# Échecs
+# InCheck
 
 Site d'échecs libre, en français. Partie contre l’ordinateur, avec un ami ou en ligne, coach, problèmes, ouvertures à réviser, leçons et analyse.
 

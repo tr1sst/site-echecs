@@ -39,6 +39,9 @@ const MENU: Top[] = [
 ]
 const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
 
+/** Le nom du site. */
+export const Brand = () => <a className="brand" href="#" aria-label="InCheck, accueil"><img src="/pieces/cburnett/wN.svg" alt="" width="34" height="34" />InCheck</a>
+
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {
   const [open, setOpen] = useState<string>(), mouse = useRef(false), leave = useRef(0), box = useRef<HTMLElement>(null)
@@ -53,6 +56,7 @@ export function Menu({ page, flame }: { page: string; flame: number }) {
   useEffect(() => () => clearTimeout(leave.current), [])
   return (
     <nav ref={box} aria-label="Menu" onPointerEnter={() => clearTimeout(leave.current)} onPointerLeave={(e) => { if (e.pointerType === 'mouse') { mouse.current = false; leave.current = window.setTimeout(() => setOpen(undefined), 180) } }}>
+      <Brand />
       {MENU.map((x) => {
         const inside = <><Icon name={x.icon} color={tab === x.id ? undefined : x.color} />{x.name}</>, over = (e: React.PointerEvent) => { if (e.pointerType === 'mouse') { mouse.current = true; setOpen(x.items && x.id) } }
         return x.items
