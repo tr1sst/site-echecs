@@ -11,11 +11,13 @@ import { french } from './rules'
 import type { Line } from './levels'
 import { choose, fetchAll, mark, seen as viewed, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
 import { daily, solvedToday, solveToday } from './player'
+import { Icon } from './Icon'
 import { Steps } from './Steps'
+import { Tools } from './Tools'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
-type Wrong = { move: Move; text?: string; x?: Explanation; step: number }
+type Wrong = { move: Move; text?: string; x?: Explanation; step: number; why?: boolean }
 const BRAVO = ['Bravo, bien trouvé !', 'Exactement !', 'Superbe.', 'Bien vu !', 'Tu l’as trouvé.']
 const line = (fen: string, moves: string[]) => { const g = new Chess(fen); return moves.map((m) => g.move(m)) }
 
@@ -32,7 +34,6 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const [first, setFirst] = useState<'clean' | 'helped' | 'miss'>('clean')
   const [hint, setHint] = useState(0)
   const [wrong, setWrong] = useState<Wrong>()
-  const [reveal, setReveal] = useState(false)
   const [other, setOther] = useState<Move>() // autre coup accepté à la place de la solution
   const [gain, setGain] = useState(0)
   const [demo, setDemo] = useState<number>()
@@ -46,7 +47,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
     const p = from && (day && !cur ? daily(from) : choose(from, f, results(), cur?.id, Math.random, viewed()))
     if (p) mark(p.id)
     setCur(p)
-    setStep(0); setFirst('clean'); setHint(0); setWrong(undefined); setReveal(false); setOther(undefined); setGain(0); setDemo(undefined); setLook(undefined); setFree(undefined)
+    setStep(0); setFirst('clean'); setHint(0); setWrong(undefined); setOther(undefined); setGain(0); setDemo(undefined); setLook(undefined); setFree(undefined)
   }
   useEffect(() => {
     let on = true
@@ -66,10 +67,10 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
 
   // Coups de l'adversaire, et solution montrée à la demande.
   useEffect(() => {
-    if (!cur || solved || wrong || demo !== undefined || (mine && !reveal)) return
-    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, reveal ? 900 : step ? 250 : 500)
+    if (!cur || solved || wrong || demo !== undefined || mine) return
+    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, step ? 250 : 500)
     return () => clearTimeout(id)
-  }, [cur, step, solved, mine, reveal, wrong, demo]) // eslint-disable-line
+  }, [cur, step, solved, mine, wrong, demo]) // eslint-disable-line
   // Exemple animé d'un thème.
   useEffect(() => {
     if (demo === undefined || demo >= shownDemo.length) return
@@ -128,19 +129,19 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const board = demo !== undefined
     ? { fen: demo ? shownDemo[demo - 1].after : theme.fen, last: shownDemo[demo - 1], flipped: false }
     : { fen: wrong ? (wrong.step ? track!.moves[wrong.step - 1].after : wrong.move.after) : fen ?? new Chess().fen(), last: wrong ? (wrong.step ? track!.moves[wrong.step - 1] : wrong.move) : last, flipped: me === 'b' }
-  const target = mine && hint ? all[step] : undefined
-  const path = other ? [...all.slice(0, step), other] : all, seen = solved ? look ?? path.length : undefined
+  const target = mine && hint && look === undefined ? all[step] : undefined
+  const path = other ? [...all.slice(0, step), other] : all, seen = solved ? look ?? path.length : wrong ? undefined : look
   if (seen !== undefined && cur && demo === undefined) { board.fen = seen ? path[seen - 1].after : cur.fen; board.last = path[seen - 1] }
   // Le mot du coach sur le coup affiché pendant la relecture.
-  const word = seen === undefined || !cur ? '' : seen <= cur.start ? (cur.start && seen ? `L’adversaire vient de jouer ${french(path[0].san)}. ` : '') + 'À toi de trouver la suite : avance coup par coup.'
+  const word = seen === undefined || !cur || !solved ? '' : seen <= cur.start ? (cur.start && seen ? `L’adversaire vient de jouer ${french(path[0].san)}. ` : '') + 'À toi de trouver la suite : avance coup par coup.'
     : path[seen - 1].color === me ? reason(path[seen - 1], path[seen], me) : describe(path[seen - 1], me, path[seen - 2]).text
   const start = cur ? (cur.start ? path[cur.start - 1].after : cur.fen) : ''
   if (free && cur) return <Free s={s} set={set} start={free.fen} first={free.first} flipped={me === 'b'} back={<button className="main" onClick={() => setFree(undefined)}>Revenir au problème</button>} />
 
   return (
     <main className="play nobar puzzle">
-      <Board {...board} s={s} onMove={demo !== undefined ? undefined : solved || wrong ? (m) => { cancel.current?.(); setFree({ fen: board.fen, first: m }) } : mine && !reveal ? tryMove : undefined} peek="all"
-        badge={solved && look === undefined && !reveal && first === 'clean' ? { sq: path.at(-1)!.to, cat: 'great' } : undefined}
+      <Board {...board} s={s} onMove={demo !== undefined ? undefined : solved || wrong || look !== undefined ? (m) => { cancel.current?.(); setFree({ fen: board.fen, first: m }) } : mine ? tryMove : undefined} peek="all"
+        badge={solved && look === undefined && first === 'clean' ? { sq: path.at(-1)!.to, cat: 'great' } : undefined}
         hint={hint > 1 ? target?.from : undefined}
         arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 2 ? { from: target.from, to: target.to, bad: false } : undefined} />
       <aside>
@@ -175,14 +176,15 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
         ) : (
           <section className="coach">
             <p className="status" role="status">
-              {solved ? (reveal ? 'Voilà la solution.' : BRAVO[cur.id.charCodeAt(1) % BRAVO.length])
-                : wrong ? 'Pas celui-là.' : reveal ? 'Regarde bien.' : mine && step > cur.start ? 'Oui ! Et maintenant ?'
+              {solved ? BRAVO[cur.id.charCodeAt(1) % BRAVO.length]
+                : wrong ? 'Pas celui-là.' : look !== undefined ? 'Tu revois les coups d’avant.' : mine && step > cur.start ? 'Oui ! Et maintenant ?'
                 : `Trouve le meilleur coup des ${me === 'w' ? 'Blancs' : 'Noirs'}.`}
             </p>
             {wrong && !solved && (
               <>
-                <div aria-live="polite"><Talk small={remark('worry', cur.id.charCodeAt(1))}>{wrong.text ?? (track ? track.texts[wrong.step] : 'Le coach regarde pourquoi…')}</Talk></div>
-                {track && track.moves.length > 0 && (
+                <div aria-live="polite"><Says mood="worry"><Talk small={remark('worry', cur.id.charCodeAt(1))}>{wrong.text ?? (track ? (wrong.step || wrong.why ? track.texts[wrong.step] : wrong.x!.brief) : 'Je regarde pourquoi…')}</Talk></Says></div>
+                {wrong.x && !wrong.why && wrong.step === 0 && <button onClick={() => setWrong({ ...wrong, why: true })}>Expliquer</button>}
+                {track && wrong.why && track.moves.length > 0 && (
                   <div className="row">
                     <Steps at={wrong.step} end={track.moves.length} go={(n) => setWrong({ ...wrong, step: n })} />
                     <span className="soft">{wrong.step} / {track.moves.length}</span>
@@ -190,24 +192,28 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
                 )}
               </>
             )}
-            {target && <div className="care"><Talk small={hint < 3 ? remark('hint', hint - 1) : undefined}>{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me)}</Talk></div>}
+            {target && <Says key={hint} mood="calm"><Talk small={hint < 3 ? remark('hint', hint - 1) : undefined}>{hint < 3 ? clue(target, hint) : reason(target, all[step + 1], me).replace('Tu joues', 'Joue')}</Talk></Says>}
             {solved && (
               <>
-                <Says mood={reveal ? 'calm' : 'happy'}><Talk>{word}</Talk></Says>
+                <Says mood="happy"><Talk>{word}</Talk></Says>
                 <Steps at={seen!} end={path.length} go={setLook} />
                 {[...cur.themes].map((t) => <details key={t} className="keep"><summary>{THEMES[t].name}</summary><p>{THEMES[t].text}</p></details>)}
               </>
             )}
             {solved && day && <p>Le prochain problème du jour arrive demain.</p>}
             {solved && gain !== 0 && first === 'clean' && <p className="news">Score +{gain}</p>}
-            {(wrong || (solved && !new Chess(board.fen).isGameOver())) && <p className="fine">{new Chess(board.fen).turn() === 'w' ? 'Les Blancs' : 'Les Noirs'} peuvent jouer : bouge une pièce pour continuer.</p>}
-            <div className="row">
-              {solved ? day ? <a className="button main" href="#problemes">Continuer avec d’autres problèmes</a> : <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>
-                : wrong ? <button className="main" onClick={() => { cancel.current?.(); setWrong(undefined) }}>Réessayer</button>
-                : mine && !reveal && hint < 3 && <button onClick={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}>{['Indice', 'Deuxième indice', 'Voir le coup'][hint]}</button>}
-              {solved && <button onClick={() => setFree({ fen: new Chess(board.fen).isGameOver() ? start : board.fen })}>Continuer la position</button>}
-              {!solved && !reveal && first !== 'clean' && <button onClick={() => { cancel.current?.(); setWrong(undefined); setHint(0); setReveal(true) }}>Voir la solution</button>}
-              {!solved && !wrong && theme && !day && <button onClick={() => setDemo(0)}>Voir un exemple</button>}
+            {solved && <div className="row">
+              {day ? <a className="button main" href="#problemes">Continuer avec d’autres problèmes</a> : <button className="main" autoFocus onClick={() => next()}>Problème suivant</button>}
+            </div>}
+            {!solved && <>
+              {step > cur.start && !wrong && <Steps at={look ?? step} end={step} go={(n) => setLook(n === step ? undefined : n)} />}
+              <Tools hints={hint} busy={!mine || !!wrong || look !== undefined} onHint={() => { setHint(hint + 1); if (first === 'clean') setFirst('helped') }}
+                onBack={wrong ? () => { cancel.current?.(); setWrong(undefined) } : (look ?? step) > cur.start ? () => setLook((look ?? step) - 1) : undefined} />
+            </>}
+            <div className="tools">
+              <button onClick={() => { cancel.current?.(); if (!solved && first === 'clean') setFirst('helped'); setFree({ fen: new Chess(board.fen).isGameOver() ? start : board.fen }) }}><Icon name="search" />Analyser</button>
+              {!solved && !day && <button onClick={() => next()}><Icon name="skip" />Passer</button>}
+              {!solved && !wrong && theme && !day && <button onClick={() => setDemo(0)}><Icon name="eye" />Exemple</button>}
             </div>
           </section>
         )}

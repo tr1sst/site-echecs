@@ -87,6 +87,23 @@ Stonewall : d4 f5 {Tu contrôles e4 d’une façon originale.} c4 Nf6 g3 e6 Bg2 
 Leningrad : d4 f5 g3 Nf6 Bg2 g6 {Ton fou ira sur la grande diagonale.} Nf3 Bg7 O-O O-O c4 d6 {Tu prépares e5.}`),
 ]
 
+/** La position qui résume une ouverture : les premiers coups communs à toutes ses variantes. */
+export function portrait(o: Opening) {
+  const [first, ...rest] = o.lines.map((l) => l.moves)
+  let n = 0
+  while (n < 6 && n < first.length && rest.every((l) => l[n] === first[n])) n++
+  // Le système de Londres se reconnaît à son fou, pas à ses deux premiers pions.
+  return first.slice(0, o.side === 'w' && n < 3 ? 3 : Math.max(n, 2))
+}
+/** Des ouvertures à la portée de chaque niveau : d'abord simples et naturelles, puis plus stratégiques. */
+export const TIERS = [
+  { name: 'Débutant', upto: 900, why: 'Des coups naturels et peu de pièges à retenir.', ids: ['italienne', 'londres', 'ecossaise', 'scandinave', 'francaise', 'russe'] },
+  { name: 'Intermédiaire', upto: 1300, why: 'Un plan clair, et plus d’occasions d’attaquer.', ids: ['italienne', 'viennoise', 'gambit-dame', 'caro-kann', 'francaise', 'slave'] },
+  { name: 'Confirmé', upto: 1700, why: 'Plus de théorie, des positions plus riches.', ids: ['espagnole', 'gambit-dame', 'gambit-roi', 'sicilienne', 'caro-kann', 'nimzo'] },
+  { name: 'Expert', upto: Infinity, why: 'Des ouvertures stratégiques, jouées au plus haut niveau.', ids: ['espagnole', 'catalane', 'anglaise', 'sicilienne', 'est-indienne', 'nimzo'] },
+]
+export const tierOf = (elo: number) => TIERS.findIndex((x) => elo < x.upto)
+
 /** Révision espacée : chaque réussite éloigne la suivante, une erreur la ramène à demain. */
 export const GAPS = [1, 3, 7, 14, 30, 60]
 export type Memory = Record<string, { box: number; due: number }>

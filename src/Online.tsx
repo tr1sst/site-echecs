@@ -12,7 +12,7 @@ import { Avatar, Moderate, Photo } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
 import { playedToday } from './player'
-import { ask, CHALLENGE_MS, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
+import { ask, CHALLENGE_MS, googleReady, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
 import { cadence, speed } from './games'
 import { player as local, STARTS } from './player'
 import { play } from './sound'
@@ -24,12 +24,14 @@ const country = (c: string) => names.of(c.toUpperCase()) ?? c
 const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.svg`} alt={country(c)} title={country(c)} />
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème est survenu.')
 
-export function Online({ s, invite, social, cup, admin }: { s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
+export function Online({ s, invite, social, cup, admin, quick }: { quick?: boolean; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
   const [user, setUser] = useState<string | null>()
+  /** Venu de « En ligne, tout de suite » : la recherche démarre seule, une fois. */
+  const [fast, setFast] = useState(quick)
   const [recovery, setRecovery] = useState(recovering)
   const [me, setMe] = useState<Profile | null>()
   const [id, setId] = useState<string>()
-  const [error, setError] = useState(linkFailed ? 'Ce lien n’est plus valable. Demande-en un nouveau.' : '')
+  const [error, setError] = useState(linkFailed ? 'Ce lien n’est plus valable, ou la connexion a été annulée. Réessaie.' : '')
 
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((event, session) => {
@@ -61,7 +63,7 @@ export function Online({ s, invite, social, cup, admin }: { s: Settings; invite?
       <h1>{admin ? 'Photos à vérifier' : cup ? 'Tournois' : social ? 'Jouer avec un ami' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : admin ? <Moderate /> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : admin ? <Moderate /> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -70,6 +72,8 @@ function SignIn({ invite }: { invite: boolean }) {
   const [mode, setMode] = useState<'in' | 'up' | 'lost'>('in')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [google, setGoogle] = useState(false)
+  useEffect(() => { void googleReady().then(setGoogle) }, [])
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget), email = String(f.get('email')), password = String(f.get('password'))
@@ -88,6 +92,12 @@ function SignIn({ invite }: { invite: boolean }) {
   return (
     <form onSubmit={submit}>
       <p>{invite ? 'Un ami t’invite à jouer. Connecte-toi ou crée un compte pour commencer.' : 'Un compte est nécessaire pour jouer en ligne.'}</p>
+      {google && mode !== 'lost' && <>
+        <button type="button" className="google" onClick={() => void db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })}>
+          <svg viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z" /><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.900 47 24.600z" /><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z" /><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z" /></svg>
+          Continuer avec Google</button>
+        <p className="or"><span>ou</span></p>
+      </>}
       <label className="field">Adresse e-mail<input name="email" type="email" autoComplete="email" required /></label>
       {mode !== 'lost' && <label className="field">Mot de passe<input name="password" type="password" minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} required /></label>}
       {mode === 'up' && <p className="soft">8 caractères au minimum.</p>}
@@ -141,12 +151,13 @@ const GRID = [[60, 0], [60, 1], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3]
 const MINUTES = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 150, 180]
 type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' }
 
-function Lobby({ me, onGame, social, refresh }: { me: Profile; onGame: (id: string) => void; social?: boolean; refresh: () => void }) {
+function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean; refresh: () => void }) {
   const [c, setC] = useState<Pace>(() => ({ base: 600, inc: 0, rated: true, color: '?', ...load<Partial<Pace>>('rythme', {}) }))
   const { base, inc, rated, color } = c, preset = GRID.some(([b, i]) => b === base && i === inc)
   const [own, setOwn] = useState(!preset)
   const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
-  const [seeking, setSeeking] = useState(false)
+  const [seeking, setSeeking] = useState(!!fast)
+  useEffect(onFast, []) // eslint-disable-line
   const [note, setNote] = useState('')
   const [sure, setSure] = useState(false)
   useEffect(() => {

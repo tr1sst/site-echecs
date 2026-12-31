@@ -1,4 +1,4 @@
-import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Badge } from './CoachPanel'
 import type { Cat } from './coach'
@@ -26,6 +26,31 @@ function track(old: Piece[], g: Chess, last: Last) {
   return { pieces: pieces.sort((a, b) => a.id - b.id), ghosts: left.size === 1 ? [...left.values()] : [] }
 }
 
+/** Les cases qu'une pièce pourra peut-être atteindre au prochain tour. Une pièce à soi compte si l'adversaire peut la prendre : on prépare la reprise. */
+export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, from: Square, g: Chess): Set<Square> {
+  const p = men.get(from), out = new Set<Square>()
+  if (!p) return out
+  const x = from.charCodeAt(0) - 97, y = +from[1], foe = p.color === 'w' ? 'b' : 'w', name = (i: number, j: number) => ('abcdefgh'[i] + j) as Square
+  /** Ajoute la case ; faux quand une pièce à soi arrête la route. */
+  const add = (i: number, j: number) => {
+    if (i < 0 || i > 7 || j < 1 || j > 8) return false
+    const q = name(i, j), own = men.get(q)?.color === p.color
+    if (!own || g.isAttacked(q, foe)) out.add(q)
+    return !own
+  }
+  if (p.type === 'p') {
+    const d = p.color === 'w' ? 1 : -1
+    if (add(x, y + d) && y === (d > 0 ? 2 : 7)) add(x, y + 2 * d)
+    add(x - 1, y + d); add(x + 1, y + d)
+  } else if (p.type === 'n') for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) add(x + a, y + b)
+  else for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    if (p.type === 'r' && a && b || p.type === 'b' && !(a && b)) continue
+    for (let n = 1; add(x + a * n, y + b * n) && p.type !== 'k'; n++);
+  }
+  if (p.type === 'k') { const c = g.getCastlingRights(p.color); if (c.k && x === 4) add(6, y); if (c.q && x === 4) add(2, y) }
+  return out
+}
+
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
 export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek, warn, own }: {
@@ -51,8 +76,8 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   const mouse = useRef(false)
   const [promo, setPromo] = useState<{ from: Square; to: Square }>()
   const [cur, setCur] = useState({ x: 4, y: 6 })
-  /** Coup préparé pendant le tour adverse : il part dès qu'il devient possible. */
-  const [ahead, setAhead] = useState<{ from: Square; to: Square }>()
+  /** Coups préparés pendant le tour adverse, dans l'ordre. Ils restent sur cet écran : l'adversaire n'en sait rien. */
+  const [ahead, setAhead] = useState<{ from: Square; to: Square }[]>([])
   if (seen.fen !== fen) {
     setSeen({ fen, ...track(seen.pieces, g, last) })
     // Une pièce choisie pendant le tour adverse le reste, si elle est toujours là.
@@ -73,18 +98,37 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   const targets = useMemo(() => new Map((sel && mine(sel) ? g.moves({ square: sel, verbose: true }) : []).map((m: Move) => [m.to, m])), [g, sel, !onMove]) // eslint-disable-line
   /** Les coups d'une pièce que l'on regarde seulement : ce qu'elle ferait si c'était son tour. */
   const looks = useMemo(() => {
-    if (!sel || mine(sel)) return new Set<Square>()
+    if (!sel || mine(sel) || (own && g.turn() !== own && g.get(sel)?.color === own)) return new Set<Square>()
     const at = g.get(sel)?.color === g.turn() ? g : pass(fen)
     return new Set((at?.moves({ square: sel, verbose: true }) ?? []).map((m: Move) => m.to))
   }, [g, sel, !onMove]) // eslint-disable-line
+  const early = !!own && g.turn() !== own && !g.isGameOver()
+  /** L'échiquier tel qu'il serait après les coups préparés, et la case où dessiner chaque pièce. */
+  const { men, moved } = useMemo(() => {
+    const men = new Map(g.board().flat().flatMap((p) => (p ? [[p.square, { type: p.type, color: p.color, at: p.square }] as const] : []))), moved = new Map<Square, Square | null>()
+    for (const m of ahead) {
+      const p = men.get(m.from), hit = men.get(m.to); if (!p) break
+      if (hit) moved.set(hit.at, null)
+      men.delete(m.from); men.set(m.to, p); moved.set(p.at, m.to)
+    }
+    return { men, moved }
+  }, [g, ahead])
+  const ready = (q: Square) => early && men.get(q)?.color === own
+  const soon = useMemo(() => (sel && ready(sel) ? reach(men, sel, g) : new Set<Square>()), [sel, men, early]) // eslint-disable-line
+  const plan = (to: Square) => { setAhead([...ahead, { from: sel!, to }]); setSel(undefined); setDrag(undefined) }
   const king = g.isCheck() ? g.findPiece({ type: 'k', color: g.turn() })[0] : undefined
   const mated = g.isCheckmate()
 
+  // Le premier coup préparé part dès que c'est à toi. S'il n'est plus possible, tout est annulé.
   useEffect(() => {
-    if (!ahead || !onMove || g.turn() !== own) return
-    setAhead(undefined); setSel(undefined)
-    if (g.moves({ square: ahead.from, verbose: true }).some((m) => m.to === ahead.to)) onMove({ ...ahead, promotion: g.get(ahead.from)?.type === 'p' && /[18]/.test(ahead.to) ? 'q' : undefined })
-  }, [fen, !onMove]) // eslint-disable-line
+    if (!ahead.length) return
+    if (!own || g.isGameOver()) return setAhead([])
+    if (!onMove || g.turn() !== own) return
+    const [m, ...rest] = ahead
+    if (!g.moves({ square: m.from, verbose: true }).some((x) => x.to === m.to)) return setAhead([])
+    setAhead(rest); setSel(undefined); setSnap(m.to)
+    onMove({ ...m, promotion: g.get(m.from)?.type === 'p' && /[18]/.test(m.to) ? 'q' : undefined })
+  }, [fen, !onMove, own]) // eslint-disable-line
   const go = (to: Square) => {
     const m = targets.get(to)!
     if (m.promotion) { setPromo({ from: sel!, to }); setDrag(undefined) }
@@ -92,9 +136,9 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   }
   const press = (q: Square) => {
     if (targets.has(q)) return go(q)
-    if (ahead) { setAhead(undefined); setSel(undefined); return }
-    if (own && sel && looks.has(q) && g.get(sel)?.color === own && g.turn() !== own) { setAhead({ from: sel, to: q }); setSel(undefined); return }
-    setSel(visible(q) && q !== sel ? q : undefined)
+    if (soon.has(q)) return plan(q)
+    if (ahead.length && !ready(q)) { setAhead([]); setSel(undefined); return }
+    setSel((ready(q) || visible(q)) && q !== sel ? q : undefined)
   }
   const point = (e: PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -107,6 +151,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
     mouse.current = true
     if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
       const q = square(point(e))
+      if (ahead.length) { setAhead([]); setSel(undefined); return }
       if (q) { e.currentTarget.setPointerCapture(e.pointerId); setDraw({ from: q }); setSel(undefined); setDrag(undefined) }
       return
     }
@@ -114,7 +159,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
     if ((!onMove && !peek) || promo || e.button || !e.isPrimary) return
     const p = point(e), q = square(p)
     if (!q) return
-    if (targets.has(q) || !mine(q)) { setSnap(undefined); return press(q) }
+    if (targets.has(q) || soon.has(q) || !(mine(q) || ready(q))) { setSnap(undefined); return press(q) }
     e.currentTarget.setPointerCapture(e.pointerId)
     pos.current = p
     setDrag({ again: sel === q })
@@ -140,10 +185,11 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
     if (!drag) return
     setDrag(undefined)
     if (q && targets.has(q)) { setSnap(q); go(q) }
+    else if (q && soon.has(q)) plan(q)
     else if (q === sel && drag.again) setSel(undefined)
   }
   const key = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { setPromo(undefined); setSel(undefined) }
+    if (e.key === 'Escape') { setPromo(undefined); setSel(undefined); setAhead([]) }
     if (!onMove || promo || e.target !== e.currentTarget) return
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     const clamp = (n: number) => Math.max(0, Math.min(7, n))
@@ -158,7 +204,7 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
   const hover = drag?.over
 
   return (
-    <div className={'board ' + s.mat + (onMove ? ' live' : peek ? ' look' : '')} tabIndex={onMove ? 0 : undefined} role="group"
+    <div className={'board ' + s.mat + (onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove ? 0 : undefined} role="group"
       aria-label={onMove ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
       style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
       onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}
@@ -170,14 +216,15 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
         if (targets.has(q)) c.push(targets.get(q)!.captured ? 'take' : 'dot')
         if (looks.has(q)) c.push(g.get(q) ? 'see take' : 'see dot')
         if (warn?.includes(q)) c.push('warn')
-        if (q === ahead?.from || q === ahead?.to) c.push('ahead')
+        if (ahead.some((m) => m.from === q || m.to === q)) c.push('ahead')
+        if (soon.has(q)) c.push(men.get(q) ? 'see take' : 'see dot')
         if (q === hover && targets.has(q)) c.push('over')
         if (reds.includes(q)) c.push('red')
         if (q === hint) c.push('hint')
         if (q === king) c.push('check')
         if (x === cur.x && y === cur.y) c.push('cur')
         return (
-          <div key={i} className={c.join(' ')} data-sq={q} style={sel && (targets.has(q) || looks.has(q)) ? { '--far': Math.hypot(x - xy(sel).x, y - xy(sel).y) } as CSSProperties : undefined}>
+          <div key={i} className={c.join(' ')} data-sq={q} style={sel && (targets.has(q) || looks.has(q) || soon.has(q)) ? { '--far': Math.hypot(x - xy(sel).x, y - xy(sel).y) } as CSSProperties : undefined}>
             {s.coords && x === 0 && <span className="rank">{q[1]}</span>}
             {s.coords && y === 7 && <span className="file">{q[0]}</span>}
           </div>
@@ -193,10 +240,12 @@ export function Board({ fen, last, flipped, s, onMove, badge, arrow, hint, peek,
         return <div key={'g' + p.id} className="pc ghost" style={place(x, y)}><img src={src(p.k)} alt="" /></div>
       })}
       {seen.pieces.map((p) => {
-        const held = drag && p.sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(p.sq)
+        const sq = moved.has(p.sq) ? moved.get(p.sq) : p.sq
+        if (!sq) return null
+        const held = drag && sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(sq)
         return (
           <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
-            className={'pc' + (held ? ' held' : p.sq === snap ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (p.sq === sel ? ' lift' : '') + (mated && p.sq === king ? ' mated' : '')}>
+            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (mated && p.sq === king ? ' mated' : '')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )

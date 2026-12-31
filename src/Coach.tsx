@@ -18,34 +18,12 @@ export const COLOR: Record<string, string> = { ines: '#8fb6dc', marcel: '#a9c79a
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || load<{ speed?: number }>('reglages', {}).speed === 0
 
-/** La main qui salue, paume vers toi. Le hibou lève l'aile. */
-function Arm({ who }: { who: string }) {
-  const { arm: [cloth, cuff], skin: [skin, shade], mouth } = LOOKS[who]
-  if (!mouth) return (
-    <g className="arm" visibility="hidden"><g className="hand">
-      <path d="M58 200C70 120 62 20 26 -62C14 -90 -8 -104 -18 -98C-28 -92 -24 -76 -18 -64C-34 -72 -46 -64 -44 -50C-42 -38 -34 -30 -28 -24C-44 -28 -56 -18 -52 -4C-48 8 -38 14 -30 18C-46 18 -56 30 -50 44C-42 60 -26 66 -20 90C-12 124 -12 160 -10 200Z" fill={cuff} />
-      <path d="M56 200C62 130 54 40 22 -40C14 -58 2 -70 -4 -66C-10 -60 0 -40 4 -28C-8 -36 -20 -32 -18 -20C-16 -8 -4 0 2 8C-10 4 -22 10 -20 22C-16 40 4 46 8 74C14 116 12 160 12 200Z" fill={cloth} />
-      <path d="M20 -12C32 30 38 80 36 140M14 34C22 60 26 90 25 126" fill="none" stroke="#a9714d" strokeWidth="4" strokeLinecap="round" />
-    </g></g>
-  )
-  return (
-    <g className="arm" visibility="hidden">
-      <path d="M-25 22C-30 70 -22 130 -6 190H58C46 130 34 70 25 20Z" fill={cloth} /><path d="M-26 18C-8 28 10 28 27 16L29 34C10 45 -10 45 -28 36Z" fill={cuff} />
-      <g className="hand">
-        <path d="M-17 26C-17 8 -23 -2 -27 -16C-31 -34 -24 -47 -4 -48C16 -49 27 -38 25 -20C24 -6 17 6 17 25C8 31 -8 31 -17 26Z" fill={skin} />
-        <g fill="none" stroke={skin} strokeLinecap="round" strokeWidth="14.500"><path d="M-20 -34Q-30 -58 -38 -72" strokeWidth="13" /><path d="M-9 -40Q-15 -72 -19 -91" /><path d="M4 -41Q4 -76 4 -98" /><path d="M16 -37Q21 -68 25 -87" /><path d="M18 -8C32 -14 40 -26 47 -41" strokeWidth="15.500" /></g>
-        <g fill="none" stroke={shade} strokeLinecap="round" strokeWidth="2.600" style={{ filter: 'brightness(.86)' }}><path d="M-14 -45L-15 -53M-3 -47V-55M10 -45L12 -53" /><path d="M21 -8C8 -8 1 2 1 15" /><path d="M-23 -22C-10 -30 4 -30 15 -25" /></g>
-      </g>
-    </g>
-  )
-}
-/** Le portrait du coach. `live` : il vit, parle et salue en arrivant (`shy` : sans saluer). */
-export function Face({ mood = 'calm', who = coach().id, live, shy }: { mood?: Mood; who?: string; live?: boolean; shy?: boolean }) {
+/** Le portrait du coach. `live` : il cligne des yeux et parle. */
+export function Face({ mood = 'calm', who = coach().id, live }: { mood?: Mood; who?: string; live?: boolean }) {
   const box = useRef<HTMLSpanElement>(null), alive = useRef<Rig>(undefined), l = LOOKS[who], id = useId(), [moves] = useState(() => !!live && !still())
   useEffect(() => {
     if (!moves) return
     const r = rig(box.current!, who, 'calm'); alive.current = r
-    if (!shy) r.wave()
     return r.end
   }, [moves, who]) // eslint-disable-line
   useEffect(() => { alive.current?.feel(mood) }, [mood, who])
@@ -73,7 +51,6 @@ export function Face({ mood = 'calm', who = coach().id, live, shy }: { mood?: Mo
           </svg>
         </span>
       </span>
-      <svg viewBox="0 0 400 400" className="over"><Arm who={who} /></svg>
     </span>
   )
 }
@@ -124,13 +101,13 @@ export const Mute = ({ who = coach().id }: { who?: string }) => {
   if (!voiced(who)) return null
   return <button className="mute" aria-label={label} title={label} onClick={() => setVoice(!on)}><svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z' + (on ? 'M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11' : 'M16 9.500l5 5M21 9.500l-5 5')} /></svg></button>
 }
-/** `quiet` : il s'affiche sans parler. `hi` : il salue de la main en arrivant. */
-export function Says({ mood, children, quiet, hi }: { mood?: Mood; children: ReactNode; quiet?: boolean; hi?: boolean }) {
+/** `quiet` : il s'affiche sans parler. */
+export function Says({ mood, children, quiet }: { mood?: Mood; children: ReactNode; quiet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useSpoken(ref, !!quiet || mood === 'think')
   return (
     <div className="says">
-      <div className="speaker"><button className="again-say" aria-label="Réécouter le coach" title="Réécouter" onClick={() => speak(words(ref.current!), coach().id)}><Face mood={mood} live shy={!hi} /></button><Mute /></div>
+      <div className="speaker"><button className="again-say" aria-label="Réécouter le coach" title="Réécouter" onClick={() => speak(words(ref.current!), coach().id)}><Face mood={mood} live /></button><Mute /></div>
       <div className="bubble" ref={ref}><Within value>{children}</Within></div>
     </div>
   )

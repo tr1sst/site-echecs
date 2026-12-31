@@ -1,20 +1,21 @@
 import { Chess } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
-import { signedIn } from './games'
-import { clearOver, running } from './history'
+import { cadence, signedIn } from './games'
+import { begin, running } from './history'
 import { Icon } from './Icon'
 import { hasServer } from './lock'
 import { Cell, Mini } from './Mini'
 import { due } from './openings'
-import { Face, tint } from './Coach'
+import { Board } from './Board'
+import { Face } from './Coach'
 import { coach } from './coachs'
 import { Art } from './Art'
 import { Tile } from './Tile'
-import { daily, daySteps, enter, flame, player, solvedToday, STARTS, today } from './player'
-import { goal } from './progress'
+import { daily, daySteps, enter, flame, player, solvedToday, STARTS, today, type Player } from './player'
 import { fetchAll, slips, type Puzzle } from './puzzles'
-import { load, save } from './settings'
+import { MAX, MIN } from './levels'
+import { load, save, type Settings } from './settings'
 
 export const Way = ({ href, k, dark, title, sub, onClick }: { href: string; k: string; dark?: boolean; title: string; sub: ReactNode; onClick?: () => void }) => (
   <a className="way" href={href} onClick={onClick}><Cell k={k} dark={dark} /><span><strong>{title}</strong><small>{sub}</small></span></a>
@@ -64,10 +65,30 @@ function Again() {
   return <a className="way again" href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}><Art name="encore" /><span><strong>Refais l’histoire</strong><small>Une de tes erreurs, avec les {black ? 'Noirs' : 'Blancs'}</small></span></a>
 }
 
-export function Home() {
+/** Un vrai échiquier dès l'arrivée : jouer un coup lance la partie. */
+function Start({ s, me }: { s: Settings; me: Player }) {
+  const game = running(), who = coach(), level = Math.max(MIN, Math.min(MAX, Math.round(me.elo / 50) * 50)), pace = load<{ base?: number; inc?: number }>('rythme', {}), rated = load('classee', false)
+  const board = <Board fen={game?.fen ?? new Chess().fen()} flipped={game?.me === 'b' && game.vs} s={{ ...s, coords: false }} onMove={game ? undefined : (m) => begin(level, 'w', new Chess().move(m).san)} />
+  return (
+    <section className="start">
+      {game ? <a className="resume" href="#jouer" aria-label="Reprendre ta partie">{board}</a> : board}
+      <div>
+        <div className="foe"><Face mood="happy" live /><span><strong>{game ? 'Ta partie t’attend' : 'Joue ton premier coup'}</strong><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${who.name}` : 'à deux'}` : `${who.name} te répond, à ${level} Elo.`}</small></span></div>
+        {game ? <a className="button main big" href="#jouer">Reprendre</a> : <button className="main big" onClick={() => begin(level, load<'w' | 'b' | '?'>('couleur', 'w') === 'b' ? 'b' : 'w')}>Jouer contre {who.name}</button>}
+        {!game && <p className="soft small">Partie {rated ? 'classée' : 'non classée'}. <a href="#coach">Changer les réglages</a></p>}
+        {hasServer && <div className="quick">
+          <a className="button" href="#en-ligne=vite"><Icon name="globe" /><span>En ligne<small>{cadence(pace.base ?? 600, pace.inc ?? 0)}, tout de suite</small></span></a>
+          <a className="button" href="#amis"><Icon name="friend" /><span>Un ami<small>Pseudo ou lien</small></span></a>
+        </div>}
+      </div>
+    </section>
+  )
+}
+
+export function Home({ s }: { s: Settings }) {
   const [first, setFirst] = useState(!player())
   if (first) return <First onDone={() => setFirst(false)} />
-  const me = player()!, game = running(), later = due().length, h = new Date().getHours(), who = load('pseudo', ''), g = goal(), photo = load('photo', '')
+  const me = player()!, later = due().length, h = new Date().getHours(), who = load('pseudo', ''), photo = load('photo', '')
   return (
     <main className="home">
       <header>
@@ -78,27 +99,16 @@ export function Home() {
       </header>
       <div className="board-home">
         <div className="main-col">
-          <a className="hero" href={game ? '#jouer' : '#coach'} onClick={game ? undefined : clearOver} style={{ background: tint(coach().id) }}>
-            <Face mood="happy" live />
-            <span><small>{game ? `Coup ${game.n}, ${game.vs ? `contre ${coach().name}` : 'à deux'}` : `${me.elo} Elo`}</small><strong>{game ? 'Ta partie t’attend' : `Jouer contre ${coach().name}`}</strong><em>{game ? 'Reprendre' : 'Jouer'}</em></span>
-          </a>
+          <Start s={s} me={me} />
           <div className="tiles">
-            <Tile href="#en-ligne" art={<Art name="enligne" />} title="En ligne" sub={hasServer ? 'Choisis ton temps' : 'Pas encore activé'} />
-            <Tile href="#amis" art={<Art name="ami" />} title="Un ami" sub={hasServer ? 'Pseudo ou lien' : 'Pas encore activé'} />
-            <Tile href="#jeux" art={<Art name="jeux" />} title="Jeux" sub="Rapides ou longs" />
+            <Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Trouve le bon coup" />
             <Tile href={later ? '#apprendre=revoir' : '#apprendre'} art={<Art name="apprendre" />} title="Apprendre" sub={later ? `${later} à revoir` : 'Une leçon courte'} />
-            <Tile href="#tournois" art={<Art name="tournois" />} title="Tournois" sub={hasServer ? 'Dès 19 h' : 'Pas encore activé'} />
-            <Tile href="#regarder" art={<Art name="regarder" />} title="Regarder" sub="Direct et légendes" />
-            {!game && <Tile href="#jouer=deux" art={<Art name="deux" />} title="À deux ici" sub="Sur cet écran" onClick={clearOver} />}
-            {game && <Tile href="#problemes" art={<Art name="problemes" />} title="Problèmes" sub="Trouve le bon coup" />}
-            <Tile href="#analyse" art={<Art name="explorer" />} title="Analyse" sub="Tester une position" />
           </div>
           <Again />
         </div>
         <div className="side-col">
           <Daily />
           <Today lesson={later ? '#apprendre=revoir' : '#apprendre'} />
-          <p className="dare"><small>Défi du jour</small>{g.achieved ? 'Réussi ! Le prochain arrive demain.' : g.text}</p>
         </div>
       </div>
       <Games key={today() + String(signedIn())} />

@@ -443,7 +443,7 @@ tbody .badge { width: 21px; height: 21px }
 .sq.dot::after, .sq.take::after { animation: open 120ms calc(var(--far, 0) * 5ms) cubic-bezier(.2, .9, .3, 1.25) backwards }
 @keyframes open { from { scale: 0; opacity: 0 } }
 .sq.hl { transition: background 160ms }
-.sq.ahead { background: color-mix(in srgb, var(--bgc) 45%, #7c6ad6) }
+.sq.ahead { background: color-mix(in srgb, var(--bgc) 22%, #ee7466) }
 .arrow.mine { fill: #cf8a45 }
 .arrow .path { fill: none; stroke: #1c8a71; stroke-width: .18; stroke-linejoin: round }
 .arrow.bad .path { stroke: #cf4437 }
@@ -973,7 +973,7 @@ header .week p b { font-size: 34px }
 header .week p .fire { width: 36px; height: 36px }
 header .week ol { grid-template-columns: repeat(7, 40px) }
 header .week li { font-size: 16px }
-.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; display: block }
+img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; display: block }
 
 .doors { display: grid; gap: 12px }
 .doors a { display: flex; align-items: center; gap: 22px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none }
@@ -1027,7 +1027,7 @@ header .week li { font-size: 16px }
   header .week p { font-size: 17px }
   header .week p b { font-size: 26px }
   header .week p .fire { width: 28px; height: 28px }
-  .mine { width: 44px; height: 44px }
+  img.mine { width: 44px; height: 44px }
   .side-col .daily { grid-template-columns: 128px 1fr }
   .stage > .face.face { width: 104px; height: 104px }
   .stage { grid-template-columns: 104px minmax(0, 1fr) }
@@ -1142,3 +1142,65 @@ header .week li { font-size: 16px }
 .says .bubble { border-radius: 14px }
 .says .bubble::before { content: ''; position: absolute; left: -11px; top: 38px; border: solid #0000; border-width: 9px 12px 9px 0; border-right-color: var(--fill) }
 .talk > .said { font-size: .95em; font-weight: 800; color: var(--text) }
+
+/* Trois gros boutons sous l'échiquier */
+.big3, .coach .tools { width: 100% }
+.main-col .tiles.tiles { flex: none }
+.big3 { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px }
+.play aside .big3 button { display: grid; place-items: center; align-content: center; gap: 5px; min-height: 64px; padding: 6px; border-radius: 10px; font-size: 16px }
+.big3 .icon { width: 28px; height: 28px; stroke-width: 2.200 }
+.play aside .big3 .lamp { background: #2b8a5e; color: #fff }
+.play aside .big3 .lamp:hover:enabled { background: #237450 }
+.big3 .lamp:disabled { opacity: .55 }
+.big3 .sure { background: #c9402f; color: #fff }
+.lamp i { display: flex; gap: 5px }
+.lamp b { width: 7px; height: 7px; border-radius: 50%; background: #ffffff59 }
+.lamp b.on { background: #fff }
+.play aside .tools > * { min-height: 44px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-size: 15px }
+.explain .story { width: 100% }
+
+/* Accueil : on peut jouer tout de suite */
+.start { display: grid !important; grid-template-columns: minmax(0, 1.500fr) minmax(0, 1fr); gap: 28px !important; align-items: center; padding: 18px; flex: 1; border-radius: 16px; background: var(--fill) }
+.start > div:last-child { display: grid; gap: 14px; min-width: 0 }
+.start .board { width: 100%; max-width: none; height: auto; border-radius: 8px }
+.start .resume { display: block }
+.foe { display: grid; justify-items: start; gap: 12px }
+.foe .face.face { width: clamp(110px, 11vw, 170px); height: auto; background: none }
+.foe strong, .foe small, .quick small { display: block }
+.foe strong { font-size: clamp(22px, 1.900vw, 30px); font-weight: 800; line-height: 1.200 }
+.foe small { font-size: 18px; color: var(--soft); margin-top: 4px }
+.start .main.big { width: 100%; text-align: center; justify-content: center }
+.quick { display: grid; grid-template-columns: 1fr; gap: 10px }
+.quick .button { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); text-align: left; line-height: 1.250 }
+.quick .icon { flex: none }
+.quick small { font-size: 14px; font-weight: 500; color: var(--soft) }
+
+/* Ouvertures en images */
+.covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px 28px; width: 100% }
+.cover { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 18px; align-items: start; padding: 10px; border-radius: 12px; text-decoration: none }
+.cover:hover { background: var(--fill) }
+.cover .mini { width: 132px; border-radius: 6px; overflow: hidden }
+.cover strong { font-size: 20px; font-weight: 800; line-height: 1.200 }
+.cover em { display: inline-block; margin-right: 10px; padding: 2px 8px; border-radius: 6px; background: #f0c14b; color: #3b2a00; font-style: normal; font-weight: 700; font-size: 13px }
+.cover small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 4px 0 8px; font-size: 16px; line-height: 1.350; color: var(--soft) }
+.cover b { font-size: 14px }
+.picks .head { flex-wrap: wrap; gap: 8px 20px; align-items: center }
+.picks label { display: flex; align-items: center; gap: 10px }
+.google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; background: #fff; color: #1f1f1f; border: 1px solid #747775 }
+.google svg { width: 22px; height: 22px }
+.or { display: flex; align-items: center; gap: 14px; width: 100%; color: var(--soft) }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line) }
+@media (max-width: 820px) {
+  .start { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 14px !important }
+  .quick { grid-template-columns: 1fr 1fr }
+  .foe { grid-template-columns: 76px 1fr; align-items: center }
+  .foe .face.face { width: 76px }
+  .covers { grid-template-columns: minmax(0, 1fr) }
+  .cover { grid-template-columns: 108px minmax(0, 1fr); gap: 14px; padding: 6px 0 }
+  .cover .mini { width: 108px }
+  .play .acts.acts { display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: visible; gap: 6px }
+  .play .acts .big3 { order: -1; grid-column: 1 / -1 }
+  .play aside .big3 button { min-height: 48px }
+  .play aside .big3 .lamp { grid-auto-flow: column; gap: 10px }
+  .big3 .icon { width: 24px; height: 24px }
+}

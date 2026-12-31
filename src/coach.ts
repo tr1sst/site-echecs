@@ -123,8 +123,8 @@ export const MECH: Record<Cause, { name: string; weak: string; text: string; loo
 
 /** Une suite jouable : `texts[0]` présente la position de départ, puis un texte par coup. */
 export type Track = { fen: string; moves: Move[]; texts: string[] }
-/** `why` : en une ou deux phrases, ce que le coup provoque. */
-export type Explanation = { cause: Cause; tactic?: Cause; why: string; punish: Track; best: Track }
+/** `brief` : le constat en une phrase courte, dit par le coach. `why` : ce que le coup provoque, quand on demande une explication. */
+export type Explanation = { brief: string; cause: Cause; tactic?: Cause; why: string; punish: Track; best: Track }
 
 /** Garde la suite jusqu'au dernier coup marquant, sans s'arrêter au milieu d'un échange. */
 function follow(fen: string, pv: string[]): Move[] {
@@ -178,6 +178,16 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
     : cause === 'unclear' && bad.net <= -1 ? `Tu étais déjà en difficulté : au bout de la suite, ${trade(bad)}, et même le meilleur coup coûte du matériel. Il limite seulement les dégâts.`
     : cause === 'unclear' ? `${marks.length ? '' : `Rien ne tombe tout de suite, mais le bon coup était plus utile${fall ? ` : ici, c’est ${fall} qui en souffre` : ''}.`}`
     : `Mais au bout de la suite, ${trade(bad)}.`
+  const trap = { fork: 'une fourchette', pin: 'un clouage', skewer: 'une enfilade' }[cause as 'fork']
+  const net = (a?: string, b?: string) => (a || 'du matériel') + (a && b ? ` contre ${b}` : '')
+  const brief =
+    cause === 'mate' ? (mated > 1 ? `Attention, l’adversaire a maintenant un mat en ${mated} coups.` : 'Attention, l’adversaire peut te mater au prochain coup.')
+    : cause === 'missedMate' ? (missedMate > 1 ? `Tu avais l’occasion de mater en ${missedMate} coups.` : 'Tu avais l’occasion de mater tout de suite.')
+    : cause === 'missedTake' || cause === 'missedTactic' ? `Tu avais l’occasion de gagner ${net(good.won, good.lost)}.`
+    : trap ? `Attention, l’adversaire a ${trap} : tu vas perdre ${net(bad.lost, bad.won)}.`
+    : cause !== 'unclear' ? `Avec ce coup, tu vas perdre ${net(bad.lost, bad.won)}.`
+    : bad.net <= -1 ? 'La position était déjà difficile, mais il y avait mieux.'
+    : fall && fall !== FALLS[0] ? `Ce coup affaiblit ${fall}.` : 'Il y avait un coup plus utile ici.'
   const traces = marks.map((x) => x[0].toUpperCase() + x.slice(1)).join('. ')
   const full = [why, traces && (cause === 'unclear' ? `${traces}.` : `En plus, ${marks[0]}.`)].filter(Boolean).join(' ')
   const idea = intent(m) ?? (cause === 'unclear' ? '' : 'Je ne devine pas l’idée de ton coup.')
@@ -192,5 +202,5 @@ export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explana
     : costs ? 'Il évite de perdre autant de matériel.'
     : gains
   const bestTexts = [`Le meilleur coup était ${best[0] ? french(best[0].san) : 'introuvable'}. ${result}`, ...best.map((x, i) => describe(x, me, best[i - 1]).text)]
-  return { cause, tactic, why: full, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
+  return { brief, cause, tactic, why: full, punish: { fen: m.after, moves: punish, texts: punishTexts }, best: { fen: m.before, moves: best, texts: bestTexts } }
 }

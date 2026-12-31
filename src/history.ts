@@ -1,3 +1,4 @@
+import { PACES } from './Clocks'
 import { replay, status } from './rules'
 import { load, save } from './settings'
 
@@ -8,9 +9,15 @@ export const keep = (g: Saved) => save('historique', [g, ...past().filter((x) =>
 
 /** La partie laissée en cours sur cet écran, s'il y en a une. */
 export function running() {
-  const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b' } | null>('adversaire', null)
-  if (!sans.length || !a) return
+  const sans = load<string[]>('partie', []), a = load<{ level?: number; me: 'w' | 'b'; lost?: 'w' | 'b' } | null>('adversaire', null)
+  if (!sans.length || !a || a.lost) return
   try { const g = replay(sans); return status(g).over ? undefined : { fen: g.fen(), me: a.me, vs: a.level !== undefined, n: Math.ceil(sans.length / 2) } } catch { return }
 }
 /** Une partie déjà finie ne bloque pas l'écran de jeu. */
 export function clearOver() { if (!running()) { save('partie', []); save('adversaire', null) } }
+/** Lance tout de suite une partie contre le coach, avec les derniers réglages choisis. */
+export function begin(level: number, me: 'w' | 'b', first?: string) {
+  save('partie', first ? [first] : []); save('analyses', {})
+  save('adversaire', { level, me, flip: false, id: Date.now(), time: PACES[load('temps', 0)]?.[1], rated: load('classee', false) })
+  location.hash = 'jouer'
+}

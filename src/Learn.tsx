@@ -6,12 +6,14 @@ import { check, done, drop, finish, LESSONS, LIMITS, mine, START, store, type Le
 import { CHAPTERS, DRILLS, PLANS, THEME, type Drill } from './cours'
 import { Engine } from './engine'
 import { Icon, type IconName } from './Icon'
+import { Mini } from './Mini'
+import { player } from './player'
 import { RULES } from './regles'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
 import { Face, Says, Talk } from './Coach'
 import { line } from './coachs'
 import { hasServer } from './lock'
-import { again, due, memory, OPENINGS, remember, today, type Opening } from './openings'
+import { again, due, memory, OPENINGS, portrait, remember, TIERS, tierOf, today, type Opening } from './openings'
 import { french } from './rules'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
@@ -72,14 +74,31 @@ function Home() {
 const Lessons = () => <main className="page wide"><h1>Leçons</h1>{STUDY.map((c) => <section key={c.name}><div className="head"><h2>{c.name}</h2><span className="soft">{count(c.ids)}</span></div><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}</main>
 const Endings = () => <main className="page wide"><h1>Finales</h1>{LAST.map((c) => <section key={c.name}><h2>Comprendre</h2><p className="soft">{c.text}</p><Path list={c.ids.map(lessonRow)} /></section>)}
   <section><h2>À toi de gagner</h2><p className="soft">Contre Stockfish à pleine force.</p><Path list={DRILLS.map((d) => ({ href: `#apprendre=finale/${d.id}`, name: d.name, ok: done().includes('finale-' + d.id) }))} /></section></main>
+const after = (sans: string[]) => { const g = new Chess(); sans.forEach((m) => g.move(m)); return g.fen() }
+/** Une ouverture avec sa position, comme un livre que l'on reconnaît à sa couverture. */
+function Cover({ o, star }: { o: Opening; star?: boolean }) {
+  const m = memory(), n = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length, all = o.lines.length
+  return (
+    <a className="cover" href={`#apprendre=ouverture/${o.id}`}>
+      <Mini fen={after(portrait(o))} flipped={o.side === 'b'} />
+      <span><strong>{o.name}</strong><small>{o.idea}</small><b>{star && <em>Recommandé</em>}{n === all ? 'Apprise' : n ? `${n} sur ${all} variantes` : `${all} variante${all > 1 ? 's' : ''}`}</b></span>
+    </a>
+  )
+}
 function Openings() {
-  const [c, setC] = useState<'w' | 'b'>(() => load('camp', 'w')), m = memory(), later = due().length
+  const [c, setC] = useState<'w' | 'b'>(() => load('camp', 'w')), later = due().length, elo = player()?.elo ?? 500, own = tierOf(elo)
+  const [tier, setTier] = useState(own), list = OPENINGS.filter((o) => o.side === c), pick = TIERS[tier].ids.flatMap((id) => list.filter((o) => o.id === id))
   return (
     <main className="page wide">
-      <h1>Ouvertures</h1><p>Choisis-en une par couleur et garde-la : c’est comme ça qu’on progresse.</p>
+      <h1>Ouvertures</h1>
       <div className="row three sides">{([['w', 'J’ai les Blancs'], ['b', 'J’ai les Noirs']] as const).map(([k, n]) => <button key={k} aria-pressed={c === k} onClick={() => { setC(k); save('camp', k) }}>{n}</button>)}</div>
       {later > 0 && <a className="button main" href="#apprendre=revoir">Revoir {later} variante{later > 1 && 's'} aujourd’hui</a>}
-      <Path list={OPENINGS.filter((o) => o.side === c).map((o) => { const n = o.lines.filter((_, i) => m[`${o.id}/${i}`]).length; return { href: `#apprendre=ouverture/${o.id}`, name: o.name, ok: n === o.lines.length, sub: n ? `${n} variante${n > 1 ? 's' : ''} sur ${o.lines.length}` : `${o.lines.length} variante${o.lines.length > 1 ? 's' : ''}` } })} />
+      <section className="picks">
+        <div className="head"><h2>Recommandées pour toi</h2><label>Niveau <select value={tier} onChange={(e) => setTier(+e.target.value)}>{TIERS.map((x, i) => <option key={x.name} value={i}>{x.name}{i === own ? ' (le tien)' : ''}</option>)}</select></label></div>
+        <p className="soft">{TIERS[tier].why} Choisis-en une par couleur et garde-la.</p>
+        <div className="covers">{pick.map((o) => <Cover key={o.id} o={o} star />)}</div>
+      </section>
+      <section><h2>Toutes les autres</h2><div className="covers">{list.filter((o) => !pick.includes(o)).map((o) => <Cover key={o.id} o={o} />)}</div></section>
     </main>
   )
 }
@@ -103,9 +122,9 @@ function Variants({ o }: { o: Opening }) {
       <a href="#apprendre=ouvertures">Toutes les ouvertures</a><h1>{o.name}</h1><p>{o.idea}</p>
       {PLANS[o.id] && <section className="plan"><h2>Ton but</h2><p>{PLANS[o.id].goal}</p><h2>En milieu de partie</h2><ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></section>}
       <h2>Variantes</h2>
-      <div className="cards">{o.lines.map((l, i) => {
+      <div className="covers">{o.lines.map((l, i) => {
         const k = m[`${o.id}/${i}`]
-        return <a key={i} className="card" href={`#apprendre=ouverture/${o.id}/${i}`}><span><strong>{l.name}</strong><small>{k ? `Prochaine révision ${days(k.due - today())}` : 'À découvrir'}</small></span></a>
+        return <a key={i} className="cover" href={`#apprendre=ouverture/${o.id}/${i}`}><Mini fen={after(l.moves)} flipped={o.side === 'b'} /><span><strong>{l.name}</strong><small>{k ? `Prochaine révision ${days(k.due - today())}` : 'À découvrir'}</small></span></a>
       })}</div>
     </main>
   )

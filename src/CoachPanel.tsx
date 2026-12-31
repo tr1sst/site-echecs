@@ -6,7 +6,7 @@ import type { Line } from './levels'
 import { load, save } from './settings'
 import { french } from './rules'
 import { slips, THEMES } from './puzzles'
-import { weak, weakest } from './player'
+import { weakest } from './player'
 import { Steps } from './Steps'
 import { Mini } from './Mini'
 import { moments } from './judge'
@@ -30,23 +30,19 @@ const MARK: Record<Cat, ReactNode> = {
 }
 export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
-export function CoachCard({ move, verdict, x, n, streak, news, onExplain, onBest }: {
+export function CoachCard({ move, verdict, x, n, streak, news, care, onExplain, onBest }: {
+  /** Un danger sur l'échiquier, à dire à la place du compliment. */
+  care?: string
   move: Move; verdict?: Verdict; x?: Explanation; n: number; streak: number; news: string[]; onExplain: () => void; onBest?: () => void
 }) {
-  const why = verdict && !isError(verdict.cat) && praise(move), again = x ? weak()[x.cause] ?? 0 : 0
+  const why = verdict && !isError(verdict.cat) && praise(move)
   return (
     <section className="coach" aria-live="polite">
       {verdict ? (
         <div key={n} className="said">
           <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
-          <Says mood={moodOf(verdict.cat)}><Talk small={quip(moodOf(verdict.cat), n)}>{`${x?.why.replace(/^Mais (.)/, (_, c) => c.toUpperCase()) || say(verdict.cat, move, n)} ${why || ''}`.trim()}</Talk></Says>
-          {x && (
-            <>
-              <p className="fine">{x.punish.moves[0] && !x.cause.startsWith('missed') ? x.punish.texts[1].replace('L’adversaire joue', 'La réponse à craindre :') : x.best.moves[0] ? `Tu pouvais jouer ${french(x.best.moves[0].san)}.` : ''}</p>
-              <button className="main" onClick={onExplain}>Montre-moi</button>
-              {x.cause !== 'unclear' && <details className="keep"><summary>À retenir : {MECH[x.tactic ?? x.cause].name.toLowerCase()}</summary><p>{again > 2 ? `C’est la ${again}e fois que ça t’arrive, on va travailler ça. ` : ''}{LESSON[x.cause]}</p></details>}
-            </>
-          )}
+          <Says mood={moodOf(verdict.cat)}><Talk small={quip(moodOf(verdict.cat), n)}>{x ? x.brief : `${say(verdict.cat, move, n)} ${care || why || ''}`.trim()}</Talk></Says>
+          {x && <button className="main" onClick={onExplain}>Expliquer</button>}
           {onBest && <button onClick={onBest}>Voir le meilleur coup</button>}
           {streak >= 3 && <p className="soft">{streak} bons coups de suite</p>}
         </div>
@@ -66,7 +62,7 @@ function example(c: Cause): Track {
 export type Shown = { x: Explanation; track: 'punish' | 'best' | 'mech'; step: number; mild?: boolean }
 export const trackOf = ({ x, track }: Shown): Track => (track === 'mech' ? example(x.tactic ?? x.cause) : x[track])
 
-export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onTry: () => void; onClose: () => void }) {
+export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown; set: (s: Shown) => void; onReplay?: () => void; onTry?: () => void; onClose: () => void }) {
   const { x, track, step } = shown, t = trackOf(shown), end = t.moves.length, m = MECH[x.tactic ?? x.cause]
   const [auto, setAuto] = useState(false)
   useEffect(() => {
@@ -81,7 +77,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
     <section className="explain">
       <div className="tabs">{tabs.map(([k, n]) => <button key={k} aria-pressed={track === k} onClick={() => { setAuto(false); set({ ...shown, track: k, step: 0 }) }}>{n}</button>)}</div>
       {track === 'mech' && <h2>{m.name}</h2>}
-      <div className="story" aria-live="polite"><Talk keep={2}>{t.texts[step]}</Talk></div>
+      <div className="story" aria-live="polite"><Says mood={track === 'punish' ? 'worry' : 'calm'}><Talk keep={2}>{t.texts[step]}</Talk></Says></div>
       {end > 0 && (
         <div className="row">
           <Steps at={step} end={end} go={go} />
@@ -91,7 +87,7 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
       )}
       {!shown.mild && <details className="keep"><summary>{track === 'mech' ? 'Où regarder' : 'À retenir'}</summary><p>{track === 'mech' ? m.look : LESSON[x.cause]}</p></details>}
       <div className="row">
-        {track !== 'mech' && <button onClick={onTry}>Tester ma suite</button>}
+        {track !== 'mech' && onTry && <button onClick={onTry}>Tester ma suite</button>}
         {onReplay && <button className="main" onClick={onReplay}>Rejouer ce coup</button>}
         {track === 'mech' && m.theme && <a className="button" href="#problemes" onClick={() => save('filtre', { theme: m.theme, level: 'mine' })}>M’entraîner</a>}
         <button onClick={onClose}>Revenir à ma partie</button>
@@ -101,11 +97,11 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
 }
 
 /** Le mot du coach avant le premier coup. Il se souvient des parties précédentes. */
-export function Welcome({ elo, streak }: { elo: number; streak: number }) {
+export function Welcome({ elo, streak, care }: { elo: number; streak: number; care?: string }) {
   const w = weakest() as Cause | undefined, who = load('pseudo', '')
   return (
     <section className="coach">
-      <Says mood="happy" hi><Talk keep={4} small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${coach().hello.replace(/ ([A-ZÀ-Ý])/g, (x) => x)}`}</Talk></Says>
+      <Says mood="happy"><Talk keep={4} small={`${coach().name}, ${elo} Elo`}>{`${who ? `Salut ${who} !` : 'Salut !'} ${care ?? coach().hello}`}</Talk></Says>
       <p className="fine">{w ? <>À travailler en ce moment : <b>{MECH[w].weak}</b>.</> : 'Je commente chacun de tes coups.'}{streak > 1 && ` ${streak}e jour de suite.`}</p>
     </section>
   )
@@ -168,7 +164,7 @@ export function Summary({ all, lines, me, names, news, helped, onGo }: {
           <p><strong>Ton objectif.</strong> {worst ? LESSON[worst[0]] : NEXT}</p>
           {worst && MECH[worst[0]].theme && <a href="#problemes" onClick={() => save('filtre', { theme: MECH[worst[0]].theme, level: 'mine' })}>Travailler {MECH[worst[0]].weak}</a>}
           {slips().length > 0 && <a href="#problemes" onClick={() => save('filtre', { theme: 'revanche', level: 'mine' })}>Prendre ma revanche sur mes erreurs</a>}
-          {helped && <p className="soft">Partie avec un indice ou un coup repris : elle ne compte ni pour ton classement, ni pour les records.</p>}
+          {helped && <p className="soft">Partie avec un indice ou un coup repris : elle ne compte pas pour les records.</p>}
         </>
       )}
       <p className="soft">Choisis un coup dans la liste pour le revoir.</p>
