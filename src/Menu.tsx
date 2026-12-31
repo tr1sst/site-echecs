@@ -1,3 +1,4 @@
+import { Brand } from './Brand'
 import { useEffect, useRef, useState } from 'react'
 import { Fire } from './Home'
 import { clearOver } from './history'
@@ -38,9 +39,6 @@ const MENU: Top[] = [
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
 const OWN: Record<string, string> = { '#jouer': 'jouer', '#coach': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#problemes': 'exercices', '#jeux': 'exercices', '#jeu': 'exercices', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres' }
-
-/** Le nom du site. */
-export const Brand = () => <a className="brand" href="#" aria-label="InCheck, accueil"><img src="/pieces/cburnett/wN.svg" alt="" width="34" height="34" />InCheck</a>
 
 /** À la souris, un volet s'ouvre au survol. Au doigt et au clavier, il s'ouvre au clic. */
 export function Menu({ page, flame }: { page: string; flame: number }) {

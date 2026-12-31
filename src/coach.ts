@@ -7,7 +7,7 @@ import { french } from './rules'
 export const CATS = {
   brilliant: { name: 'Brillant', icon: '!!', color: '#7f66a3' },
   great: { name: 'Très bon', icon: '!', color: '#2583a6' },
-  best: { name: 'Meilleur', icon: '★', color: '#0b1354' },
+  best: { name: 'Meilleur', icon: '★', color: '#0b5f63' },
   excellent: { name: 'Excellent', icon: '✦', color: '#1c8a71' },
   good: { name: 'Bon', icon: '✓', color: '#3a5fcd' },
   book: { name: 'Théorique', icon: '≡', color: '#8a6a4f' },

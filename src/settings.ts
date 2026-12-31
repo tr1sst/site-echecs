@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export const BOARDS: Record<string, [string, string]> = {
-  Ardoise: ['#dfe3ee', '#8390b5'], Noyer: ['#eed9b6', '#b08560'], Forêt: ['#ebecd9', '#719367'], Océan: ['#dbe8ee', '#5f93ad'],
+  InCheck: ['#e1efed', '#68a19e'], Ardoise: ['#dfe3ee', '#8390b5'], Noyer: ['#eed9b6', '#b08560'], Forêt: ['#ebecd9', '#719367'], Océan: ['#dbe8ee', '#5f93ad'],
   Lavande: ['#e9e3f2', '#9683b8'], Sable: ['#f3ead8', '#cdb088'], Corail: ['#f6e3db', '#cb8573'], Graphite: ['#c9cbd0', '#7a7e88'],
   Menthe: ['#e6f3ec', '#6fae97'], Cerise: ['#f7e4e8', '#b9667c'], Nuit: ['#8d97bd', '#3f4a78'], Tournoi: ['#f0f1df', '#5d8a56'], Ébène: ['#d9bc94', '#6b4630'], Glace: ['#f3f8fb', '#a9c5d8'], Brique: ['#f0dccb', '#a4553d'], Encre: ['#ffffff', '#8f8f96'],
 }
@@ -17,8 +17,8 @@ export const PIECES = [
 ]
 const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
-  light: BOARDS.Ardoise[0], dark: BOARDS.Ardoise[1],
-  mat: 'uni', skin: 'Bleu',
+  light: BOARDS.InCheck[0], dark: BOARDS.InCheck[1],
+  mat: 'uni', skin: 'InCheck',
   pieces: 'lisse', coords: true, sound: true, speed: 170,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
   coach: true, guide: 'marcel',
@@ -28,9 +28,9 @@ export type Settings = typeof DEFAULTS
 /** Matières du plateau. Les noms servent aussi de classes dans le style. */
 export const MATS: [string, string][] = [['uni', 'Uni'], ['bois', 'Bois'], ['marbre', 'Marbre'], ['papier', 'Papier'], ['relief', 'Relief'], ['trait', 'Quadrillé']]
 /** Fonds de tout le site : teinte, intensité et clarté. Le premier garde les couleurs d'origine. */
-export const SKINS: Record<string, [number, number]> = { Bleu: [275, 0], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
+export const SKINS: Record<string, [number, number]> = { InCheck: [190, 0], Bleu: [275, 1], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
 function dress(root: CSSStyleDeclaration, name: string) {
-  const [h, c] = SKINS[name] ?? SKINS.Bleu
+  const [h, c] = SKINS[name] ?? SKINS.InCheck
   const v = (light: [number, number], dark: [number, number]) => `light-dark(oklch(${light[0]} ${light[1] * c} ${h}), oklch(${dark[0]} ${dark[1] * c} ${h}))`
   const all: Record<string, string> = { bg: v([.972, .012], [.19, .018]), text: v([.27, .06], [.93, .012]), soft: v([.5, .045], [.73, .03]), fill: v([.92, .022], [.27, .026]), accent: v([.36, .085], [.82, .08]), on: v([1, 0], [.19, .018]), line: v([.87, .028], [.33, .03]) }
   for (const k in all) if (c) root.setProperty('--' + k, all[k]); else root.removeProperty('--' + k)
@@ -51,6 +51,12 @@ export function useSettings() {
       if (old.pieces === 'cburnett') delete old.pieces
       if (old.speed) old.speed = { 80: 110, 150: 110, 180: 260, 250: 260 }[old.speed] ?? DEFAULTS.speed
       save('version', 2)
+    }
+    // Une seule fois : ceux qui avaient gardé les couleurs d'origine prennent celles du logo.
+    if (load('version', 0) < 3) {
+      if (old.skin === 'Bleu') delete old.skin
+      if (old.light === BOARDS.Ardoise[0] && old.dark === BOARDS.Ardoise[1]) { delete old.light; delete old.dark }
+      save('version', 3)
     }
     return { ...DEFAULTS, ...old }
   })

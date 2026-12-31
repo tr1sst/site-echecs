@@ -1,4 +1,4 @@
-import { Brand } from './Menu'
+import { Brand } from './Brand'
 import { Chess } from 'chess.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Games } from './Past'
