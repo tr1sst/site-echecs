@@ -229,5 +229,149 @@
    1.95,
    "......MMLLOLLA.lLllllaaa........ee...llL..mLll..."
   ]
+ },
+ "marcel": {
+  "Installe-toi, mon ami. Aux échecs comme dans la vie, rien ne presse.": [
+   "marcel-a8d679b9.mp3",
+   4.27,
+   ".ELla.LLLlllUUAamM...aaam..............oOO..EeeuUUl.ll....lLOMLL..LA...FFFf......e...lEA..L.......mmlll...."
+  ],
+  "Voilà qui est bien joué, mon ami.": [
+   "marcel-5028a811.mp3",
+   1.69,
+   "..ffUUALAll.LLLmmmEEA.uuUUUEE.MMO..aaam...."
+  ],
+  "Sage décision.": [
+   "marcel-5145fde5.mp3",
+   1.1,
+   "...llLAAALlllLleeLLEeLle...."
+  ],
+  "Mon ami, quelle merveille !": [
+   "marcel-f89406cc.mp3",
+   1.92,
+   ".mMO.AAAAAMMmm.....lLlLLLL.MMMmllllLFFFeelll...."
+  ],
+  "Hmm, il y avait un chemin plus doux.": [
+   "marcel-a2b47a3b.mp3",
+   2.29,
+   "........MMMMmmm.......eeleEAAafEEEe.uuLLMEE.mmLLullllu...."
+  ],
+  "Ce n’est rien, mon ami.": [
+   "marcel-b14b167e.mp3",
+   1.18,
+   "..llLLLL..LLLEEA.mmo...aaa...."
+  ],
+  "Allons, ce n’est pas grave. Regardons.": [
+   "marcel-93c5b7a0.mp3",
+   2.38,
+   ".AAAAALLLloo..ll.LL.MM.llLLLLLaaaa...........lLLlLLlllla...."
+  ],
+  "J’ai fait la même, il y a bien longtemps.": [
+   "marcel-08140d3d.mp3",
+   2.02,
+   "..uuUeefE.LLA.MMmmeee......eleEAammmEA...lllool...."
+  ],
+  "Un petit conseil d’ancien.": [
+   "marcel-b3098f8f.mp3",
+   1.34,
+   ".eEE.mMl.lLe.LLoLlEL.LLLlaaall...."
+  ],
+  "Allez, entre nous.": [
+   "marcel-0ef45f40.mp3",
+   1.19,
+   ".aAAAALlll.......aAal.LLLlu..."
+  ],
+  "Bravo, mon ami. Tu m’as fait plaisir.": [
+   "marcel-6ef54bd6.mp3",
+   2.43,
+   ".mmMmLLAaafFFOOMMO.AAAaam........llUMMal.Ff..mMMLlleeel......"
+  ],
+  "Belle bataille, mon ami. On en refait une ?": [
+   "marcel-065d8f51.mp3",
+   2.28,
+   "..mMLLL.MMm.aLLEELLMO.AaAAaa...........oOAA.lllFE.eEE...."
+  ],
+  "Partage amical.": [
+   "marcel-99a8a342.mp3",
+   1.03,
+   ".MMaa.LAll.AAAammMeee....."
+  ]
+ },
+ "yuna": {
+  "Hé hé, j’ai caché deux ou trois pièges. Tu les trouves ?": [
+   "yuna-4bfaccbf.mp3",
+   3.47,
+   "eeE..eeeeee..........UUEe.LLaAUuEEE.llUuUUull.A..mmmeeeeeel...........u.LLllllUUffF...."
+  ],
+  "Hé hé, pas bête !": [
+   "yuna-906198e1.mp3",
+   1.13,
+   ".eE..Eeeeeee....A.mmmEEEl...."
+  ],
+  "Oh, tu l’avais vu !": [
+   "yuna-fab65fbc.mp3",
+   1.3,
+   ".....OOOOo..lULlLAafEE..fFfU....."
+  ],
+  "Malin, ça. J’aime bien.": [
+   "yuna-400a23f5.mp3",
+   1.77,
+   "......MmMAaLLE...Lllla.......uUEemM.mmmmme..."
+  ],
+  "Attends, quoi ? Trop fort !": [
+   "yuna-56f30e8d.mp3",
+   2.22,
+   ".allla.......lUUAa...........lllloOO.......FFOOOOLll...."
+  ],
+  "Alors là, tu m’as eue !": [
+   "yuna-4e907863.mp3",
+   1.5,
+   "...AALOoL.LllLLAa...llUmmAL.uuuuu....."
+  ],
+  "Mmh, il y avait plus malin.": [
+   "yuna-5449ecea.mp3",
+   1.7,
+   "..mMMMMMMmmmm.m...leeAaFf...mlU.MMMMAaaa..."
+  ],
+  "Chaud, tu brûlais !": [
+   "yuna-69526551.mp3",
+   1.62,
+   "..uUuuuuuUoOOooo..llU.mmMmlLLUUULLLeee..."
+  ],
+  "Oups ! C’était un piège.": [
+   "yuna-6651b0ef.mp3",
+   1.62,
+   ".UUU..mmmmm.......lEelLeEEEe.mmMMEeeee..."
+  ],
+  "Aïe, tu as mordu à l’hameçon.": [
+   "yuna-c19fe3a9.mp3",
+   1.78,
+   ".AAAAAaallll...u.AAaLL.MmOOlUAALLlAammllll..."
+  ],
+  "Psst, un indice.": [
+   "yuna-0c54da37.mp3",
+   1.13,
+   ".Mmmm.........eE.EEEeEELLlle."
+  ],
+  "Je te souffle presque tout.": [
+   "yuna-3e75b80b.mp3",
+   1.14,
+   "u..lLLLlLLuufF...MMMLLLll..ll"
+  ],
+  "Bien joué, petit génie !": [
+   "yuna-54bffef5.mp3",
+   1.56,
+   ".mmmeEAA.UUuUuUUEE..Mlle.LLLEeLlee....."
+  ],
+  "Je t’ai eu ! Revanche ?": [
+   "yuna-0295b342.mp3",
+   1.66,
+   "..uUL..LE.UUUUu...........lLLlLLFfaauu...."
+  ],
+  "Égalité ! Aussi malins l’un que l’autre.": [
+   "yuna-12ccff1f.mp3",
+   2.3,
+   "..EEELAALe.lle...........OOollee...MMMAlLE.lLE.l.llllll..."
+  ]
  }
 }
