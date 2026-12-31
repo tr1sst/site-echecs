@@ -20,7 +20,7 @@ import { Slows, span } from './Slow'
 import { Clubs } from './Clubs'
 import { Blocked, Flagging, Name, SAYS, Sayings } from './Vie'
 import { CATS, isError } from './coach'
-import { ask, CHALLENGE_MS, googleReady, isPlus, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
+import { ask, call, FACE, CHALLENGE_MS, googleReady, isPlus, linkFailed, outcome, recovering, server, serverNow, type OnlineGame, type Profile } from './server'
 import { cadence, speed } from './games'
 import { player as local, STARTS } from './player'
 import { buzz, play } from './sound'
@@ -53,9 +53,9 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
   }, [])
   const refresh = useCallback(async () => {
     if (!user) return setMe(undefined)
-    const { data, error } = await db.from('profiles').select().eq('id', user).maybeSingle()
+    const [{ data: face, error }, own] = await Promise.all([db.from('profiles').select(FACE).eq('id', user).maybeSingle(), call<Partial<Profile>>('mine').catch(() => ({}))]), data = face && { ...face, ...own } as Profile | null
     if (error) setError('Pas de réponse du serveur. Recharge la page.')
-    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country); save('plus', isPlus(data) ? Date.parse(data.plus_until) : 0) } }
+    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country); save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0) } }
   }, [user])
   useEffect(() => { void refresh() }, [refresh])
   // Reprend la partie en cours, ou rejoint celle du lien d'invitation.
@@ -147,7 +147,8 @@ function NewProfile({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={(e) => {
       e.preventDefault()
-      ask('profile', { pseudo: new FormData(e.currentTarget).get('pseudo'), country: c, elo: start }).then(onDone, (x) => setNote(message(x)))
+      const pseudo = new FormData(e.currentTarget).get('pseudo')
+      call<boolean>('clean', { t: pseudo }).then((fine) => { if (!fine) throw Error('Ce pseudo n’est pas accepté. Choisis-en un autre.'); return ask('profile', { pseudo, country: c, elo: start }) }).then(onDone, (x) => setNote(message(x)))
     }}>
       <p>Choisis comment les autres joueurs te verront.</p>
       <label className="field">Pseudo<input name="pseudo" pattern="[A-Za-z0-9_\-]{3,16}" title="3 à 16 lettres sans accent, chiffres, - ou _" autoComplete="nickname" required /></label>
@@ -200,6 +201,7 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
   return (
     <section>
       <p className="who"><Avatar src={me.avatar} name={me.pseudo} /><Flag c={me.country} /><Name p={me} /><span className="soft">{me.elo} Elo{me.games < 10 && ', provisoire'}</span></p>
+      {me.paused_until && <p role="status">Le robot anti-triche vérifie tes parties : jusqu’au {new Date(me.paused_until).toLocaleDateString('fr', { day: 'numeric', month: 'long' })}, tu peux jouer mais rien ne compte pour le classement. Ce n’est pas une sanction : une personne regardera.</p>}
       {!social && options}
       {note && <p role="alert">{note}</p>}
       {social ? <Friends pace={c} onGame={onGame} settings={<>
@@ -265,7 +267,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   }, [id, fetchGame, take])
   const pair = [g?.white, g?.black, g?.invited].filter(Boolean).join()
   useEffect(() => {
-    if (pair) void db.from('profiles').select().in('id', pair.split(',')).then(({ data }) => data && setPeople(Object.fromEntries(data.map((p) => [p.id, p]))))
+    if (pair) void db.from('profiles').select(FACE).in('id', pair.split(',')).then(({ data }) => data && setPeople(Object.fromEntries(data.map((p) => [p.id, p]))))
   }, [pair, g?.status])
   useEffect(() => { if (g?.rematch_id && g.rematch_id !== id) onNew(g.rematch_id) }, [g?.rematch_id]) // eslint-disable-line
 

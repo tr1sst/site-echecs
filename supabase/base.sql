@@ -643,37 +643,13 @@ begin
 end $$;
 
 -- ── Vérifier les joueurs (administrateur) ───────────────────────────────────
--- Des signes, jamais une preuve : temps de réflexion trop réguliers, résultats très au-dessus du niveau, signalements.
-create or replace function public.watchlist() returns jsonb language plpgsql stable security definer set search_path = '' as $$
-begin
-  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
-  return (with plays as (
-      select s.player, g.id, g.created_at, case when g.winner is null then 0.5 when g.winner = s.side then 1 else 0 end as score, s.foe - s.mine as gap,
-        (select stddev_pop(t) / nullif(avg(t), 0) from unnest(g.times) with ordinality u(t, i) where i > 12 and (i % 2 = 1) = (s.side = 'w')) as cv
-      from public.games g cross join lateral (values (g.white, 'w', g.white_elo, g.black_elo), (g.black, 'b', g.black_elo, g.white_elo)) s(player, side, mine, foe)
-      where g.status = 'over' and g.rated and g.mode = 'classic' and g.reason <> 'cancelled' and cardinality(g.moves) >= 20 and g.created_at > now() - interval '30 days'),
-    sums as (select player, count(*)::int as games, sum(score) as won, sum(1 / (1 + power(10, gap / 400.0))) as hoped, avg(cv) as cv, count(cv)::int as timed, (array_agg(id order by created_at desc))[1:5] as ids from plays where player is not null group by player),
-    open as (select target, count(*)::int as n, count(*) filter (where reason = 'triche')::int as cheat, array_agg(distinct reason) as reasons, (array_agg(game order by created_at desc) filter (where game is not null))[1:5] as ids from public.reports where not done and target is not null group by target),
-    marks as (select p.id, p.pseudo, p.elo, p.banned, coalesce(s.games, 0) as games, s.won, round(s.hoped::numeric, 1) as hoped, coalesce(o.n, 0) as reports, coalesce(o.reasons, '{}') as reasons, coalesce(s.ids, o.ids, '{}') as ids,
-        s.games >= 8 and (s.won - s.hoped) > 1.8 * sqrt(s.games) / 2 as rising, s.timed >= 5 and s.cv < 0.35 as steady
-      from public.profiles p left join sums s on s.player = p.id left join open o on o.target = p.id where not p.banned)
-    select jsonb_build_object('players', (select coalesce(jsonb_agg(m order by m.reports + 2 * coalesce(m.rising, false)::int + 2 * coalesce(m.steady, false)::int desc), '[]') from (select * from marks where reports > 0 or rising or steady limit 50) m),
-      'clubs', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(r.club) as club, k.about, count(*)::int as reports from public.reports r join public.clubs k on k.id = r.club where not r.done group by r.club, k.about) x)));
-end $$;
-create or replace function public.verdict(p_ban boolean, p_player uuid default null, p_club uuid default null) returns void language plpgsql security definer set search_path = '' as $$
-begin
-  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
-  update public.reports set done = true where target = p_player or club = p_club;
-  if p_ban and p_player is not null then update public.profiles set banned = true where id = p_player and not admin; end if;
-  if p_ban and p_club is not null then delete from public.clubs where id = p_club; end if;
-end $$;
 create or replace function public.review_games(p_player uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
   return (select coalesce(jsonb_agg(x), '[]') from (select id, to_jsonb(moves) as moves, case when white = p_player then 'w' else 'b' end as side, winner, created_at from public.games where p_player in (white, black) and status = 'over' and mode = 'classic' and cardinality(moves) >= 20 order by created_at desc limit 5) x);
 end $$;
 do $$ declare f text; begin
-  foreach f in array array['block', 'blocked', 'report_send', 'tele_ranks', 'club_save', 'club_join', 'club_leave', 'club_chief', 'club_home', 'club_page', 'war_new', 'war_page', 'watchlist', 'verdict', 'review_games'] loop
+  foreach f in array array['block', 'blocked', 'report_send', 'tele_ranks', 'club_save', 'club_join', 'club_leave', 'club_chief', 'club_home', 'club_page', 'war_new', 'war_page', 'review_games'] loop
     execute format('revoke all on function public.%I from public, anon', f); execute format('grant execute on function public.%I to authenticated', f);
   end loop;
   foreach f in array array['war_scores', 'club_month', 'club_award', 'club_face', 'war_card', 'war_plan'] loop execute format('revoke all on function public.%I from public, anon, authenticated', f); end loop;
@@ -763,3 +739,118 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.watch from public, anon;
 grant execute on function public.watch to authenticated;
+
+-- ── Le robot : il protège tout seul, une personne tranche ensuite ────────────
+-- Ce qui relève de la modération reste illisible pour les autres joueurs, même en interrogeant le serveur directement.
+revoke select on public.profiles from authenticated;
+grant select (id, pseudo, country, elo, games, avatar, tele_elo, tele_games, tele_reads, plus_until) on public.profiles to authenticated;
+create table if not exists public.moderation (
+  player uuid primary key references public.profiles on delete cascade,
+  paused_at timestamptz, paused_until timestamptz,   -- en pause : il joue, mais rien ne compte pour le classement
+  cleared_at timestamptz                             -- innocenté : on ne regarde plus ce qui précède
+);
+alter table public.moderation enable row level security;
+revoke all on public.moderation from anon, authenticated;
+grant all on public.moderation to service_role;
+alter table public.clubs add column if not exists hidden jsonb;   -- nom d'origine d'un club masqué
+alter table public.clubs add column if not exists hidden_at timestamptz;
+create or replace function public.mine() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('admin', p.admin, 'banned', p.banned, 'paused_until', (select paused_until from public.moderation where player = p.id and paused_until > now())) from public.profiles p where p.id = auth.uid()
+$$;
+
+-- Noms refusés : mots entiers, pour ne pas bloquer « député » ou « Pornic », et chiffres lus comme des lettres.
+create or replace function public.clean(t text) returns boolean language sql immutable set search_path = '' as $$
+  with x as (select translate(translate(lower(coalesce(t, '')), 'àâäéèêëîïôöùûüç', 'aaaeeeeiioouuuc'), '013457', 'oieast') as s)
+  select not exists (select 1 from x, regexp_split_to_table(x.s, '[^a-z]+') w where w in ('pute', 'putes', 'fdp', 'ntm', 'nique', 'niquer', 'pd', 'pede', 'pedes', 'bite', 'bites', 'salope', 'salopes', 'batard', 'batards', 'negre', 'negres', 'negro', 'nazi', 'nazis', 'porn', 'porno', 'viol', 'violeur', 'pedo', 'pedophile', 'gouine', 'bicot', 'youpin', 'youpins', 'cunt', 'rape', 'rapist', 'kkk', 'daesh', 'isis'))
+    and not exists (select 1 from x where regexp_replace(x.s, '[^a-z]', '', 'g') ~ '(encul[eo]|connard|connasse|hitler|bougnoul|nigg(a|er)|faggot|fuck|bitch|niquetamere|filsdepute|suceu(r|se)|heilh|siegheil|tapette)')
+$$;
+create or replace function public.clean_name() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_table_name = 'profiles' then if not public.clean(new.pseudo) then raise exception using errcode = 'P0001', message = 'Ce pseudo n’est pas accepté. Choisis-en un autre.'; end if;
+  elsif not (public.clean(new.name) and public.clean(new.tag) and public.clean(new.about)) then raise exception using errcode = 'P0001', message = 'Ce nom ou cette phrase n’est pas accepté. Change-le.'; end if;
+  return new;
+end $$;
+drop trigger if exists clean_name on public.profiles;
+create trigger clean_name before insert or update of pseudo on public.profiles for each row execute function public.clean_name();
+drop trigger if exists clean_name on public.clubs;
+create trigger clean_name before insert or update of name, tag, about on public.clubs for each row execute function public.clean_name();
+
+-- Un joueur en pause peut jouer, mais sa partie devient non compétitive pour les deux.
+create or replace function public.unrate() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.moderation where player in (new.white, new.black) and paused_until > now()) then new.rated := false; end if;
+  return new;
+end $$;
+drop trigger if exists unrate on public.games;
+drop trigger if exists unrate_new on public.games;
+create trigger unrate_new before insert on public.games for each row when (new.status = 'active' and new.rated) execute function public.unrate();
+create trigger unrate before update on public.games for each row when (old.status = 'waiting' and new.status = 'active' and new.rated) execute function public.unrate();
+
+-- Des signes, jamais une preuve : temps de réflexion trop réguliers, résultats très au-dessus du niveau, signalements.
+create or replace function public.suspects() returns table (id uuid, pseudo text, elo int, admin boolean, paused_until timestamptz, games int, won numeric, hoped numeric, reports int, cheat int, reasons text[], ids uuid[], rising boolean, steady boolean) language sql stable set search_path = '' as $$
+  with plays as (
+      select s.player, g.id, g.created_at, case when g.winner is null then 0.5 when g.winner = s.side then 1 else 0 end as score, s.foe - s.mine as gap,
+        (select stddev_pop(t) / nullif(avg(t), 0) from unnest(g.times) with ordinality u(t, i) where i > 12 and (i % 2 = 1) = (s.side = 'w')) as cv
+      from public.games g cross join lateral (values (g.white, 'w', g.white_elo, g.black_elo), (g.black, 'b', g.black_elo, g.white_elo)) s(player, side, mine, foe)
+      left join public.moderation m on m.player = s.player
+      where g.status = 'over' and g.rated and g.mode = 'classic' and g.reason <> 'cancelled' and cardinality(g.moves) >= 20 and g.created_at > greatest(now() - interval '30 days', coalesce(m.cleared_at, '-infinity'))),
+    sums as (select player, count(*)::int as games, sum(score) as won, sum(1 / (1 + power(10, gap / 400.0))) as hoped, avg(cv) as cv, count(cv)::int as timed, (array_agg(id order by created_at desc))[1:5] as ids from plays where player is not null group by player),
+    open as (select target, count(distinct reporter)::int as n, (count(distinct reporter) filter (where reason = 'triche'))::int as cheat, array_agg(distinct reason) as reasons, (array_agg(game order by created_at desc) filter (where game is not null))[1:5] as ids from public.reports where not done and target is not null group by target)
+  select p.id, p.pseudo, p.elo, p.admin, (select m.paused_until from public.moderation m where m.player = p.id and m.paused_until > now()), coalesce(s.games, 0), s.won::numeric, round(s.hoped::numeric, 1), coalesce(o.n, 0), coalesce(o.cheat, 0), coalesce(o.reasons, '{}'), coalesce(s.ids, o.ids, '{}'),
+    coalesce(s.games >= 8 and (s.won - s.hoped) > 1.8 * sqrt(s.games) / 2, false), coalesce(s.timed >= 5 and s.cv < 0.35, false)
+  from public.profiles p left join sums s on s.player = p.id left join open o on o.target = p.id where not p.banned
+$$;
+create or replace function public.watchlist() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  return jsonb_build_object(
+    'players', (select coalesce(jsonb_agg(m order by m.paused_until is not null desc, m.reports + 2 * m.rising::int + 2 * m.steady::int desc), '[]') from (select * from public.suspects() where reports > 0 or rising or steady or paused_until is not null limit 50) m),
+    'clubs', (select coalesce(jsonb_agg(x), '[]') from (select public.club_face(k.id) || coalesce(k.hidden, '{}') as club, coalesce(k.hidden ->> 'about', k.about) as about, k.hidden is not null as hidden, (select count(distinct reporter)::int from public.reports where club = k.id and not done) as reports
+      from public.clubs k where k.hidden is not null or exists (select 1 from public.reports where club = k.id and not done)) x));
+end $$;
+create or replace function public.verdict(p_ban boolean, p_player uuid default null, p_club uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  update public.reports set done = true where target = p_player or club = p_club;
+  if p_player is not null then
+    if p_ban then update public.profiles set banned = true where id = p_player and not admin;
+    else insert into public.moderation (player, cleared_at) values (p_player, now()) on conflict (player) do update set paused_until = null, cleared_at = now(); end if;
+  end if;
+  if p_club is not null then
+    if p_ban then delete from public.clubs where id = p_club;
+    else update public.clubs set name = hidden ->> 'name', tag = hidden ->> 'tag', about = hidden ->> 'about', hidden = null, hidden_at = null where id = p_club and hidden is not null; end if;
+  end if;
+end $$;
+
+-- Toutes les heures. Rien de définitif : une pause de 14 jours, un nom masqué, et une personne prévenue.
+create or replace function public.robot() returns void language plpgsql security definer set search_path = '' as $$
+declare k record; s text; todo int;
+begin
+  -- Deux signes ensemble, ou un signe confirmé par deux joueurs différents. Des signalements seuls ne suffisent jamais.
+  insert into public.moderation (player, paused_at, paused_until)
+    select id, now(), now() + interval '14 days' from public.suspects() where not admin and paused_until is null and ((rising and steady) or ((rising or steady) and cheat >= 2))
+    on conflict (player) do update set paused_at = now(), paused_until = excluded.paused_until;
+  -- Nom de club signalé par trois joueurs différents.
+  for k in select c.* from public.clubs c where c.hidden is null and (select count(distinct reporter) from public.reports where club = c.id and not done) >= 3 for update loop
+    s := upper(left(translate(k.id::text, '-', ''), 4));
+    begin
+      update public.clubs set hidden = jsonb_build_object('name', k.name, 'tag', k.tag, 'about', k.about), hidden_at = now(), name = 'Club masqué ' || s, tag = s, about = '' where id = k.id;
+    exception when unique_violation then update public.clubs set hidden = jsonb_build_object('name', k.name, 'tag', k.tag, 'about', k.about), hidden_at = now(), name = 'Club masqué ' || upper(substr(md5(k.id::text), 1, 8)), about = '' where id = k.id;
+    end;
+  end loop;
+  -- Un signalement isolé, sans aucun signe, se classe tout seul après deux semaines.
+  update public.reports r set done = true where not done and target is not null and created_at < now() - interval '14 days'
+    and exists (select 1 from public.suspects() x where x.id = r.target and x.reports < 3 and not x.rising and not x.steady and x.paused_until is null);
+  -- Une fois par jour au plus, à 18 h à Paris, et seulement s'il y a du nouveau.
+  if extract(hour from now() at time zone 'Europe/Paris') = 18 then
+    select (select count(*) from public.photos where created_at > now() - interval '1 day') + (select count(*) from public.moderation where paused_until > now() and paused_at > now() - interval '1 day') + (select count(*) from public.clubs where hidden_at > now() - interval '1 day') into todo;
+    if todo > 0 then
+      perform public.remind(jsonb_build_object('player', p.id, 'title', 'À vérifier sur InCheck', 'body', case when todo = 1 then 'Une nouveauté t’attend.' else todo || ' nouveautés t’attendent.' end, 'url', '/#photos', 'tag', 'verif')) from public.profiles p where p.admin;
+    end if;
+  end if;
+end $$;
+revoke all on function public.suspects, public.robot, public.clean_name, public.unrate from public, anon, authenticated;
+revoke all on function public.mine, public.clean, public.watchlist, public.verdict from public, anon;
+grant execute on function public.mine, public.clean, public.watchlist, public.verdict to authenticated;
+grant execute on function public.clean, public.clean_name to service_role;
+select cron.schedule('robot', '23 * * * *', $$select public.robot()$$);

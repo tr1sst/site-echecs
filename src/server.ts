@@ -15,7 +15,9 @@ server?.auth.onAuthStateChange((_, session) => { setTimeout(() => void import('.
 /** La connexion Google n'est proposée que si elle est vraiment réglée sur le serveur. */
 export const googleReady = () => fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } }).then((r) => r.json()).then((x) => !!x.external?.google, () => false)
 
-export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number; avatar?: string | null; admin?: boolean; banned?: boolean; tele_elo?: number; tele_games?: number; tele_reads?: number; plus_until?: string | null }
+export type Profile = { id: string; pseudo: string; country: string; elo: number; games: number; avatar?: string | null; admin?: boolean; banned?: boolean; paused_until?: string | null; tele_elo?: number; tele_games?: number; tele_reads?: number; plus_until?: string | null }
+/** Ce que tout joueur connecté peut lire d'un profil. Le reste ne sort que par `mine`, pour soi-même. */
+export const FACE = 'id, pseudo, country, elo, games, avatar, tele_elo, tele_games, tele_reads, plus_until'
 /** Vrai tant que l’abonnement InCheck Plus court. */
 export const isPlus = (p?: { plus_until?: string | null }) => !!p?.plus_until && Date.parse(p.plus_until) > serverNow()
 export type OnlineGame = {

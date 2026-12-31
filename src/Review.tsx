@@ -6,8 +6,8 @@ import { Engine } from './engine'
 import type { Line } from './levels'
 import { call } from './server'
 
-type Suspect = { id: string; pseudo: string; elo: number; games: number; won: number | null; hoped: number | null; reports: number; reasons: string[]; ids: string[]; rising: boolean | null; steady: boolean | null }
-type List = { players: Suspect[]; clubs: { club: { id: string; name: string; tag: string; color: number }; about: string; reports: number }[] }
+type Suspect = { id: string; pseudo: string; elo: number; games: number; won: number | null; hoped: number | null; reports: number; reasons: string[]; ids: string[]; rising: boolean; steady: boolean; paused_until: string | null }
+type List = { players: Suspect[]; clubs: { club: { id: string; name: string; tag: string; color: number }; about: string; hidden: boolean; reports: number }[] }
 type Past = { id: string; moves: string[]; side: 'w' | 'b' }
 const REASONS: Record<string, string> = { triche: 'triche', comportement: 'comportement', nom: 'pseudo' }
 
@@ -35,7 +35,7 @@ function Compare({ id }: { id: string }) {
   return <><button disabled={/…$/.test(text)} onClick={() => void run()}>Comparer au moteur</button>{text && <p className="soft" role="status">{text}</p>}</>
 }
 
-/** La page de l'administrateur : photos, joueurs et clubs signalés. Rien n'est automatique. */
+/** La page de l'administrateur : photos, joueurs et clubs signalés. Le robot a déjà protégé les autres joueurs ; ici, on tranche. */
 export function Review() {
   const [l, setL] = useState<List>(), [note, setNote] = useState(''), [sure, setSure] = useState('')
   const read = () => void call<List>('watchlist').then(setL, (e) => setNote(e.message))
@@ -43,18 +43,20 @@ export function Review() {
   const act = (args: object) => { setSure(''); setNote(''); void call('verdict', args).then(read, (e) => setNote(e.message)) }
   return (
     <>
+      <p className="soft">Le robot passe toutes les heures : il refuse les noms grossiers, met en pause le classement des joueurs très suspects et masque les clubs signalés par trois joueurs. Rien ne presse : tu gardes le dernier mot.</p>
       <h2>Photos</h2><Moderate />
       <h2>Joueurs</h2>
       {note && <p role="alert">{note}</p>}
       {l && !l.players.length && <p>Aucun joueur signalé ni suspect.</p>}
       <ul className="people check">{l?.players.map((x) => <li key={x.id}><span><strong>{x.pseudo}, {x.elo} Elo</strong>
+        {x.paused_until && <span>Mis en pause par le robot jusqu’au {new Date(x.paused_until).toLocaleDateString('fr', { day: 'numeric', month: 'long' })}.</span>}
         {x.reports > 0 && <span>Signalé {x.reports} fois ({x.reasons.map((r) => REASONS[r] ?? r).join(', ')}).</span>}
         {x.rising && <span>{x.won} points en {x.games} parties, alors que son Elo en prévoyait {x.hoped}.</span>}
         {x.steady && <span>Il met presque toujours le même temps à jouer.</span>}
         {x.ids.length > 0 && <span className="row small">{x.ids.map((g, i) => <a key={g} href={'#regarder=' + g}>Partie {i + 1}</a>)}</span>}
         <Compare id={x.id} />
         <span className="row"><button onClick={() => act({ p_ban: false, p_player: x.id })}>Rien à signaler</button><button onBlur={() => setSure('')} onClick={() => (sure === x.id ? act({ p_ban: true, p_player: x.id }) : setSure(x.id))}>{sure === x.id ? 'Confirmer le bannissement' : 'Bannir'}</button></span></span></li>)}</ul>
-      {!!l?.clubs.length && <><h2>Clubs signalés</h2><ul className="people check">{l.clubs.map(({ club: c, about, reports }) => <li key={c.id}><Badge c={c} /><span><strong>{c.name}</strong><span>{about}</span><span className="soft">Signalé {reports} fois</span><span className="row"><button onClick={() => act({ p_ban: false, p_club: c.id })}>Garder</button><button onBlur={() => setSure('')} onClick={() => (sure === c.id ? act({ p_ban: true, p_club: c.id }) : setSure(c.id))}>{sure === c.id ? 'Confirmer la suppression' : 'Supprimer le club'}</button></span></span></li>)}</ul></>}
+      {!!l?.clubs.length && <><h2>Clubs signalés</h2><ul className="people check">{l.clubs.map(({ club: c, about, hidden, reports }) => <li key={c.id}><Badge c={c} /><span><strong>{c.name}</strong><span>{about}</span><span className="soft">Signalé {reports} fois{hidden && ', nom masqué par le robot'}</span><span className="row"><button onClick={() => act({ p_ban: false, p_club: c.id })}>Garder</button><button onBlur={() => setSure('')} onClick={() => (sure === c.id ? act({ p_ban: true, p_club: c.id }) : setSure(c.id))}>{sure === c.id ? 'Confirmer la suppression' : 'Supprimer le club'}</button></span></span></li>)}</ul></>}
     </>
   )
 }
