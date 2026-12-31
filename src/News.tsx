@@ -51,12 +51,15 @@ export function News({ id }: { id?: string }) {
   return a ? <Read a={a} /> : <Front />
 }
 function Front() {
-  const [list, setList] = useState<Item[] | 'failed'>(), [n, setN] = useState(0), [more, setMore] = useState(false), [, tick] = useState(0)
+  const [list, setList] = useState<Item[] | 'failed'>(), [n, setN] = useState(0), [more, setMore] = useState(false), [when, setWhen] = useState(0)
   useEffect(() => {
     let on = true
-    fetch('/api/actualites').then((r) => (r.ok ? r.json() : Promise.reject())).then((r) => on && setList(r.list), () => on && setList('failed'))
-    const t = setInterval(() => tick((x) => x + 1), 60000)
-    return () => { on = false; clearInterval(t) }
+    // Une fois par minute, tant que la page est regardée. Si la presse ne répond plus, la liste déjà affichée reste.
+    const read = () => { if (!document.hidden) fetch('/api/actualites').then((r) => (r.ok ? r.json() : Promise.reject())).then((r) => { if (on) { setList(r.list); setWhen(Date.now()) } }, () => on && setList((l) => (Array.isArray(l) ? [...l] : 'failed'))) }
+    read()
+    const t = setInterval(read, 60000)
+    document.addEventListener('visibilitychange', read)
+    return () => { on = false; clearInterval(t); document.removeEventListener('visibilitychange', read) }
   }, [n])
   const [top, ...rest] = ARTICLES, press = Array.isArray(list) ? list.slice(0, more ? 40 : 12) : []
   const pics = illustrate(press.map((x) => x.title), new Map(ARTICLES.slice(0, 5).map((x) => [cover(x).f, 1])))
@@ -68,7 +71,7 @@ function Front() {
       <Story a={top} big />
       <div className="stories">{rest.map((a) => <Story key={a.slug} a={a} />)}</div>
       <section>
-        <h2>Dans la presse</h2>
+        <div className="head"><h2>Dans la presse</h2>{when > 0 && <span className="soft small"><i className="pulse" aria-hidden />Mis à jour à {new Date(when).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span>}</div>
         {!list ? <p className="soft">Chargement…</p> : list === 'failed' ? <><p role="alert">La presse ne répond pas pour le moment.</p><button onClick={() => { setList(undefined); setN(n + 1) }}>Réessayer</button></> : <>
           <ol className="news-list">{press.map((x, i) => (
             <li key={x.link}><a href={x.link} target="_blank" rel="noopener noreferrer"><span><small><b>{x.source}</b> <Time at={x.at} /></small><strong>{x.title}</strong></span><img src={src(pics[i])} alt="" width="640" height="720" loading="lazy" /></a></li>

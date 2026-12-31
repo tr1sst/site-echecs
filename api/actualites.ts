@@ -40,5 +40,5 @@ export default async function handler() {
   const list = sort(got.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])))
   // Combien d'articles chaque flux a donnés : utile pour voir si l'un d'eux tombe en panne.
   const flux = got.map((r) => (r.status === 'fulfilled' ? r.value.length : String(r.reason?.message ?? 'erreur')))
-  return new Response(JSON.stringify({ list, flux }), { status: list.length ? 200 : 502, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': list.length ? 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600' : 'no-store' } })
+  return new Response(JSON.stringify({ list, flux }), { status: list.length ? 200 : 502, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': list.length ? 'public, max-age=0, s-maxage=60, stale-while-revalidate=600' : 'no-store' } })
 }
