@@ -1484,11 +1484,27 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 @media (max-width: 820px) { .lives.top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px } .lives.top .live-card:first-child { grid-column: 1 / -1; grid-row: auto }   }
 
 /* Actualités */
+.news img, .article img { display: block; object-fit: cover; object-position: 50% 18%; background: var(--fill) }
+.story { display: grid; gap: 12px; align-content: start; min-width: 0; text-decoration: none; color: var(--text) }
+.story img { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 12px }
+.story small, .news-list small, .article header small { display: block; margin-bottom: 4px; font-size: 15px; color: var(--soft) } .story small b, .article header b { color: #2b8a5e; margin-right: 8px }
+.story strong { display: block; font-size: 20px; line-height: 1.300; text-wrap: pretty } .story:hover strong, .news-list a:hover strong { text-decoration: underline; text-underline-offset: 3px }
+.stories { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 22px; width: 100% }
+.lead-story { width: 100%; grid-template-columns: minmax(0, 1.100fr) minmax(0, 1fr); gap: 32px; align-items: center } .lead-story img { aspect-ratio: 5 / 4 } .lead-story strong { font-size: clamp(26px, 3vw, 38px); font-weight: 800; line-height: 1.150; text-wrap: balance }
+.lede { display: block; margin: 12px 0 0; font-size: 20px; line-height: 1.450; color: var(--soft) }
 .news-list { list-style: none; margin: 0; padding: 0; width: 100% } .news-list li { border-bottom: 1px solid var(--line) }
-.news-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 18px 4px; text-decoration: none; color: var(--text) } .news-list a:hover strong { text-decoration: underline }
-.news-list strong { display: block; font-size: 20px; line-height: 1.350 } .news-list small { display: block; margin-bottom: 4px; font-size: 15px; color: var(--soft) } .news-list time { margin-left: 8px }
-.news-list img { width: 150px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px }
-@media (max-width: 820px) { .news-list strong { font-size: 18px } .news-list img { width: 92px; aspect-ratio: 1 } }
+.news-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 16px 0; text-decoration: none; color: var(--text) }
+.news-list strong { display: block; font-size: 19px; line-height: 1.350 } .news-list time { margin-left: 8px }
+.news-list img { width: 150px; height: auto; aspect-ratio: 16 / 10; border-radius: 10px }
+.article article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 8px 44px; align-items: start; width: 100% } .article header { grid-column: 1 } .article h1 { margin: 6px 0 0; text-wrap: balance; line-height: 1.120 }
+.article figure { margin: 0; grid-column: 2; grid-row: 1 / span 2 } .article figure img { width: 100%; height: auto; aspect-ratio: 8 / 9; border-radius: 14px } .article figcaption { margin-top: 8px; font-size: 14px; line-height: 1.350; color: var(--soft) }
+.prose { grid-column: 1; max-width: 62ch } .prose p { margin: 18px 0 0; font-size: 19px; line-height: 1.600 } .prose .small { font-size: 15px }
+.credits { width: 100% } .credits ul { columns: 2; padding-left: 18px }
+@media (max-width: 820px) {
+  .lead-story { grid-template-columns: 1fr; gap: 14px } .stories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px } .story:not(.lead-story) strong { font-size: 17px } .story img { aspect-ratio: 1 } .lead-story img { aspect-ratio: 5 / 4 }
+  .news-list strong { font-size: 17px } .news-list img { width: 96px; aspect-ratio: 1 }
+  .article article { grid-template-columns: minmax(0, 1fr) } .article figure { grid-column: 1; grid-row: auto; margin-top: 18px } .article figure img { aspect-ratio: 1 } .prose p { font-size: 18px } .credits ul { columns: 1 }
+}
 
 .lives.top .live-card:not(:first-child) .who { gap: 6px; font-size: 16px } .lives.top .live-card:not(:first-child) .who .soft { display: none }
 @media (max-width: 1100px) { .modes button { padding: 12px } }
@@ -1502,3 +1518,6 @@ nav.pair { display: none }
   nav.pair + h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 }
 .lives { width: 100% }
+.story time, .article time { font-size: inherit; font-weight: 500; padding: 0; background: none; white-space: nowrap }
+.news > .stories { margin-top: 14px } .news > section { margin-top: 28px } .news h2, .article h2 { font-size: 26px }
+.article > section { margin-top: 30px; width: 100% }

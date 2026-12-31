@@ -66,7 +66,7 @@ function App() {
         <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Jouer avec un ami' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
       ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} quick={at === '#en-ligne' && id === 'vite'} />
-      : at === '#actualites' ? <News />
+      : at === '#actualites' ? <News key={id} id={start} />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
       : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : SOLOS.includes(id as Kind) ? <Solo key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)

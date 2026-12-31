@@ -8,7 +8,6 @@ const FEEDS: [string, string?][] = [
   [`https://news.google.com/rss/search?q=${ask}&hl=fr&gl=FR&ceid=FR:fr`],
   ['https://www.chess.com/fr/rss/news', 'Chess.com'],
   ['https://fr.chessbase.com/feed', 'ChessBase'],
-  ['https://lichess.org/blog.atom', 'Lichess'],
 ]
 const CODES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ' }
 const plain = (t = '') => t.replace(/<!\[CDATA\[([^]*?)\]\]>/g, '$1').replace(/&#(x?)([\da-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10))).replace(/&(\w+);/g, (a, n) => CODES[n] ?? a).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()

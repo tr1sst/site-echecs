@@ -36,3 +36,4 @@ Portraits des coachs : dessins fournis par le propriétaire du site.
 Voix des coachs : répliques enregistrées une fois avec ElevenLabs (https://elevenlabs.io), voix de synthèse,
   offre gratuite, usage non commercial.
 Photos des joueurs célèbres : Wikimedia Commons. Auteur et licence sont indiqués sous chaque partie.
+Photos des actualités : Wikimedia Commons, recadrées. Auteur et licence sont indiqués en bas de la page Actualités.
