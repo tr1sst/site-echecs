@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export const BOARDS: Record<string, [string, string]> = {
-  InCheck: ['#e1efed', '#68a19e'], Ardoise: ['#dfe3ee', '#8390b5'], Noyer: ['#eed9b6', '#b08560'], Forêt: ['#ebecd9', '#719367'], Océan: ['#dbe8ee', '#5f93ad'],
+  InCheck: ['#e9edf0', '#86a0ab'], Ardoise: ['#dfe3ee', '#8390b5'], Noyer: ['#eed9b6', '#b08560'], Forêt: ['#ebecd9', '#719367'], Océan: ['#dbe8ee', '#5f93ad'],
   Lavande: ['#e9e3f2', '#9683b8'], Sable: ['#f3ead8', '#cdb088'], Corail: ['#f6e3db', '#cb8573'], Graphite: ['#c9cbd0', '#7a7e88'],
   Menthe: ['#e6f3ec', '#6fae97'], Cerise: ['#f7e4e8', '#b9667c'], Nuit: ['#8d97bd', '#3f4a78'], Tournoi: ['#f0f1df', '#5d8a56'], Ébène: ['#d9bc94', '#6b4630'], Glace: ['#f3f8fb', '#a9c5d8'], Brique: ['#f0dccb', '#a4553d'], Encre: ['#ffffff', '#8f8f96'],
 }
@@ -57,6 +57,10 @@ export function useSettings() {
       if (old.skin === 'Bleu') delete old.skin
       if (old.light === BOARDS.Ardoise[0] && old.dark === BOARDS.Ardoise[1]) { delete old.light; delete old.dark }
       save('version', 3)
+    }
+    if (load('version', 0) < 4) {
+      if (old.dark === '#68a19e') { delete old.light; delete old.dark }
+      save('version', 4)
     }
     return { ...DEFAULTS, ...old }
   })
