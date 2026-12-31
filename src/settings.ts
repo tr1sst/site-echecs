@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RULES } from './merge'
 
 export const BOARDS: Record<string, [string, string]> = {
   InCheck: ['#e9edf0', '#86a0ab'], Ardoise: ['#dfe3ee', '#8390b5'], Noyer: ['#eed9b6', '#b08560'], Forêt: ['#ebecd9', '#719367'], Océan: ['#dbe8ee', '#5f93ad'],
@@ -40,7 +41,19 @@ export function load<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? '') } catch { return fallback }
 }
 export function save(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* stockage indisponible : le site marche quand même */ }
+  try {
+    const text = JSON.stringify(value)
+    if (localStorage.getItem(key) === text) return
+    localStorage.setItem(key, text)
+    if (RULES[key]) touch(key)
+  } catch { /* stockage indisponible : le site marche quand même */ }
+}
+/** Si l'appareil est relié à un compte, note que cette clé est à envoyer. */
+function touch(key: string) {
+  const l = load<{ dirty: string[] } | null>('sync', null)
+  if (!l) return
+  if (!l.dirty.includes(key)) localStorage.setItem('sync', JSON.stringify({ ...l, dirty: [...l.dirty, key] }))
+  dispatchEvent(new Event('touche'))
 }
 
 export function useSettings() {
@@ -64,6 +77,8 @@ export function useSettings() {
     }
     return { ...DEFAULTS, ...old }
   })
+  // Les réglages reçus d'un autre appareil.
+  useEffect(() => { const f = () => set({ ...DEFAULTS, ...load<Partial<Settings>>('reglages', {}) }); addEventListener('progression', f); return () => removeEventListener('progression', f) }, [])
   useEffect(() => {
     save('reglages', s)
     const root = document.documentElement.style

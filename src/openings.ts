@@ -115,7 +115,7 @@ export function review(m: Memory, key: string, clean: boolean, day: number): Mem
   const box = clean ? Math.min(old ? old.box + 1 : 0, GAPS.length - 1) : 0
   return { ...m, [key]: { box, due: day + GAPS[box] } }
 }
-export const remember = (key: string, clean: boolean) => { learnedToday(); const m = review(memory(), key, clean, today()); save('revisions', m); return m[key] }
+export const remember = (key: string, clean: boolean) => { if (!key.startsWith('lecon/')) learnedToday(); const m = review(memory(), key, clean, today()); save('revisions', m); return m[key] }
 export const ALL = OPENINGS.flatMap((o) => o.lines.map((line, i) => ({ key: `${o.id}/${i}`, o, line })))
 /** Leçons à revoir : elles reviennent comme les ouvertures, avec des exercices plus durs. */
 export const again = () => { const m = memory(), d = today(); return Object.keys(m).filter((k) => k.startsWith('lecon/') && m[k].due <= d).map((k) => k.slice(6)) }

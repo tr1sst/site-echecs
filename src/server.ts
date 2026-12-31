@@ -8,6 +8,9 @@ export const linkFailed = /[#&]error/.test(location.hash)
 /** Absent tant que l'adresse du serveur n'est pas renseignée : le jeu en ligne n'est alors pas proposé. */
 export const server: SupabaseClient | undefined = url && key ? createClient(url, key, { auth: { storageKey: 'compte' } }) : undefined
 
+// La progression suit le compte. Hors de l'appel : Supabase interdit de l'interroger pendant qu'il prévient.
+server?.auth.onAuthStateChange((_, session) => { setTimeout(() => void import('./sync').then((m) => m.start(server, session?.user.id)), 0) })
+
 /** La connexion Google n'est proposée que si elle est vraiment réglée sur le serveur. */
 export const googleReady = () => fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } }).then((r) => r.json()).then((x) => !!x.external?.google, () => false)
 

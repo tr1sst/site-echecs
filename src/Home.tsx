@@ -56,6 +56,7 @@ function Today({ lesson }: { lesson: string }) {
     <section className="today">
       <div className="head"><h2>Ta journée</h2><span className="soft">{n === 3 ? 'Journée parfaite !' : `${n} sur 3`}</span></div>
       <ol>{steps.map(([ok, href, name]) => <li key={name} className={ok ? 'ok' : ''}><a href={href}><i aria-hidden>{ok && <svg viewBox="0 0 24 24"><path d="m5 13 5 5 9-11" /></svg>}</i>{name}{ok && <span className="soft">fait</span>}</a></li>)}</ol>
+      <a className="more" href="#bilan">Mon bilan de la semaine</a>
     </section>
   )
 }
@@ -143,6 +144,7 @@ function First({ onDone }: { onDone: () => void }) {
     <main className="page">
       <h1>Quel est ton niveau ?</h1>
       <p>C’est un point de départ. Tes premières parties en ligne le corrigent très vite.</p>
+      {hasServer && !signedIn() && <p><a href="#en-ligne">J’ai déjà un compte</a></p>}
       <div className="ways">{STARTS.map((x, i) => (
         <button key={x.elo} className="way" onClick={() => { enter(x.elo); if (x.novice) setNovice(true); else onDone() }}><Cell k={'w' + x.piece} dark={i % 2 > 0} /><span><strong>{x.name.replace(/^\d+ : j/, 'J')}</strong><small>{/^\d/.test(x.name) ? `${x.elo} Elo` : `On part de ${x.elo} Elo`}</small></span></button>
       ))}</div>

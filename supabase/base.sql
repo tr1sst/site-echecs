@@ -345,3 +345,66 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.watch from public, anon;
 grant execute on function public.watch to authenticated;
+
+-- Progression sauvegardée : chacun ne lit et n'écrit que la sienne. `version` évite que deux appareils s'effacent l'un l'autre.
+create table if not exists public.saves (
+  id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null default '{}' check (jsonb_typeof(data) = 'object' and octet_length(data::text) < 1500000),
+  version int not null default 1,
+  updated_at timestamptz not null default now()
+);
+alter table public.saves enable row level security;
+revoke all on public.saves from anon, authenticated;
+grant select, insert, update on public.saves to authenticated;
+grant all on public.saves to service_role;
+drop policy if exists "ma progression" on public.saves;
+create policy "ma progression" on public.saves for all to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
+
+-- Rappels sur le téléphone. Tout passe par la fonction « rappels » : aucun accès direct depuis le navigateur.
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron;
+create table if not exists public.devices (
+  endpoint text primary key check (length(endpoint) < 1000),
+  player uuid not null references auth.users on delete cascade,
+  p256dh text not null, auth text not null,
+  tz text not null, hour int not null check (hour between 0 and 23),
+  daily boolean not null default true, duels boolean not null default true, week boolean not null default true,
+  sent date
+);
+create index if not exists devices_player on public.devices (player);
+create table if not exists public.push_keys (one boolean primary key default true check (one), public text, private text, secret text not null default encode(extensions.gen_random_bytes(32), 'hex'));
+insert into public.push_keys default values on conflict do nothing;
+alter table public.devices enable row level security;
+alter table public.push_keys enable row level security;
+revoke all on public.devices, public.push_keys from anon, authenticated;
+grant all on public.devices, public.push_keys to service_role;
+
+-- Appelle la fonction « rappels » sans attendre sa réponse.
+create or replace function public.remind(b jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform net.http_post(url := 'https://raozeextmamqrqxcnblo.supabase.co/functions/v1/rappels', body := b,
+    headers := jsonb_build_object('content-type', 'application/json', 'x-rappels', (select secret from public.push_keys)));
+end $$;
+revoke all on function public.remind from public, anon, authenticated;
+
+-- Un ami te défie, ou quelqu'un rejoint la partie que tu proposais. Un rappel raté ne bloque jamais une partie.
+create or replace function public.remind_game() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare host uuid := coalesce(old.white, old.black); who text;
+begin
+  if new.status = 'waiting' and new.invited is not null and old.invited is null then
+    select pseudo into who from public.profiles where id = host;
+    perform public.remind(jsonb_build_object('player', new.invited, 'title', who || ' te défie', 'body', 'Le défi reste ouvert deux minutes.', 'url', '/#invitation=' || new.id, 'tag', 'defi'));
+  elsif old.status = 'waiting' and new.status = 'active' and host is not null then
+    select pseudo into who from public.profiles where id = case when new.white = host then new.black else new.white end;
+    perform public.remind(jsonb_build_object('player', host, 'title', who || ' a rejoint ta partie', 'body', case when new.white = host then 'À toi de jouer !' else 'La partie commence.' end, 'url', '/#en-ligne', 'tag', 'defi'));
+  end if;
+  return new;
+exception when others then return new;
+end $$;
+revoke all on function public.remind_game from public, anon, authenticated;
+drop trigger if exists remind_game on public.games;
+create trigger remind_game after update on public.games for each row
+  when (old.status = 'waiting') execute function public.remind_game();
+select cron.schedule('rappels', '1 * * * *', $$select public.remind('{"tick": true}')$$);

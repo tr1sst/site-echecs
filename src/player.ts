@@ -1,3 +1,4 @@
+import type { Day, Journal } from './merge'
 import { load, save } from './settings'
 
 /** Jour local, en nombre entier. */
@@ -33,12 +34,23 @@ export function burn(f: Flame, day: number): Flame {
   const n = f.day === day - 1 ? f.n + 1 : 1
   return { day, n, best: Math.max(f.best, n) }
 }
-export function visit() { const f = flame(), n = burn(f, today()); if (n !== f) save('flamme', n); return n }
+export function visit() { const f = flame(), n = burn(f, today()); if (n !== f) save('flamme', n); note('v', 0); return n }
+
+/** Ce qui est fait chaque jour, pour le bilan de la semaine : p problèmes réussis, m ratés, l leçons, c erreurs, e classement. */
+export const journal = () => load<Journal>('journal', {})
+export function note(k: 'v' | 'p' | 'm' | 'l', by = 1, cause?: string) {
+  const j = journal(), d = today(), x: Day = { ...j[d], v: 1 }
+  if (by) x[k] = (x[k] ?? 0) + by
+  if (cause) x.c = { ...x.c, [cause]: (x.c?.[cause] ?? 0) + 1 }
+  const e = player()?.elo
+  if (e) x.e = e
+  save('journal', Object.fromEntries(Object.entries({ ...j, [d]: x }).filter(([k]) => +k > d - 70)))
+}
 
 /** Erreurs qui reviennent : le coach s'en souvient d'une partie à l'autre. */
 export type Weak = Record<string, number>
 export const weak = () => load<Weak>('faiblesses', {})
-export function stumble(cause: string) { const w = weak(); w[cause] = (w[cause] ?? 0) + 1; save('faiblesses', w); return w[cause] }
+export function stumble(cause: string) { const w = weak(); w[cause] = (w[cause] ?? 0) + 1; save('faiblesses', w); note('v', 0, cause); return w[cause] }
 export const weakest = () => Object.entries(weak()).filter(([k, n]) => k !== 'unclear' && n > 1).sort((a, b) => b[1] - a[1])[0]?.[0]
 
 /** Problème du jour : le même pour tout le monde, choisi par la date. */
@@ -48,7 +60,7 @@ export const daily = <T extends { rating?: number }>(list: T[], day = today()) =
 }
 /** Les trois étapes du jour : une partie, une leçon, le problème du jour. */
 export const playedToday = () => save('joue', today())
-export const learnedToday = () => save('appris', today())
+export const learnedToday = () => { save('appris', today()); note('l') }
 export const daySteps = () => ({ game: load('joue', 0) === today(), lesson: load('appris', 0) === today(), puzzle: solvedToday() })
 export const solvedToday = () => load('jour', 0) === today()
 export const solveToday = () => save('jour', today())

@@ -208,7 +208,7 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
           <button className="link" onClick={() => void db.auth.signOut()}>Se déconnecter</button>
           <button className="link" onBlur={() => setSure(false)} onClick={() => {
             if (!sure) return setSure(true)
-            ask('delete').then(() => { localStorage.removeItem('compte'); localStorage.removeItem('pseudo'); location.reload() }, (e) => setNote(message(e)))
+            ask('delete').then(() => { for (const k of ['compte', 'pseudo', 'sync']) localStorage.removeItem(k); location.reload() }, (e) => setNote(message(e)))
           }}>{sure ? 'Effacer définitivement mon compte ?' : 'Supprimer mon compte'}</button>
         </div>
       )}

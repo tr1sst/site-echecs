@@ -28,7 +28,7 @@ import { answer, type Taste } from './rival'
 import { clue, motifs, reason, remind } from './facts'
 import { eloOf, level, MAX, MIN, negate, options, type Line } from './levels'
 import { named, openings, print, type Book } from './names'
-import { flame, playedToday, player, settleGame, stumble } from './player'
+import { flame, note, playedToday, player, settleGame, stumble } from './player'
 import type { Slip } from './puzzles'
 import { record, streaks, type Judged } from './progress'
 import { french, replay, status } from './rules'
@@ -220,7 +220,7 @@ export function Play({ s, set, review, onClose, extra, two, pick }: { s: Setting
     const p = player()
     if (review || !p || !game || game.level === undefined || !game.rated || game.helped || !game.id || !st.over || p.last === game.id) return
     const next = settleGame(p, game.id, eloOf(game.level), bare ? 0.5 : game.lost ? (game.lost === game.me ? 0 : 1) : g.isCheckmate() ? (g.turn() === game.me ? 0 : 1) : 0.5)
-    save('joueur', next)
+    save('joueur', next); note('v', 0)
     setNews((o) => [`Ton classement : ${next.elo} (${next.delta! < 0 ? '−' : '+'}${Math.abs(next.delta!)}).`, ...o])
   }, [st.over]) // eslint-disable-line
 

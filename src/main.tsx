@@ -10,6 +10,7 @@ import { Play } from './Play'
 import { Puzzles } from './Puzzles'
 import { hasServer, locked } from './lock'
 import { visit } from './player'
+import { boot } from './app'
 import { useSettings } from './settings'
 import './style.css'
 
@@ -21,6 +22,8 @@ const Duel = lazy(() => import('./Duel').then((m) => ({ default: m.Duel })))
 const Solo = lazy(() => import('./Duel').then((m) => ({ default: m.Solo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
+
+const Bilan = lazy(() => import('./Bilan').then((m) => ({ default: m.Bilan })))
 
 import { Menu } from './Menu'
 
@@ -48,6 +51,13 @@ function App() {
     document.addEventListener('visibilitychange', f)
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
+  // La progression vient d'arriver d'un autre appareil : la page se relit, sauf si l'on est en train de jouer.
+  const [gen, setGen] = useState(0)
+  useEffect(() => {
+    const f = () => { setFire(visit()); if (['', '#', '#accueil', '#problemes', '#apprendre', '#regles', '#jeux', '#bilan', '#parametres'].includes(location.hash)) setGen((n) => n + 1) }
+    addEventListener('progression', f)
+    return () => removeEventListener('progression', f)
+  }, [])
   // Pendant une partie en ligne, tout ce qui utilise Stockfish est fermé, dans tous les onglets.
   const [playing, setPlaying] = useState(locked)
   useEffect(() => {
@@ -58,13 +68,14 @@ function App() {
   return (
     <>
       <Menu page={page} flame={fire.n} />
-      <Suspense>
+      <Suspense key={gen}>
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Le coach, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online && !hasServer ? (
         <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
       ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} invite={at === '#invitation' ? id : undefined} quick={at === '#en-ligne' && id === 'vite'} />
+      : at === '#bilan' ? <Bilan />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
       : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : SOLOS.includes(id as Kind) ? <Solo key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
@@ -83,4 +94,5 @@ function App() {
     </>
   )
 }
+boot()
 createRoot(document.getElementById('root')!).render(<App />)

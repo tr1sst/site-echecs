@@ -1553,3 +1553,10 @@ nav.pair { display: none }
 .brand .left { fill: light-dark(#0b5f63, #fff) } .brand .right { fill: #22c1b7 } .brand .in { fill: light-dark(#0f8a84, #22c1b7) } .brand .check { fill: light-dark(#0d2f33, #fff) }
 nav > .brand { min-height: 0; padding: 0 12px; margin-bottom: 14px } nav > .brand:hover { background: none } main > .brand { display: none }
 @media (max-width: 820px) { nav > .brand { display: none } main > .brand { display: block; margin-bottom: 12px } main > .brand svg { width: 148px } }
+
+/* Bilan de la semaine */
+.bilan .head p { margin: 0 } .bilan .strip, .bilan .sums { max-width: none } .bilan > * + * { margin-top: 20px } .today .more { min-height: 48px; font-size: 16px; color: var(--soft); border-top: 1px solid var(--line) }
+.strip { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px } .strip li { display: grid; justify-items: center; align-content: end; gap: 4px; height: 76px; padding: 8px 0; border-radius: 10px; background: var(--fill); color: var(--soft); font-size: 15px; font-weight: 700 } .strip .on { color: var(--text) }
+.sums { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px } .sums li { display: grid; align-content: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px } .sums b { font-size: 34px; line-height: 1.150; font-variant-numeric: tabular-nums } .sums strong { font-size: 17px; line-height: 1.300 } .sums small { font-size: 15px; color: var(--soft) }
+.work h2, .work p { margin: 0 }
+.remind .switch { width: 100%; text-align: left } .remind .switch i { flex: none } .remind .switch small { display: block; font-size: 15px; font-weight: 500; color: var(--soft) } .remind .switch + .switch { margin-top: 10px } .remind .field { margin: 14px 0 } .options fieldset > p { margin: 0 0 10px }

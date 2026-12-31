@@ -10,7 +10,7 @@ import { Free } from './Free'
 import { french } from './rules'
 import type { Line } from './levels'
 import { choose, fetchAll, mark, seen as viewed, forget, LEVELS, results, settle, slips, THEMES, type Filter, type Puzzle } from './puzzles'
-import { daily, dailyName, solvedToday, solveToday } from './player'
+import { daily, dailyName, note, solvedToday, solveToday } from './player'
 import { Icon } from './Icon'
 import { Steps } from './Steps'
 import { Tools } from './Tools'
@@ -82,6 +82,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const finish = (how: 'win' | 'helped' | 'miss') => {
     if (!cur!.rating || again) return
     const r = settle(results(), cur!, how)
+    note(how === 'miss' ? 'm' : 'p')
     save('problemes', r)
     setGain(r.score - score.score)
     setScore(r)

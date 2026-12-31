@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Board } from './Board'
 import { BOARDS, MATS, PIECES, SKINS, type Settings } from './settings'
+import { Keep } from './Keep'
 import { Portrait } from './photo'
 import { play } from './sound'
 import { setVoice, useVoice } from './voice'
@@ -32,6 +33,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
       <div>
         <h1>Paramètres</h1>
         <Portrait />
+        <Keep />
         <Group label="Plateau">
           {Object.entries(BOARDS).map(([n, [l, d]]) => (
             <button key={n} className="swatch" aria-label={n} title={n} aria-pressed={s.light === l && s.dark === d} onClick={() => set({ light: l, dark: d })}>
