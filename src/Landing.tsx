@@ -34,7 +34,7 @@ export function Landing({ s, onStart }: { s: Settings; onStart: () => void }) {
       <section className="points">
         <div><Icon name="twin" /><h2>Ton double</h2><p>Un adversaire fabriqué avec tes parties. Tu oublies les fourchettes ? Il t’en tend. Évite-les, et il passe à ton défaut suivant. Il te ressemble vraiment après une vingtaine de parties.</p></div>
         <div><Icon name="board" /><h2>L’échiquier vivant</h2><p>Ton roi tremble quand il est en échec, une case risquée chauffe, un bon coup s’allume. Tu vois, sans lire de longues phrases.</p></div>
-        <div><Icon name="play" /><h2>Le film de ta partie</h2><p>Trois moments à revoir, pas plus. L’échiquier rejoue l’erreur, puis c’est à toi de trouver mieux.</p></div>
+        <div><Icon name="play" /><h2>Le bilan de ta partie</h2><p>Trois moments à revoir, pas plus. L’échiquier rejoue l’erreur, puis c’est à toi de trouver mieux.</p></div>
       </section>
       <p className="soft">Et aussi : des problèmes, des leçons, et de vrais adversaires en ligne, où toute aide est coupée.</p>
       <p className="row">À lire : <a href="/regles">les règles</a><a href="/lecons">les leçons</a><a href="/ouvertures">les ouvertures</a><a href="/parties-celebres">les parties célèbres</a></p>

@@ -279,7 +279,9 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   useEffect(() => { if (g?.rematch_id && g.rematch_id !== id) onNew(g.rematch_id) }, [g?.rematch_id]) // eslint-disable-line
 
   // Le coup joué s'affiche tout de suite, puis le serveur confirme.
-  const sans = useMemo(() => (g?.mode === 'pouvoirs' ? [] : g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []), [g, sent])
+  // La même liste tant qu'aucun coup ne change : sinon, chaque vérification du serveur relancerait l'analyse de fin de partie.
+  const played = (g?.mode === 'pouvoirs' ? [] : g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []).join(' ')
+  const sans = useMemo(() => (played ? played.split(' ') : []), [played])
   const chess = useMemo(() => replay(sans), [sans])
   const power = g?.mode === 'pouvoirs', [ahead, setAhead] = useState<{ v: number; state: State }>(), arena = useMemo(() => (power ? ({ ...fresh(g!.power?.seed ?? 0), ...g!.power }) as State : undefined), [g?.version, power]) // eslint-disable-line
   const moves = useMemo(() => chess.history({ verbose: true }) as Move[], [chess])

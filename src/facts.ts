@@ -10,7 +10,9 @@ export const label = (t: PieceSymbol, mine: boolean) => (mine ? `${fem(t) ? 'ta'
 
 /** Gain net, pour le camp au trait, des prises successives sur une case. */
 export function exchange(g: Chess, sq: Square): number {
-  const takes = g.moves({ verbose: true }).filter((m) => m.to === sq && m.captured)
+  // Seules les pièces qui visent la case comptent, dans l'ordre de l'échiquier. Une case vide : la prise en passant.
+  const from = g.get(sq) ? g.attackers(sq, g.turn()).sort((a, b) => +b[1] - +a[1] || a.charCodeAt(0) - b.charCodeAt(0)) : undefined
+  const takes = (from ? from.flatMap((square) => g.moves({ square, verbose: true })) : g.moves({ verbose: true })).filter((m) => m.to === sq && m.captured)
   if (!takes.length) return 0
   const m = takes.reduce((a, b) => (VALUE[b.piece] < VALUE[a.piece] ? b : a))
   return Math.max(0, VALUE[m.captured!] - exchange(new Chess(m.after), sq))

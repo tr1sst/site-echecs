@@ -185,7 +185,16 @@ function concrete(m: Move, x: ReturnType<typeof causeOf>): string {
   return ''
 }
 
+const told = new WeakMap<Verdict, { pre: Line[]; post: Line[]; x: Explanation }>()
+/** L'explication d'une erreur. Le bilan la demande plusieurs fois : elle n'est cherchée qu'une. */
 export function explain(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
+  const old = told.get(v)
+  if (old?.pre === pre && old.post === post) return old.x
+  const x = work(m, pre, post, v)
+  told.set(v, { pre, post, x })
+  return x
+}
+function work(m: Move, pre: Line[], post: Line[], v: Verdict): Explanation {
   const found = causeOf(m, pre, post, v), { cause, me, punish, best, bad, good, mated, missedMate, costs } = found
 
   // La tactique que le joueur pouvait jouer : c'est elle qu'on montre alors.

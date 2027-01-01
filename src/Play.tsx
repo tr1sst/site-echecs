@@ -33,6 +33,7 @@ import { eloOf, level, LOW, MAX, MIN, negate, options, win, type Line } from './
 import { named, openings, print, type Book } from './names'
 import { mirror, note, playedToday, player, settleGame, settleMirror, stumble } from './player'
 import type { Slip } from './puzzles'
+import { done as analysed } from './judge'
 import { record, type Judged } from './progress'
 import { favourites } from './preferees'
 import { french, replay, status } from './rules'
@@ -71,7 +72,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const [game, setGame] = useState<Game | null>(() => review ? { me: review.me ?? 'w', flip: false } : load<Game | null>('adversaire', sans.length ? { me: 'w', flip: false } : null))
   const [ply, setPly] = useState(sans.length)
   
-  const [notes, setNotes] = useState<Notes>(() => (review ? {} : load('analyses', {})))
+  const [notes, setNotes] = useState<Notes>(() => (review ? Object.fromEntries(analysed) : load('analyses', {})))
   const [stream, setStream] = useState<Eval>()
   const [book, setBook] = useState<Book>()
   const [shown, setShown] = useState<Shown>()
@@ -402,7 +403,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
         <End bot={game.bot} title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${they} a gagné` : 'Tu as gagné !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} ont gagné`}
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
-          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} inquiry={inq.ready} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
+          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
           <button onClick={() => { const when = game.when && !left('double') ? undefined : game.when; if (when) spend('double', String(Date.now())); cut(0); setNotes({}); setGame({ ...game, when, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, traps: undefined, aim: vs && !game.bot && !(game.time && game.time.base < 300) ? aims(twin(when), s.living) : undefined, id: Date.now(), level: vs && !game.bot ? near(twin(when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>
@@ -451,7 +452,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
               <Film plain={plain} all={judged} lines={lines} me={vs ? game.me : undefined} helped={!!game.helped} news={news} at={scene ? scene.i + 1 : ply} onGo={jump} onScene={watch}
                 learns={vs && !review && (moved && moved[0] !== moved[1] ? <p className="soft">Son niveau suit le tien : {moved[0]} → <b>{moved[1]}</b></p> : true)}
                 snares={vs && !review && !!game.aim?.length && <Snares aim={game.aim[0]} list={fate} lines={lines} all={judged} helped={!!game.helped} onScene={watch} />}
-                inquiry={inq.panel} results={inq.results && <Results list={inq.results} lines={lines} me={game.me} onScene={watch} onGo={jump} />}
+                inquiry={inq.panel} offer={inq.offer} results={inq.results && <Results list={inq.results} lines={lines} me={game.me} onScene={watch} onGo={jump} />}
                 names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', who] : [who, 'Toi']) : ['Blancs', 'Noirs']}
                 scene={scene && <Stage scene={scene} move={moves[scene.i]} me={moves[scene.i].color} onNext={(() => { const k = three(judged, lines, vs ? game.me : undefined).find((k) => k.x && k.i !== scene.i); return k && (() => watch(k.i, k.x!)) })()} set={(x) => { setScene(x); if (!x) setPly(sans.length) }}
                   onExplain={() => { setPly(scene.i + 1); setScene(undefined); setShown({ x: scene.x, track: 'punish', step: 0 }) }} />}>

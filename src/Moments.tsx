@@ -21,7 +21,8 @@ export function useInquiry({ id, on, all, lines, me, engine }: { id?: string; on
   const [shut, setShut] = useState<string>(), [st, set] = useState<State>(), [log, setLog] = useState<{ id: string; list: Solved[] }>()
   const open = on && !!id && !!me && shut !== id && !closed(id) && may('enquete', id), done = all.length > 0 && all.every((x) => x.verdict)
   const list = useMemo(() => (open && done ? cases(all, lines, me!) : []), [open, done, all, me]) // eslint-disable-line
-  const hide = open && (!done || list.length > 0), c = hide && st ? list[st.at] : undefined
+  // Le bilan s'ouvre toujours en premier. L'enquête n'y est qu'une proposition, et ne le cache qu'une fois commencée.
+  const hide = open && list.length > 0 && !!st, c = hide && st ? list[st.at] : undefined
   const pre = c && lines[c.i]!, post = c && lines[c.i + 1]!
   useEffect(() => { set(undefined) }, [id])
   useEffect(() => { if (!st?.flash) return; const t = setTimeout(() => set((o) => o && { ...o, flash: undefined }), 550); return () => clearTimeout(t) }, [st?.flash])
@@ -60,10 +61,10 @@ export function useInquiry({ id, on, all, lines, me, engine }: { id?: string; on
       : st.step === 'juge' ? { fen: st.fear!.after, last: st.fear }
       : st.look === 'best' ? { fen: c.move.before, last: all[c.i - 1]?.move, arrow: aim(pre![0].move, false) } : { fen: c.move.after, last: c.move, arrow: aim(post![0].move, true) }
   }
-  const panel = !hide ? undefined : !done ? <section className="scene"><p className="phrase">L’enquête se prépare</p><p className="turn-of" role="status">Je regarde ta partie : {all.filter((x) => x.verdict).length} coups sur {all.length}</p><div className="row"><button onClick={leave}>Voir directement le bilan</button></div></section>
-    : !st || !c ? <section className="scene"><p className="phrase">L’enquête : {list.length > 1 ? `${list.length} moments` : 'un moment'} à éclaircir</p><p className="turn-of">Erreur ou bon coup ? Cherche d’abord, tu verras la réponse ensuite.</p><div className="row"><button className="main" onClick={() => { spend('enquete', id!); set({ ...FRESH, at: 0, log: [] }) }}>Commencer</button><button onClick={leave}>Voir directement le bilan</button></div></section>
+  const panel = !hide || !st || !c ? undefined
     : <Panel c={c} st={st} of={list.length} pre={pre!} post={post!} me={me!} onLook={(look) => set({ ...st, look })} onBack={st.step === 'coups' && st.tries.length ? () => set({ ...st, tries: [] }) : undefined} onNext={next} onLeave={leave} />
-  return { hide, ready: hide && done, board, panel, results: log && log.id === id ? log.list : undefined }
+  const offer = open && list.length > 0 && !st ? { n: list.length, go: () => { spend('enquete', id!); set({ ...FRESH, at: 0, log: [] }) } } : undefined
+  return { hide, offer, board, panel, results: log && log.id === id ? log.list : undefined }
 }
 
 function Panel({ c, st, of, pre, post, me, onLook, onBack, onNext, onLeave }: { c: Case; st: State; of: number; pre: Line[]; post: Line[]; me: 'w' | 'b'; onLook: (l: 'best' | 'fear') => void; onBack?: () => void; onNext: () => void; onLeave: () => void }) {

@@ -9,19 +9,24 @@ import type { Judged } from './progress'
 import { replay } from './rules'
 
 /** Analyse rapide d'une partie finie, pour le menu de fin. */
+/** Ce que l'écran de fin a déjà calculé : le bilan repart de là au lieu de tout refaire. */
+export const done = new Map<string, Line[]>()
+
 export function useJudged(sans: string[], on: boolean) {
   const moves = useMemo(() => (on ? (replay(sans).history({ verbose: true }) as Move[]) : []), [sans, on])
   const [lines, setLines] = useState<Line[][]>([]), [book, setBook] = useState<Book>()
   useEffect(() => {
     if (!moves.length) return
     let stop = false
+    if (!done.has(moves[0].lan)) done.clear() // une autre partie
     const fens = [moves[0].before, ...moves.map((m) => m.after)], out: Line[][] = [], e = new Engine(() => { stop = true })
     void openings().then((b) => !stop && setBook(b))
     const next = () => {
       if (stop || out.length === fens.length) return
-      const g = new Chess(fens[out.length]), push = (l: Line[]) => { if (!stop) { out.push(l); setLines([...out]); next() } }
+      const g = new Chess(fens[out.length]), key = moves.slice(0, out.length).map((m) => m.lan).join(' '), push = (l: Line[]) => { if (!stop) { done.set(key, l); out.push(l); setLines([...out]); next() } }
       if (g.isGameOver()) return push(ended(g))
-      e.ask({ fen: g.fen(), moves: [], go: 'depth 13 movetime 140', options: ['setoption name MultiPV value 2'], done: (_, l) => push(l) })
+      const known = done.get(key); if (known) return push(known)
+      e.ask({ fen: g.fen(), moves: [], go: 'depth 14 movetime 250', options: ['setoption name MultiPV value 2'], done: (_, l) => push(l.map((x) => ({ ...x, pv: x.pv.slice(0, 14) }))) })
     }
     next()
     return () => { stop = true; e.quit() }

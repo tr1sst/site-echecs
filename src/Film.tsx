@@ -115,7 +115,7 @@ function Curve({ all, lines, me, at, onGo }: { all: Judged[]; lines: (Line[] | u
     <figure className="film">
       <div onPointerLeave={() => setOn(undefined)} onPointerMove={(e) => setOn(snap(near(e)))} onClick={(e) => { setOn(undefined); onGo(snap(near(e))) }}>
         <span className="lead-of">{me ? 'Tu mènes' : 'Les Blancs mènent'}</span><span className="lead-of">{me ? 'Ton adversaire mène' : 'Les Noirs mènent'}</span>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Le film de la partie, en ${Math.ceil(n / 2)} coups et ${marks.length} moments importants`}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`La courbe de la partie, en ${Math.ceil(n / 2)} coups et ${marks.length} moments importants`}>
           <line x1="8" x2={W - 8} y1={y(.5)} y2={y(.5)} className="mid" />
           <line x1={x(cur)} x2={x(cur)} y1={T} y2={H - B} className="now-at" />
           <polyline points={known.map(([k, w]) => `${x(k)},${y(w)}`).join(' ')} />
@@ -141,25 +141,27 @@ export function Snares({ aim, list, lines, all, helped, onScene }: { aim: Cause;
 }
 
 /** Le bilan d'une partie : le film, trois moments, ce que ton double apprend. Tout le reste est replié. */
-export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, inquiry, results, children, plain }: { /** Les explications du jour sont faites : l'analyse reste, sans les mots. */ plain?: boolean;
+export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, inquiry, offer, results, children, plain }: { /** Les explications du jour sont faites : l'analyse reste, sans les mots. */ plain?: boolean;
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean; at: number
-  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; /** L'enquête en cours : elle cache le bilan. */ inquiry?: ReactNode; results?: ReactNode; children?: ReactNode
+  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; /** L'enquête en cours : elle cache le bilan. */ inquiry?: ReactNode; /** L'enquête proposée, pas commencée. */ offer?: { n: number; go: () => void }; results?: ReactNode; children?: ReactNode
 }) {
+  const [wide, setWide] = useState(false)
   const ready = all.filter((x) => x.verdict).length, done = ready === all.length, keys = useMemo(() => (done ? three(all, lines, me) : []), [done, all, me]) // eslint-disable-line
   const learned = useMemo(() => (done && learns && me ? lesson(causesOf(all, lines, me), all.length) : ''), [done]) // eslint-disable-line
   if (inquiry) return <section className="review">{inquiry}</section>
   return (
     <section className="review">
       <Curve all={all} lines={lines} me={me} at={at} onGo={onGo} />
-      {!done && <p className="soft">Je regarde ta partie : {ready} coups sur {all.length}</p>}
+      {!done && <div className="prep"><p className="soft">Ton bilan se prépare…</p><progress max={all.length} value={ready} aria-label="Préparation du bilan" /></div>}
       {scene ?? children}
       {done && !scene && <>
+        {offer && <button className="seek" onClick={offer.go}>Mener l’enquête<small>{offer.n > 1 ? `${offer.n} moments à retrouver` : 'Un moment à retrouver'} par toi-même</small></button>}
         {results ?? <ul className="keys">{keys.map((k) => <li key={k.name}><button onClick={() => (k.x ? onScene(k.i, k.x) : onGo(k.i + 1))}>
           <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x && !plain ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>}
         {plain && <p className="soft">Tes 3 parties expliquées du jour sont faites. L’analyse de Stockfish reste complète. <a href="#plus">Sans limite avec InCheck Plus</a></p>}
         {snares}
         {learned && <div className="learned"><h3>Ton double apprend</h3><p>{learned}</p>{learns !== true && learns}</div>}
-        <details className="all-of"><summary>Tout le détail</summary><Summary all={all} lines={lines} me={me} names={names} news={news} helped={helped} onGo={onGo} /></details>
+        <details className="all-of" onToggle={(e) => setWide(e.currentTarget.open)}><summary>Tout le détail</summary>{wide && <Summary all={all} lines={lines} me={me} names={names} news={news} helped={helped} onGo={onGo} />}</details>
       </>}
     </section>
   )
