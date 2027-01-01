@@ -1,4 +1,5 @@
 {
+  "functions": { "api/arbitre.ts": { "includeFiles": "public/engine/stockfish-*" } },
   "headers": [
     { "source": "/(engine)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(pieces|flags)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },

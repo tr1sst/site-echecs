@@ -8,6 +8,8 @@ const page = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="v
 <script>const f=document.forms[0],m=document.querySelector('p');if(document.cookie.includes('acces='))m.textContent='Ce code n’est pas le bon.';f.onsubmit=e=>{e.preventDefault();document.cookie='acces='+encodeURIComponent(f.c.value.trim().toLowerCase())+';path=/;max-age=31536000;secure;samesite=lax';location.reload()}</script></html>`
 
 export default async function middleware(request: Request) {
+  // Le contrôle anti-triche est appelé par la base, qui a son propre mot de passe.
+  if (new URL(request.url).pathname === '/api/arbitre') return new Response(null, { headers: { 'x-middleware-next': '1' } })
   const code = /(?:^|; )acces=([^;]*)/.exec(request.headers.get('cookie') ?? '')?.[1] ?? ''
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))].map((x) => x.toString(16).padStart(2, '0')).join('')
   if (hash === EMPREINTE) return new Response(null, { headers: { 'x-middleware-next': '1' } })

@@ -6,8 +6,8 @@ import { Engine } from './engine'
 import type { Line } from './levels'
 import { call } from './server'
 
-type Suspect = { id: string; pseudo: string; elo: number; games: number; won: number | null; hoped: number | null; reports: number; reasons: string[]; ids: string[]; rising: boolean; steady: boolean; paused_until: string | null }
-type List = { players: Suspect[]; clubs: { club: { id: string; name: string; tag: string; color: number }; about: string; hidden: boolean; reports: number }[] }
+type Suspect = { id: string; pseudo: string; elo: number; games: number; won: number | null; hoped: number | null; reports: number; reasons: string[]; ids: string[]; rising: boolean; steady: boolean; checked: number; hard: number | null; found: number | null; normal: number | null; above: boolean; machine: boolean; paused_until: string | null }
+type List = { players: Suspect[]; clubs: { club: { id: string; name: string; tag: string; color: number }; about: string; hidden: boolean; reports: number }[]; checks: { done: number; wait: number; fail: number } }
 type Past = { id: string; moves: string[]; side: 'w' | 'b' }
 const REASONS: Record<string, string> = { triche: 'triche', comportement: 'comportement', nom: 'pseudo' }
 
@@ -43,7 +43,8 @@ export function Review() {
   const act = (args: object) => { setSure(''); setNote(''); void call('verdict', args).then(read, (e) => setNote(e.message)) }
   return (
     <>
-      <p className="soft">Le robot passe toutes les heures : il refuse les noms grossiers, met en pause le classement des joueurs très suspects et masque les clubs signalés par trois joueurs. Rien ne presse : tu gardes le dernier mot.</p>
+      <p className="soft">Le robot compare à Stockfish les parties qui comptent, dès qu’elles se terminent. Il met en pause le classement des joueurs très suspects, refuse les noms grossiers et masque les clubs signalés par trois joueurs. Rien ne presse : tu gardes le dernier mot.</p>
+      {l?.checks && <p>Ces sept derniers jours : {l.checks.done} {l.checks.done > 1 ? 'parties contrôlées' : 'partie contrôlée'}{l.checks.wait > 0 && `, ${l.checks.wait} en attente`}{l.checks.fail > 0 && `, ${l.checks.fail} sans réponse du moteur`}.</p>}
       <h2>Photos</h2><Moderate />
       <h2>Joueurs</h2>
       {note && <p role="alert">{note}</p>}
@@ -52,6 +53,9 @@ export function Review() {
         {x.paused_until && <span>Mis en pause par le robot jusqu’au {new Date(x.paused_until).toLocaleDateString('fr', { day: 'numeric', month: 'long' })}.</span>}
         {x.reports > 0 && <span>Signalé {x.reports} fois ({x.reasons.map((r) => REASONS[r] ?? r).join(', ')}).</span>}
         {x.rising && <span>{x.won} points en {x.games} parties, alors que son Elo en prévoyait {x.hoped}.</span>}
+        {x.machine && <span><strong>Il joue presque comme un ordinateur, à un niveau qu’un humain ne tient pas sur plusieurs parties.</strong></span>}
+        {!x.machine && x.above && <span>Il joue bien mieux que les humains de son niveau. C’est peut-être un fort joueur qui débute ici.</span>}
+        {!!x.hard && <span>Sur {x.hard} positions difficiles, il a joué {x.found} fois le premier choix du moteur. À son niveau, on attend environ {x.normal}.</span>}
         {x.steady && <span>Il met presque toujours le même temps à jouer.</span>}
         {x.ids.length > 0 && <span className="row small">{x.ids.map((g, i) => <a key={g} href={'#regarder=' + g}>Partie {i + 1}</a>)}</span>}
         <Compare id={x.id} />
