@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Board } from './Board'
 import { MECH, type Cause } from './coach'
 import { twin } from './double'
+import { colds, recall, waiting } from './enquete'
 import { clue, describe, reason } from './facts'
 import { learnedToday, note, today, weak } from './player'
 import { fetchAll, forget, mark, results, seen, settle, slips, THEMES, unseen, type Puzzle } from './puzzles'
@@ -25,13 +26,13 @@ export function target(): Cause {
   return trained(twin().top) ?? trained(Object.keys(w).filter((c) => c in MECH).sort((a, b) => w[b] - w[a]).find((c) => MECH[c as Cause].theme) as Cause) ?? 'fork'
 }
 /** Neuf positions, choisies à ton niveau. Rien de déjà vu tant qu'il en reste. */
-export function build(list: Puzzle[], cause: Cause, score: number, saw: string[], mistakes: string[], day: number, random = Math.random): Plan {
+export function build(list: Puzzle[], cause: Cause, score: number, saw: string[], mistakes: string[], day: number, random = Math.random, max = 2): Plan {
   const used = new Set<string>()
   const pick = (part: Part, n: number, goal: number, theme?: string): Item[] => {
     const near = unseen(list.filter((p) => !used.has(p.id) && (!theme || p.themes.includes(theme))), saw).sort((a, b) => Math.abs(a.rating! - goal) - Math.abs(b.rating! - goal)).slice(0, 20 + n)
     return Array.from({ length: Math.min(n, near.length) }, () => { const [p] = near.splice(Math.floor(random() * near.length), 1); used.add(p.id); return { id: p.id, part } })
   }
-  const past = [...mistakes].reverse().slice(0, 2).map((id): Item => ({ id, part: 'revanche' }))
+  const past = [...mistakes].reverse().slice(0, max).map((id): Item => ({ id, part: 'revanche' }))
   const items = [...pick('chauffe', 2, score - 250), ...pick('point', 6 - past.length, score - 60, MECH[cause].theme), ...past, ...pick('final', 1, score + 150)]
   return { day, cause, items, at: 0, ok: 0 }
 }
@@ -54,10 +55,10 @@ export function Session({ s }: { s: Settings }) {
     <main className="page"><h1>Ta séance du jour</h1>
       <p>Environ 10 minutes, préparées {load('faiblesses', null) ? 'avec tes propres erreurs' : 'à ton niveau. Plus tu joues, plus elle te ressemble'}.</p>
       <section className="point"><h2>{m.name}</h2><p className="soft">Le point à travailler : {m.weak}.</p><p>{m.text}</p><p><strong>Le réflexe à prendre.</strong> {m.look}</p></section>
-      <button className="main big" disabled={!list} onClick={() => { if (!p) put(build(list!, cause, results().score, seen(), slips().map((x) => x.fen), today())); setOn(true) }}>{p ? `Reprendre à l’exercice ${p.at + 1}` : 'Commencer'}</button>
+      <button className="main big" disabled={!list} onClick={() => { if (!p) put(build(list!, cause, results().score, seen(), [...slips().map((x) => x.fen).filter((x) => !waiting().includes(x)), ...waiting().reverse()], today(), Math.random, Math.min(4, Math.max(2, waiting().length)))); setOn(true) }}>{p ? `Reprendre à l’exercice ${p.at + 1}` : 'Commencer'}</button>
     </main>
   )
-  const item = p!.items[p!.at], slip = item.part === 'revanche' ? slips().find((x) => x.fen === item.id) : undefined
+  const item = p!.items[p!.at], slip = item.part === 'revanche' ? (slips().find((x) => x.fen === item.id) ?? (colds()[item.id] && { fen: item.id, ...colds()[item.id] })) : undefined
   const puzzle: Puzzle | undefined = slip ? { id: slip.fen, fen: slip.fen, moves: [slip.best], themes: '', start: 0 } : list?.find((x) => x.id === item.id)
   const next = (clean: boolean) => { const n = { ...p!, at: p!.at + 1, ok: p!.ok + +clean }; if (n.at >= n.items.length) learnedToday(); put(n) }
   return <Drill key={p!.at} s={s} puzzle={puzzle} part={item.part} n={p!.at + 1} of={p!.items.length} cause={cause} onNext={next} />
@@ -73,7 +74,8 @@ function Drill({ s, puzzle, part, n, of, cause, onNext }: { s: Settings; puzzle?
   useEffect(() => { if (!puzzle || done || mine) return; const t = setTimeout(() => { noise(all[step]); setStep(step + 1) }, 450); return () => clearTimeout(t) }, [step, done]) // eslint-disable-line
   useEffect(() => {
     if (!done || !puzzle) return
-    if (puzzle.rating) { save('problemes', settle(results(), puzzle, fails ? 'miss' : hint ? 'helped' : 'win')); note(fails ? 'm' : 'p') } else if (!fails) forget(puzzle.fen)
+    if (colds()[puzzle.fen]) { recall(puzzle.fen, clean); if (clean) forget(puzzle.fen) }
+    else if (puzzle.rating) { save('problemes', settle(results(), puzzle, fails ? 'miss' : hint ? 'helped' : 'win')); note(fails ? 'm' : 'p') } else if (!fails) forget(puzzle.fen)
   }, [done]) // eslint-disable-line
   if (!puzzle) return null
   const want = all[step], fen = mate?.after ?? (step ? all[step - 1].after : puzzle.fen), show = fails > 1 && mine

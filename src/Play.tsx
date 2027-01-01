@@ -13,6 +13,8 @@ import { EvalBar, Factors, type Eval } from './EvalBar'
 import { useClocks, type Pace } from './Clocks'
 import { End } from './End'
 import { ENOUGH, flawed, monthAgo, opening, slips, twin, type When } from './double'
+import { colds } from './enquete'
+import { Results, useInquiry } from './Moments'
 import { Film, short, Snares, three, Stage, useScene, type Scene } from './Film'
 import { habit, meet, wished } from './repertoire'
 import { LOST, understand } from './demande'
@@ -190,7 +192,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
       if (n.length) setNews((o) => [...o, ...n])
     }
     judged.forEach(({ move, verdict }, i) => {
-      if (move.color !== game.me || !verdict || !isError(verdict.cat) || verdict.loss <= 0.1 || noted.current.has(keys[i + 1])) return
+      if (move.color !== game.me || !verdict || !isError(verdict.cat) || verdict.loss <= 0.1 || noted.current.has(keys[i + 1]) || colds()[move.before]) return
       noted.current.add(keys[i + 1])
       const slips = load<Slip[]>('erreurs', []).filter((x) => x.fen !== move.before)
       const known = load<Slip[]>('erreurs', []).some((x) => x.fen === move.before && x.played === move.lan)
@@ -322,6 +324,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const better = seen?.verdict && !isError(seen.verdict.cat) && pre?.[0].move && post && pre[0].move !== seen.move.lan
     ? () => { setShown({ x: explain(seen.move, pre, post, seen.verdict!), track: 'best', step: 0, mild: true }) } : undefined
   const lines = useMemo(() => keys.map((k) => notes[k]), [keys, notes])
+  const inq = useInquiry({ id: review ? review.id : game?.id ? String(game.id) : undefined, on: st.over && s.coach && (!review || !!review.me) && (!!review || game?.level !== undefined), all: judged, lines, me: review ? review.me : game?.me, engine: () => engine('judge') })
   /** Dans une scène : mon essai, comparé au meilleur coup. */
   const guess = (m: { from: Square; to: Square; promotion?: string }) => {
     if (!scene) return
@@ -388,11 +391,12 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
       : <Seat {...shared} name={who} flag={game.bot ? undefined : self.flag} sub={eloOf(game.level!)} face={<Face />} />
   }
   const quit = () => { if (sans.length < 2) { cut(0); setGame(null) } else { setPly(sans.length); setGame({ ...game, lost: vs ? game.me : g.turn(), quit: true }) } }
+  const { hide } = inq
   const finale = over && !review && game && closed !== game.id && sans.length > 1 && (
         <End bot={game.bot} title={bare || g.isDraw() ? 'Partie nulle' : vs ? ((game.lost ?? g.turn()) === game.me ? `${they} a gagné` : 'Tu as gagné !') : `Les ${(game.lost ?? g.turn()) === 'w' ? 'Noirs' : 'Blancs'} ont gagné`}
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
-          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
+          all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} inquiry={inq.ready} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
           <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, traps: undefined, aim: vs && !game.bot && !(game.time && game.time.base < 300) ? aims(twin(game.when), s.living) : undefined, id: Date.now(), level: vs && !game.bot ? near(twin(game.when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>
@@ -402,12 +406,12 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
       board={<Board facing fen={g.fen()} last={moves.at(-1)} flipped={false} s={s} onMove={st.over ? undefined : add} />}>{finale}</TableTop>
   )
   return (
-    <Versus value={!!game.bot}><main className={'play game' + (s.bar === 'off' ? ' nobar' : '') + (!vs || review || game.time ? ' seats' : '') + (st.over ? ' done' : '')}>
+    <Versus value={!!game.bot}><main className={'play game' + (s.bar === 'off' || hide ? ' nobar' : '') + (!vs || review || game.time ? ' seats' : '') + (st.over ? ' done' : '')}>
       <Bar title={review ? 'Partie revue' : vs ? who : 'Face à face'} sub={game.level === undefined ? undefined : `${eloOf(game.level)} Elo, ${game.rated ? 'compétitive' : 'non compétitive'}`} />
-      {s.bar !== 'off' && <EvalBar ev={shown ? (stream?.fen === shownFen ? stream : ev) : ev} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} classic={facing} me={vs ? game.me : undefined} plain />}
+      {s.bar !== 'off' && !hide && <EvalBar ev={shown ? (stream?.fen === shownFen ? stream : ev) : ev} ended={live && g.isCheckmate()} flipped={flipped} s={s} set={set} classic={facing} me={vs ? game.me : undefined} plain />}
       <div className="table">
         {seat(flipped ? 'w' : 'b')}
-        {show && scene ? (
+        {inq.board ? <Board {...inq.board} flipped={flipped} s={s} /> : show && scene ? (
           <Board fen={show.fen} last={show.last} flipped={flipped} s={s} alive={show.alive} onMove={show.open ? guess : undefined}
             arrow={scene.quiz === 'told' && show.last ? { from: show.last.from, to: show.last.to, bad: false } : undefined} />
         ) : track ? (
@@ -421,7 +425,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
             alive={living ? { glow: shine, feel: true } : undefined}
             hint={tip && hints > 1 ? (tip.slice(0, 2) as Square) : undefined}
             arrow={tip && hints > 2 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
-            badge={seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
+            badge={!hide && seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
         )}
         {seat(flipped ? 'b' : 'w')}
       </div>
@@ -431,16 +435,17 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
           <Explain shown={shown} set={setShown} onTry={!review ? undefined : () => attempt(shown.step ? track!.moves[shown.step - 1].after : track!.fen)} onReplay={!free ? undefined : () => cut(mineAt - 1)} onClose={() => jump(sans.length)} />
         ) : (
           <>
-            <div className={'headline' + (vs && !st.over ? ' plain' : '')}>
+            {!inq.board && <div className={'headline' + (vs && !st.over ? ' plain' : '')}>
               <p className="status" role="status">{text}</p>
               {extra}
-            </div>
+            </div>}
             {names && names[game.me] && !st.over && <p className="soft opening">{names[game.me]}</p>}
             {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page ou essaie un navigateur plus récent.</p>}
             {st.over && s.coach && sans.length > 0 ? (
               <Film all={judged} lines={lines} me={vs ? game.me : undefined} helped={!!game.helped} news={news} at={scene ? scene.i + 1 : ply} onGo={jump} onScene={watch}
                 learns={vs && !review && (moved && moved[0] !== moved[1] ? <p className="soft">Son niveau suit le tien : {moved[0]} → <b>{moved[1]}</b></p> : true)}
                 snares={vs && !review && !!game.aim?.length && <Snares aim={game.aim[0]} list={fate} lines={lines} all={judged} helped={!!game.helped} onScene={watch} />}
+                inquiry={inq.panel} results={inq.results && <Results list={inq.results} lines={lines} me={game.me} onScene={watch} onGo={jump} />}
                 names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', who] : [who, 'Toi']) : ['Blancs', 'Noirs']}
                 scene={scene && <Stage scene={scene} move={moves[scene.i]} me={moves[scene.i].color} onNext={(() => { const k = three(judged, lines, vs ? game.me : undefined).find((k) => k.x && k.i !== scene.i); return k && (() => watch(k.i, k.x!)) })()} set={(x) => { setScene(x); if (!x) setPly(sans.length) }}
                   onExplain={() => { setPly(scene.i + 1); setScene(undefined); setShown({ x: scene.x, track: 'punish', step: 0 }) }} />}>
@@ -460,7 +465,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
           </>
         )}
         </div>
-        <>
+        {!hide && <>
           <div className={'extra' + (more ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('.tools > *') || e.target === e.currentTarget) setMore(false) }}><div className="sheet">
             <button className="shut" onClick={() => setMore(false)}>Fermer</button>
             {facing && s.coach && <Ask to={game.bot ? 'l’ordinateur' : undefined} onAsk={request} ideas={sans.length < 2 ? ['Joue la française', 'Attaque-moi', 'Surprends-moi'] : game.bot ? ['Joue plus fort', 'Joue plus doucement', 'Attaque-moi'] : game.rated ? ['Joue la sicilienne', 'Je propose nulle'] : ['Qui est mieux ?', 'Quel est mon plan ?', 'Attaque-moi']} />}
@@ -469,7 +474,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
                 {sans.map((m, i) => (
                   <li key={i}>
                     {i % 2 === 0 && <span>{i / 2 + 1}.</span>}
-                    <button aria-current={i === ply - 1 || undefined} onClick={() => jump(i + 1)}>{french(m)}{s.coach && mark(judged[i])}</button>
+                    <button aria-current={i === ply - 1 || undefined} onClick={() => jump(i + 1)}>{french(m)}{s.coach && !hide && mark(judged[i])}</button>
                   </li>
                 ))}
               </ol>
@@ -482,7 +487,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
               {st.over && sans.length > 0 && <a className="button" href={`#libre=${encodeURIComponent(fen)}`}><Icon name="search" />Explorer</a>}
               {review && <button onClick={onClose}><Icon name="list" />Mes parties</button>}
             </div>
-            {s.bar !== 'off' && sans.length > 0 && vs && <details className="edge"><summary>Qui a l’avantage, et pourquoi ?</summary><Factors ev={ev} me={game.me} /></details>}
+            {s.bar !== 'off' && !hide && sans.length > 0 && vs && <details className="edge"><summary>Qui a l’avantage, et pourquoi ?</summary><Factors ev={ev} me={game.me} /></details>}
           </div></div>
           {sans.length > 0 && <div className="walk"><Steps at={ply} end={sans.length} go={jump} /></div>}
           {!review && !st.over && <Tools start={sans.length < 2} onQuit={quit}
@@ -492,7 +497,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
             {ply < sans.length && <button className="phone" onClick={() => setPly(ply + 1)}><Icon name="redo" />Avancer</button>}
             <button className="phone" aria-expanded={more} onClick={() => setMore(true)}><Icon name="more" />Plus</button>
           </Tools>}
-        </>
+        </>}
       </aside>
       {finale}
     </main></Versus>

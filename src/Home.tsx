@@ -1,3 +1,4 @@
+import { waiting } from './enquete'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { Landing } from './Landing'
@@ -36,12 +37,12 @@ function Week() {
 
 /** Trois petites choses à faire aujourd'hui. Le problème du jour montre sa vraie position. */
 function Today({ later }: { later: number }) {
-  const [p, setP] = useState<Puzzle>(), d = daySteps(), pl = plan(), at = p && new Chess(p.fen)
+  const [p, setP] = useState<Puzzle>(), d = daySteps(), pl = plan(), cold = waiting().length, at = p && new Chess(p.fen)
   useEffect(() => { fetchAll().then((l) => setP(daily(l)), () => {}) }, [])
   if (at) at.move(p!.moves[0])
   const steps = [
     [d.puzzle, '#problemes=jour', dailyName(), 'Le problème du jour'],
-    [d.lesson, pl || !d.lesson ? '#seance' : later ? '#apprendre=revoir' : '#apprendre', 'Ta séance', pl?.at && pl.at < pl.items.length ? `Exercice ${pl.at + 1} sur ${pl.items.length}` : slips().length ? '10 minutes, faites avec tes erreurs' : '10 minutes, à ton niveau'],
+    [d.lesson, pl || !d.lesson ? '#seance' : later ? '#apprendre=revoir' : '#apprendre', 'Ta séance', pl?.at && pl.at < pl.items.length ? `Exercice ${pl.at + 1} sur ${pl.items.length}` : cold ? `${cold} position${cold > 1 ? 's' : ''} de tes enquêtes à revoir` : slips().length ? '10 minutes, faites avec tes erreurs' : '10 minutes, à ton niveau'],
     [d.game, '#double', 'Une partie', 'Jouée jusqu’au bout']] as const, n = steps.filter((x) => x[0]).length
   return (
     <section className="today">

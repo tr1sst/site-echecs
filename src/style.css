@@ -1649,3 +1649,6 @@ nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .f
 .snares { display: grid; gap: 8px; justify-items: start } .snares h3 { margin: 0 }
 .stage.twin dd small { font-size: 15px; font-weight: 400; color: #c0c9cd; line-height: 1.4 }
 .snares.snares > button { background: #0b7d78; color: #fff; border: 0 }
+.clues { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .clues button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--fill); color: var(--text); font-weight: 500 }
+.clues button[aria-pressed=true] { border-color: #0b7d78 } .clues span { font-size: 15px; color: var(--soft) } .clues b { font-size: 20px } .clues em { font-style: normal; font-size: 15px; color: var(--soft) } .clues em.yes { color: var(--text); font-weight: 700 } .clues em.yes::before { content: '✓ ' }
+.found { margin: 0; font-size: 18px }

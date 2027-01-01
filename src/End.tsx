@@ -28,9 +28,9 @@ function Clip({ all, at, s, flipped }: { all: Judged[]; at: number; s: Settings;
 }
 
 /** Le menu de fin de partie, posé sur l'échiquier. */
-export function End({ title, why, share, elo, delta, all, total, me, s, flipped, won, onReview, onClose, children, bot, extra }: { bot?: boolean; extra?: ReactNode;
+export function End({ title, why, share, elo, delta, all, total, me, s, flipped, won, inquiry, onReview, onClose, children, bot, extra }: { bot?: boolean; extra?: ReactNode;
   title: string; why: string; share?: { sans: string[]; foe?: string }; elo?: number; delta?: number; all: Judged[]; total: number; me?: 'w' | 'b'; s: Settings; flipped: boolean; won?: boolean
-  onReview?: () => void; onClose: () => void; children: ReactNode
+  inquiry?: boolean; onReview?: () => void; onClose: () => void; children: ReactNode
 }) {
   const ready = all.filter((x) => x.verdict).length, done = ready === total && total > 0, mine = all.filter((x) => (!me || x.move.color === me) && x.verdict)
   const { best } = done ? moments(all, me) : { best: undefined }
@@ -54,7 +54,7 @@ export function End({ title, why, share, elo, delta, all, total, me, s, flipped,
         {best && <Clip all={all} at={best.i} s={s} flipped={flipped} />}
         {total > 0 && <Says mood={!done ? 'think' : won === false ? 'calm' : 'happy'}>{!done ? <>Je regarde ta partie… {ready} sur {total}</> : <>{me && <><strong>{bot && !won ? won === false ? 'La prochaine sera la bonne.' : 'Tu lui as tenu tête.' : bot ? 'Bien joué.' : line(won ? 'win' : won === false ? 'lose' : 'draw', total)}</strong> </>}{me ? strength(mine.map((x) => x.verdict!), streaks(mine).top) : 'Belle partie à tous les deux.'}</>}</Says>}
         {done && count.length > 0 && <ul className="counts">{count.map(([c, n]) => <li key={c}><span><Badge cat={c} /><b>{n}</b></span>{CATS[c].name}</li>)}</ul>}
-        {onReview && <button className="main big" onClick={onReview}>Voir le film de la partie</button>}
+        {onReview && <button className="main big" onClick={onReview}>{inquiry ? 'Mener l’enquête' : 'Voir le film de la partie'}</button>}
         <div className="row three">{children}</div>
         {kinds.length > 0 && <button className="link" onClick={() => setSharing(true)}>Partager en image</button>}
       </section>

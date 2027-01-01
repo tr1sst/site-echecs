@@ -141,20 +141,21 @@ export function Snares({ aim, list, lines, all, helped, onScene }: { aim: Cause;
 }
 
 /** Le bilan d'une partie : le film, trois moments, ce que ton double apprend. Tout le reste est replié. */
-export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, children }: {
+export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, inquiry, results, children }: {
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean; at: number
-  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; children?: ReactNode
+  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; /** L'enquête en cours : elle cache le bilan. */ inquiry?: ReactNode; results?: ReactNode; children?: ReactNode
 }) {
   const ready = all.filter((x) => x.verdict).length, done = ready === all.length, keys = useMemo(() => (done ? three(all, lines, me) : []), [done, all, me]) // eslint-disable-line
   const learned = useMemo(() => (done && learns && me ? lesson(causesOf(all, lines, me), all.length) : ''), [done]) // eslint-disable-line
+  if (inquiry) return <section className="review">{inquiry}</section>
   return (
     <section className="review">
       <Curve all={all} lines={lines} me={me} at={at} onGo={onGo} />
       {!done && <p className="soft">Je regarde ta partie : {ready} coups sur {all.length}</p>}
       {scene ?? children}
       {done && !scene && <>
-        <ul className="keys">{keys.map((k) => <li key={k.name}><button onClick={() => (k.x ? onScene(k.i, k.x) : onGo(k.i + 1))}>
-          <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>
+        {results ?? <ul className="keys">{keys.map((k) => <li key={k.name}><button onClick={() => (k.x ? onScene(k.i, k.x) : onGo(k.i + 1))}>
+          <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>}
         {snares}
         {learned && <div className="learned"><h3>Ton double apprend</h3><p>{learned}</p>{learns !== true && learns}</div>}
         <details className="all-of"><summary>Tout le détail</summary><Summary all={all} lines={lines} me={me} names={names} news={news} helped={helped} onGo={onGo} /></details>
