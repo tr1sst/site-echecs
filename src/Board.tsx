@@ -57,7 +57,7 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach, zones }: {
+export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, hold = 0, alive, teach, zones }: {
   /** Le jeu des pouvoirs : les seuls coups permis, les cases à toucher pour un pouvoir, et les pièces gelées ou protégées. */
   only?: Move[]; aim?: { at: Square[]; done: Square[]; onPick: (q: Square) => void }; wards?: { sq: Square; kind: 'gel' | 'garde' }[]
   /** Les cases dont parle le texte d'à côté, chacune avec sa couleur. */
@@ -70,6 +70,8 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
   alive?: Alive
   /** Le camp du joueur : ses coups peuvent être préparés pendant le tour adverse. */
   own?: 'w' | 'b'
+  /** Le temps, en ms, avant que parte un coup préparé. En Télépathie, il laisse à l'adversaire de quoi le deviner. */
+  hold?: number
   /** Posé à plat : les pièces noires regardent le joueur d'en face. */
   facing?: boolean
   fen: string; last?: Last; flipped: boolean; s: Settings
@@ -92,7 +94,8 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
   const [promo, setPromo] = useState<{ from: Square; to: Square }>()
   const [cur, setCur] = useState({ x: 4, y: 6 })
   /** Coups préparés pendant le tour adverse, dans l'ordre. Ils restent sur cet écran : l'adversaire n'en sait rien. */
-  const [ahead, setAhead] = useState<{ from: Square; to: Square }[]>([])
+  const [ahead, setAhead] = useState<{ from: Square; to: Square }[]>([]), now = useRef({ ahead, onMove })
+  now.current = { ahead, onMove }
   if (seen.fen !== fen) {
     setSeen({ fen, ...track(seen.pieces, g, last) })
     // Une pièce choisie pendant le tour adverse le reste, si elle est toujours là.
@@ -149,9 +152,15 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
     if (!own || g.isGameOver()) return setAhead([])
     if (!onMove || g.turn() !== own) return
     const [m, ...rest] = ahead
-    if (!g.moves({ square: m.from, verbose: true }).some((x) => x.to === m.to)) return setAhead([])
-    setAhead(rest); setSel(undefined); setSnap(m.to)
-    onMove({ ...m, promotion: g.get(m.from)?.type === 'p' && /[18]/.test(m.to) ? 'q' : undefined })
+    if (!(only ?? g.moves({ verbose: true })).some((x) => x.from === m.from && x.to === m.to)) return setAhead([])
+    const send = () => {
+      if (now.current.ahead[0] !== m) return // annulé entre-temps
+      setAhead(rest); setSel(undefined); setSnap(m.to)
+      now.current.onMove?.({ ...m, promotion: g.get(m.from)?.type === 'p' && /[18]/.test(m.to) ? 'q' : undefined })
+    }
+    if (!hold) return send()
+    const t = setTimeout(send, hold)
+    return () => clearTimeout(t)
   }, [fen, !onMove, own]) // eslint-disable-line
   const go = (to: Square) => {
     const m = targets.get(to)!
@@ -162,7 +171,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
     if (aim) { if (aim.at.includes(q)) aim.onPick(q); return }
     if (targets.has(q)) return go(q)
     if (soon.has(q)) return plan(q)
-    if (ahead.length && !ready(q)) { setAhead([]); setSel(undefined); return }
+    if (ahead.length && !ready(q) && !mine(q)) { setAhead([]); setSel(undefined); return }
     setSel((ready(q) || visible(q)) && q !== sel ? q : undefined)
   }
   const point = (e: PointerEvent) => {
@@ -182,6 +191,8 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
     }
     if (!e.button && (arrows.length || reds.length)) { setArrows([]); setReds([]) }
     if ((!onMove && !peek && !aim) || promo || e.button || !e.isPrimary) return
+    // À son tour, toucher l'échiquier reprend la main sur un coup préparé pas encore parti.
+    if (ahead.length && !early) setAhead([])
     const p = point(e), q = square(p)
     if (!q) return
     if (aim) return press(q)

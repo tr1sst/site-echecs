@@ -6,7 +6,7 @@ export type Kind = 'tele' | 'pouvoirs'
 /** Les deux vrais jeux. En ligne ou contre ton double, jamais classés. */
 export const GAMES: Record<Kind, { name: string; page: string; lead: string; pace: string; how: string[] }> = {
   tele: { name: 'Télépathie', page: 'telepathie', lead: 'Devine le coup de l’autre avant qu’il le joue.', pace: '5 minutes chacun',
-    how: ['Pendant que l’adversaire réfléchit, joue à sa place le coup que tu devines.', 'S’il le joue vraiment : tu l’as lu, et tu gagnes 5 secondes.', 'Lui aussi essaie de te lire. Surprends-le.'] },
+    how: ['Pendant que l’adversaire réfléchit, joue à sa place le coup que tu devines.', 'S’il le joue vraiment : tu l’as lu, et tu gagnes 5 secondes.', 'Lui aussi essaie de te lire. Un coup préparé à l’avance part donc après 2 secondes, pour lui laisser sa chance.'] },
   pouvoirs: { name: 'Pouvoirs', page: 'pouvoirs', lead: 'De vrais échecs, et trois pouvoirs à placer au bon moment.', pace: '10 minutes chacun',
     how: [`Choisis un pouvoir au départ, puis un autre après ${ROUNDS.w[1]} et ${ROUNDS.w[2]} coups. Les deux joueurs ont les mêmes choix.`, `Ils s’ouvrent après ${CALM.w} coups, et chacun ne sert qu’une fois.`, 'Un pouvoir ne met jamais le roi en échec, et ne prend jamais une dame ni une tour. Le mat, c’est à toi de le trouver.'] },
 }

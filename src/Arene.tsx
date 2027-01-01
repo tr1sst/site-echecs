@@ -81,7 +81,7 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
   return <>
     <div className="table">
       {top}<Row s={game} c={flipped === (me === 'b') ? foe : me} />
-      <Board fen={game.fen} last={moved} flipped={flipped} s={s} only={legal} wards={wards} peek={active ? 'all' : undefined}
+      <Board fen={game.fen} last={moved} flipped={flipped} s={s} only={legal} own={active ? me : undefined} wards={wards} peek={active ? 'all' : undefined}
         aim={cast && { at: [...new Set(next!.map((w) => w[cast.at.length]))], done: cast.at, onPick: aim }} onMove={mine && !choose && !cast ? (m) => onAct({ t: 'move', from: m.from, to: m.to, promotion: m.promotion }) : undefined} />
       {flash && <div key={flash.n} className={'lecture pouvoir' + (flash.mine ? '' : ' subi')} role="status"><b>{POWERS[flash.k].name}</b><span>{DONE[flash.k]}</span></div>}
       {bottom}<Row s={game} c={flipped === (me === 'b') ? me : foe} on={cast?.k} busy={!active} onPick={flipped === (me === 'b') ? start : undefined} />

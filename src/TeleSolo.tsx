@@ -52,7 +52,7 @@ export function TeleSolo({ s }: { s: Settings }) {
       <Bar title="Télépathie" sub="Entraînement" />
       <div className="table">
         <Seat s={s} side={foe} moves={moves} name={DOUBLE} face={<Face />} sub={n ? `${theirs} lu${theirs > 1 ? 's' : ''}` : undefined} />
-        <Board fen={g.fen()} last={last} flipped={me === 'b'} s={s} peek="all" arrow={his && guess?.n === n ? { from: guess.from as Move['from'], to: guess.to as Move['to'], bad: false } : undefined}
+        <Board fen={g.fen()} last={last} flipped={me === 'b'} s={s} peek="all" own={over ? undefined : me} hold={forced ? 0 : 2000} arrow={his && guess?.n === n ? { from: guess.from as Move['from'], to: guess.to as Move['to'], bad: false } : undefined}
           onMove={over ? undefined : his ? (forced ? undefined : (m) => setGuess({ n, ...m })) : (m) => add(m, 'moi')} />
         {flash && <div key={flash.n} className={'lecture' + (flash.mine ? '' : ' subi')} role="status"><b>{flash.mine ? 'Lu !' : 'Il t’a lu'}</b></div>}
         <Seat s={s} side={me} moves={moves} name={self.name} flag={self.flag} sub={n ? `${mine} lu${mine > 1 ? 's' : ''}` : undefined} />

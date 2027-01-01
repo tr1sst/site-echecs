@@ -417,7 +417,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
       <div className="table">
         {player(flipped ? 'w' : 'b')}
         <Board fen={last?.after ?? new Chess().fen()} last={last} flipped={flipped} s={s}
-          peek={active && live ? mine : undefined} own={active && live && !tele && !g.days ? mine : undefined} arrow={guessing && guess?.n === sans.length ? { from: guess.from, to: guess.to, bad: false } : undefined}
+          peek={active && live ? mine : undefined} own={active && live ? mine : undefined} hold={tele && !forced && left(mine) > 15_000 ? 2000 : 0} arrow={guessing && guess?.n === sans.length ? { from: guess.from, to: guess.to, bad: false } : undefined}
           onMove={guessing ? (m) => {
             const n = sans.length
             setGuess({ n, from: m.from, to: m.to })
@@ -435,6 +435,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
           {!active ? outcome(g, mine) : !live ? `Coup ${at} sur ${sans.length}` : turn === mine ? `À toi de jouer${chess.isCheck() ? ' : échec au roi' : ''}` : guessing ? (guess?.n === sans.length ? 'Prédiction gardée secrète' : 'Que va-t-il jouer ?') : tele ? 'Un seul coup possible' : 'À ton adversaire'}
         </p>
         {guessing && g.moves.length < 3 && <p className="soft aide">Joue son coup à sa place, sur l’échiquier. Tu peux changer d’avis tant qu’il n’a pas joué.</p>}
+        {!!g.days && active && live && turn !== mine && <p className="soft">Tu peux préparer ton coup. Il part tout seul tant que cette page reste ouverte.</p>}
         <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? 'Télépathie, 5 minutes chacun' : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
