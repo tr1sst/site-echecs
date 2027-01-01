@@ -14,9 +14,14 @@ const SIGNS: Record<Power, string> = {
 }
 export const Sign = ({ k }: { k: Power }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={SIGNS[k]} /></svg>
 
-const Mystery = () => <b className="what" aria-hidden>?</b>
+/** Ce qui vient de se passer, dit de la même façon aux deux joueurs. */
+const DONE: Record<Power, string> = {
+  double: 'Deux coups d’affilée, sans prendre.', swap: 'Deux pièces du même camp changent de place.', warp: 'Une pièce saute sur une case vide de sa moitié.', back: 'Un cavalier ou un fou perdu revient chez lui.',
+  ghost: 'Une pièce en traverse une autre de son camp.', hop: 'Une pièce bouge comme un cavalier.', shield: 'Une pièce ne peut pas être prise au prochain coup.', freeze: 'Une pièce ne peut pas bouger au prochain coup.',
+  knight: 'Un pion devient un cavalier.', turn: 'Un pion change de camp.', charge: 'Un pion avance jusqu’à trois cases d’un coup.', recall: 'Une pièce est renvoyée à sa case de départ.',
+}
 
-/** Les pouvoirs d'un joueur. Une carte reste mystère jusqu'à ce qu'elle soit jouée ; ensuite, la toucher rappelle ce qu'elle a fait. */
+/** Les pouvoirs d'un joueur : prêts, déjà servis, ou encore à venir. */
 function Row({ s, c, on, busy, onPick }: { s: State; c: 'w' | 'b'; on?: Power; busy?: boolean; onPick?: (k: Power) => void }) {
   const [look, setLook] = useState<Power>()
   useEffect(() => { if (look) { const t = setTimeout(() => setLook(undefined), 4000); return () => clearTimeout(t) } }, [look])
@@ -25,8 +30,8 @@ function Row({ s, c, on, busy, onPick }: { s: State; c: 'w' | 'b'; on?: Power; b
       {ROUNDS[c].map((n, i) => {
         const k = s.picks[c][i]
         if (!k) return <span key={i} className="slot">{n ? <>{onPick ? 'Après ' : ''}{n} coups</> : 'Au choix'}</span>
-        if (s.used[c].includes(k)) return <button key={i} className="slot used" aria-label={`${POWERS[k].name}, déjà joué. ${POWERS[k].text}`} onClick={() => setLook(look === k ? undefined : k)}><Sign k={k} /><span>{POWERS[k].name}</span></button>
-        return onPick ? <button key={i} className="slot" aria-pressed={on === k} disabled={busy} aria-label={`Jouer le pouvoir mystère ${i + 1}`} onClick={() => onPick(k)}><Mystery /><span>Mystère</span></button> : <span key={i} className="slot card"><Mystery /><span>Mystère</span></span>
+        const used = s.used[c].includes(k)
+        return <button key={i} className={'slot' + (used ? ' used' : '')} aria-pressed={on === k} disabled={onPick && (used || busy)} title={POWERS[k].text} aria-label={`${POWERS[k].name}${used ? ', déjà utilisé' : ''}. ${POWERS[k].text}`} onClick={() => (onPick ? onPick(k) : setLook(look === k ? undefined : k))}><Sign k={k} /><span>{POWERS[k].name}</span></button>
       })}
       {look && <p className="look" role="status"><strong>{POWERS[look].name}</strong> {POWERS[look].text}</p>}
     </div>
@@ -45,15 +50,15 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
   const start = (k: Power) => {
     setNote('')
     if (cast?.k === k) return setCast(undefined)
-    if (game.n[me] < CALM[me]) return setNote(`Les pouvoirs s’ouvrent après ${CALM[me]} coups.`)
-    if (!mine) return setNote('Attends ton tour.')
+    if (game.n[me] < CALM[me]) return setNote(`${POWERS[k].text} Les pouvoirs s’ouvrent après ${CALM[me]} coups.`)
+    if (!mine) return setNote(`${POWERS[k].text} Attends ton tour.`)
     if (!mayCast(game, me)) return setNote(choose ? 'Choisis d’abord ton nouveau pouvoir.' : 'Un seul pouvoir par tour.')
-    if (!ways(game, k).length) return setNote('Ce pouvoir ne peut rien faire pour l’instant. Réessaie plus tard.')
+    if (!ways(game, k).length) return setNote(`${POWERS[k].text} Rien à faire avec lui pour l’instant.`)
     setCast({ k, at: [] })
   }
   const aim = (q: Square) => {
     const at = [...cast!.at, q]
-    if (at.length < POWERS[cast!.k].steps) return setCast({ k: cast!.k, at })
+    if (at.length < POWERS[cast!.k].steps.length) return setCast({ k: cast!.k, at })
     const w = all.find((x) => x.join() === at.join())!
     setCast(undefined); onAct({ t: 'power', k: cast!.k, at: cast!.k === 'swap' ? [...w].sort((a, b) => +a[1] - +b[1] || a.charCodeAt(0) - b.charCodeAt(0)) : w })
   }
@@ -67,8 +72,8 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
     if (s.sound) play(game.over || /#/.test(x.san ?? '') ? 'end' : /\+/.test(x.san ?? '') ? 'check' : x.k || /x/.test(x.san ?? '') ? 'capture' : 'move')
     if (p && p.by !== me && s.buzz) buzz('capture')
   }, [n]) // eslint-disable-line
-  useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(undefined), 3400); return () => clearTimeout(t) } }, [flash])
-  const moved = last?.from && last.to ? { from: last.from, to: last.to } : undefined, step = cast && (cast.at.length ? 'Et maintenant, une autre case.' : 'Touche une case allumée, et découvre ton pouvoir.'), check = new Chess(game.fen, { skipValidation: true }).isCheck()
+  useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(undefined), 2800); return () => clearTimeout(t) } }, [flash])
+  const moved = last?.from && last.to ? { from: last.from, to: last.to } : undefined, step = cast && POWERS[cast.k].steps[cast.at.length], check = new Chess(game.fen, { skipValidation: true }).isCheck()
   const wards = [...(game.guard ? [{ sq: game.guard.sq, kind: 'garde' as const }] : []), ...(game.ice ? [{ sq: game.ice.sq, kind: 'gel' as const }] : [])]
   // Un tour par case : un gel, un bouclier ou un renvoi se lit avec le coup qui le suit.
   const turns: State['log'][] = []
@@ -78,18 +83,17 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
       {top}<Row s={game} c={flipped === (me === 'b') ? foe : me} />
       <Board fen={game.fen} last={moved} flipped={flipped} s={s} only={legal} wards={wards} peek={active ? 'all' : undefined}
         aim={cast && { at: [...new Set(next!.map((w) => w[cast.at.length]))], done: cast.at, onPick: aim }} onMove={mine && !choose && !cast ? (m) => onAct({ t: 'move', from: m.from, to: m.to, promotion: m.promotion }) : undefined} />
-      {flash && <div key={flash.n} className={'lecture pouvoir' + (flash.mine ? '' : ' subi')} role="status"><b>{POWERS[flash.k].name}</b><span>{POWERS[flash.k].text}</span></div>}
+      {flash && <div key={flash.n} className={'lecture pouvoir' + (flash.mine ? '' : ' subi')} role="status"><b>{POWERS[flash.k].name}</b><span>{DONE[flash.k]}</span></div>}
       {bottom}<Row s={game} c={flipped === (me === 'b') ? me : foe} on={cast?.k} busy={!active} onPick={flipped === (me === 'b') ? start : undefined} />
     </div>
     <aside>
       {choose ? (
         <section className="pick" aria-label="Choisis un pouvoir">
           <h2>{game.picks[me].length ? 'Un nouveau pouvoir' : 'Ton premier pouvoir'}</h2>
-          <p className="soft">Tu sauras ce qu’il fait en le jouant.</p>
-          <div>{choose.map((k, i) => <button key={k} aria-label={`Carte mystère ${i + 1}`} onClick={() => onAct({ t: 'pick', k })}><Mystery /></button>)}</div>
+          {choose.map((k) => <button key={k} onClick={() => onAct({ t: 'pick', k })}><Sign k={k} /><span><strong>{POWERS[k].name}</strong><small>{POWERS[k].text}</small></span></button>)}
         </section>
       ) : <p className="status" role="status">{status ?? (cast ? step : !ready(game) ? 'Ton adversaire choisit son pouvoir.' : mine ? `À toi de jouer${check ? ' : échec au roi' : ''}` : 'À ton adversaire')}</p>}
-      {cast && <div className="row"><button onClick={() => setCast(undefined)}>Garder ce pouvoir</button></div>}
+      {cast && <><p>{POWERS[cast.k].text}</p><div className="row"><button onClick={() => setCast(undefined)}>Garder ce pouvoir</button></div></>}
       {note && <p role="status">{note}</p>}
       {over}
       {n > 0 && <ol className="moves">{turns.map((l, i) => <li key={i} className={l.some((x) => x.k) ? 'power' : ''}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button tabIndex={-1}>{l.map((x) => (x.k ? POWERS[x.k].name : french(x.san!))).join(', ')}</button></li>)}</ol>}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { GAMES, How, type Kind } from './Jeux'
+import { AllPowers, GAMES, How, type Kind } from './Jeux'
 import { ask } from './server'
 
 /** Trouver un adversaire pour l'un des deux jeux. `quick` : la recherche démarre tout de suite, une fois. */
@@ -29,6 +29,7 @@ export function Salon({ kind, quick, onQuick, onGame }: { kind: Kind; quick?: bo
   return (
     <section>
       <How kind={kind} />
+      {kind === 'pouvoirs' && <AllPowers />}
       <p className="soft">{G.pace}. Rien n’est classé, ton Elo ne bouge pas.</p>
       <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>
       <div className="row"><button onClick={() => ask('invite', { mode: kind }).then((r) => onGame(r.id!), (e) => setNote(e.message))}>Inviter un ami</button>{alone}</div>

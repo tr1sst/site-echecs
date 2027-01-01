@@ -1,22 +1,21 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'npm:chess.js@1.4.0'
 
-/** `text` : ce qu'on découvre une fois le pouvoir joué, par l'un ou par l'autre. `steps` : le nombre de cases à toucher. */
 /** Le jeu des pouvoirs : de vrais échecs, et trois pouvoirs par joueur, qui servent une fois chacun.
  *  Le même code sert sur le site et sur le serveur, qui vérifie chaque action. Un pouvoir ne fait jamais échec et ne prend jamais une dame ni une tour. */
 export const POWERS = {
-  double: { name: 'Double pas', text: 'Deux coups d’affilée, sans prendre.', steps: 4 },
-  swap: { name: 'Échange', text: 'Deux pièces du même camp changent de place.', steps: 2 },
-  warp: { name: 'Téléportation', text: 'Une pièce saute sur une case vide de sa moitié.', steps: 2 },
-  back: { name: 'Retour', text: 'Un cavalier ou un fou perdu revient chez lui.', steps: 1 },
-  ghost: { name: 'Fantôme', text: 'Une dame, une tour ou un fou traverse une pièce de son camp.', steps: 2 },
-  hop: { name: 'Cavalerie', text: 'Une pièce bouge comme un cavalier.', steps: 2 },
-  shield: { name: 'Bouclier', text: 'Cette pièce ne peut pas être prise au prochain coup.', steps: 1 },
-  freeze: { name: 'Gel', text: 'Cette pièce ne peut pas bouger au prochain coup.', steps: 1 },
-  knight: { name: 'Adoubement', text: 'Un pion devient un cavalier.', steps: 1 },
-  turn: { name: 'Trahison', text: 'Un pion change de camp.', steps: 1 },
-  charge: { name: 'Sprint', text: 'Un pion avance jusqu’à trois cases d’un coup.', steps: 2 },
-  recall: { name: 'Renvoi', text: 'Un cavalier, un fou ou une tour est renvoyé à sa case de départ.', steps: 1 },
-} satisfies Record<string, { name: string; text: string; steps: number }>
+  double: { name: 'Double pas', text: 'Joue deux coups d’affilée, sans prendre.', steps: ['Ta première pièce', 'Où va-t-elle ?', 'Ta deuxième pièce', 'Où va-t-elle ?'] },
+  swap: { name: 'Échange', text: 'Deux de tes pièces changent de place.', steps: ['La première pièce', 'La deuxième'] },
+  warp: { name: 'Téléportation', text: 'Une de tes pièces saute sur une case vide de ta moitié.', steps: ['La pièce à déplacer', 'Sa nouvelle case'] },
+  back: { name: 'Retour', text: 'Un cavalier ou un fou perdu revient chez lui.', steps: ['Où revient-il ?'] },
+  ghost: { name: 'Fantôme', text: 'Ta dame, ta tour ou ton fou traverse une de tes pièces.', steps: ['La pièce qui traverse', 'Où va-t-elle ?'] },
+  hop: { name: 'Cavalerie', text: 'Une de tes pièces bouge comme un cavalier.', steps: ['La pièce qui saute', 'Où va-t-elle ?'] },
+  shield: { name: 'Bouclier', text: 'Ta pièce ne peut pas être prise au prochain coup. Tu joues juste après.', steps: ['La pièce à protéger'] },
+  freeze: { name: 'Gel', text: 'Une pièce adverse ne peut pas bouger au prochain coup. Tu joues juste après.', steps: ['La pièce à geler'] },
+  knight: { name: 'Adoubement', text: 'Un de tes pions devient un cavalier.', steps: ['Le pion à transformer'] },
+  turn: { name: 'Trahison', text: 'Un pion adverse passe dans ton camp. Il faut avoir déjà perdu un pion.', steps: ['Le pion qui trahit'] },
+  charge: { name: 'Sprint', text: 'Un de tes pions avance jusqu’à trois cases, sans aller au bout.', steps: ['Le pion qui court', 'Où s’arrête-t-il ?'] },
+  recall: { name: 'Renvoi', text: 'Un cavalier, un fou ou une tour adverse rentre à sa case de départ. Tu joues juste après.', steps: ['La pièce à renvoyer'] },
+} satisfies Record<string, { name: string; text: string; steps: string[] }>
 export type Power = keyof typeof POWERS
 type Two<T> = Record<Color, T>
 export type State = {
@@ -72,7 +71,7 @@ type Cast = { fen: string; free?: 'guard' | 'ice' | 'again'; from?: Square; to?:
 const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]], LINE = [[1, 0], [-1, 0], [0, 1], [0, -1]], HOP = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]
 /** Ce que fait un pouvoir sur ces cases, ou rien si ce n'est pas permis. */
 export function cast(s: State, k: Power, at: Square[]): Cast | undefined {
-  if (at.length !== POWERS[k].steps || at.some((q) => !SQUARES.includes(q))) return
+  if (at.length !== POWERS[k].steps.length || at.some((q) => !SQUARES.includes(q))) return
   const by = turnOf(s), foe = other(by), g = load(s.fen), [a, b] = at, p = a && g.get(a), q = b && g.get(b), mine = p?.color === by, half = (x: Square) => (by === 'w' ? rank(x) < 5 : rank(x) > 4)
   const end = (x: Omit<Cast, 'fen'> = {}): Cast | undefined => { const fen = seal(g, by); return fen ? { fen, ...x } : undefined }
   const slide = (): Cast | undefined => { if (q && (q.color === by || 'kqr'.includes(q.type) || held(s, by, b))) return; g.remove(a); g.remove(b); g.put(p!, b); return end({ from: a, to: b, took: q?.type }) }
