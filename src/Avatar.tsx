@@ -1,32 +1,8 @@
 import { useEffect, useState } from 'react'
-import { shrink } from './photo'
-import { save } from './settings'
-import { ask, server, type Profile } from './server'
+import { ask } from './server'
 
 /** Photo de profil, ou l'initiale du pseudo. */
 export const Avatar = ({ src, name }: { src?: string | null; name: string }) => <span className="avatar" aria-hidden>{src ? <img src={src} alt="" /> : name[0]?.toUpperCase()}</span>
-
-export function Photo({ me, onDone }: { me: Profile; onDone: () => void }) {
-  const [wait, setWait] = useState<string>(), [note, setNote] = useState('')
-  const read = () => void server!.from('photos').select('image').eq('id', me.id).maybeSingle().then(({ data }) => setWait(data?.image))
-  useEffect(read, [me.id]) // eslint-disable-line
-  const pick = async (f?: File) => {
-    if (!f) return
-    setNote('')
-    let image = ''
-    try { image = await shrink(f) } catch { return setNote('Ce fichier n’est pas une image lisible.') }
-    try { await ask('avatar', { image }); save('photo', image); read() } catch (e) { setNote((e as Error).message) }
-  }
-  return (
-    <div className="photo">
-      <Avatar src={wait ?? me.avatar} name={me.pseudo} />
-      <div><label className="button">{me.avatar || wait ? 'Changer de photo' : 'Ajouter une photo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} /></label>
-        {(me.avatar || wait) && <button className="link" onClick={() => void ask('avatar-remove').then(() => { setWait(undefined); onDone() }, (e) => setNote(e.message))}>Retirer</button>}
-        <p className="soft">{wait ? 'En attente de vérification : les autres joueurs ne la voient pas encore.' : 'Chaque photo est vérifiée avant d’être visible. Une photo choquante entraîne un bannissement.'}</p>
-        {note && <p role="alert">{note}</p>}</div>
-    </div>
-  )
-}
 
 type Pending = { id: string; image: string; p: { pseudo: string } }
 /** Page de l'administrateur : une photo n'est publique qu'après son accord. */

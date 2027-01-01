@@ -69,6 +69,7 @@ function Cap({ ok, name }: { ok: boolean; name: string }) {
 function Home() {
   const all = useMemo(units, []), flat = all.flatMap((u) => u.nodes), first = flat.find((n) => !n.ok) ?? flat[0]
   const [pick, setPick] = useState(first.id), [list, setList] = useState(false), later = due().length, sel = flat.find((n) => n.id === pick)!, tint = all.find((u) => u.nodes.includes(sel))!.color
+  const [open, setOpen] = useState(() => all.findIndex((u) => u.nodes.includes(first))), trail = useRef<HTMLDivElement>(null)
   useEffect(() => { document.querySelector('.trail .next')?.scrollIntoView({ block: 'center' }) }, [list])
   return (
     <main className="course" style={{ '--c': tint } as React.CSSProperties}>
@@ -83,15 +84,15 @@ function Home() {
         <p className="soft score">{flat.filter((n) => n.ok).length} étapes sur {flat.length}</p>
         <div className="beside">
           {later > 0 && <a href="#apprendre=revoir"><Icon name="undo" />Réviser ({later})</a>}
-          <a href="#apprendre=ouvertures"><Icon name="fork" />Ouvertures</a><a href="#apprendre=finales"><Icon name="cup" />Finales</a><a href="#regles=defi"><Icon name="rules" />Défi des règles</a><a href="#apprendre=miennes"><Icon name="friend" />Leçons des joueurs</a>
+          <a href="#regles=defi"><Icon name="rules" />Défi des règles</a><a href="#apprendre=miennes"><Icon name="friend" />Leçons des joueurs</a>
         </div>
       </div>
-      <div className="trail">{all.map((u, k) => {
+      <div className="trail" ref={trail}>{all.map((u, k) => {
         const over = u.nodes.filter((n) => n.ok).length
         return (
-          <section key={u.name} style={{ '--c': u.color } as React.CSSProperties}>
-            <header><small>Chapitre {k + 1}</small><h2>{u.name}</h2><p>{u.text}</p><b>{over} / {u.nodes.length}</b><progress value={over} max={u.nodes.length} aria-label="Avancement du chapitre" /></header>
-            {list ? <Path list={u.nodes.map((n) => ({ href: n.href, name: n.name, ok: n.ok }))} /> : (
+          <section key={u.name} className={open === k ? 'open' : ''} style={{ '--c': u.color } as React.CSSProperties}>
+            <header><small>Chapitre {k + 1}</small><h2><button aria-expanded={open === k} onClick={() => { setOpen(open === k ? -1 : k); requestAnimationFrame(() => trail.current?.children[k]?.scrollIntoView({ block: 'start' })) }}>{u.name}</button></h2>{open === k && <p>{u.text}</p>}<b>{over} / {u.nodes.length}</b><progress value={over} max={u.nodes.length} aria-label="Avancement du chapitre" /></header>
+            {open !== k ? null : list ? <Path list={u.nodes.map((n) => ({ href: n.href, name: n.name, ok: n.ok }))} /> : (
               <ol>{u.nodes.map((n, i) => {
                 const x = SIDE[i % 4]
                 return (

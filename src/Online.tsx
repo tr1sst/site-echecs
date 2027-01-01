@@ -11,7 +11,7 @@ import { load, save, type Settings } from './settings'
 import { lock } from './lock'
 import { Friends } from './Friends'
 import { Cups } from './Cups'
-import { Avatar, Photo } from './Avatar'
+import { Avatar } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
 import { lean, playedToday } from './player'
@@ -75,7 +75,7 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
       <h1>{view ? TITLE[view] : admin ? 'À vérifier' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} refresh={refresh} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -163,14 +163,13 @@ function NewProfile({ onDone }: { onDone: () => void }) {
 
 type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' }
 
-function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean; refresh: () => void }) {
+function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean }) {
   const [c, setC] = useState<Pace>(() => ({ base: 600, inc: 0, rated: true, color: '?', ...load<Partial<Pace>>('rythme', {}) }))
   const { base, inc, rated, color } = c
   const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
   const [seeking, setSeeking] = useState(!!fast)
   useEffect(onFast, []) // eslint-disable-line
   const [note, setNote] = useState('')
-  const [sure, setSure] = useState(false)
   useEffect(() => {
     if (!seeking) return
     if (!fast) lean(rated)
@@ -214,18 +213,8 @@ function Lobby({ me, onGame, social, refresh, fast, onFast }: { fast?: boolean; 
         <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
         <Blocked />
       </>} /> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
-      {!social && <div className="row"><a className="button" href="#telepathie">Télépathie</a><a className="button" href="#lentes">Parties lentes</a><a className="button" href="#clubs">Clubs</a><a className="button" href="#tournois">Tournois</a></div>}
-      {!social && <Photo me={me} onDone={refresh} />}
-      {!social && (
-        <div className="row quietly">
-          {me.admin && <a href="#photos">À vérifier</a>}
-          <button className="link" onClick={() => void db.auth.signOut()}>Se déconnecter</button>
-          <button className="link" onBlur={() => setSure(false)} onClick={() => {
-            if (!sure) return setSure(true)
-            ask('delete').then(() => { for (const k of ['compte', 'pseudo', 'sync']) localStorage.removeItem(k); location.reload() }, (e) => setNote(message(e)))
-          }}>{sure ? 'Effacer définitivement mon compte ?' : 'Supprimer mon compte'}</button>
-        </div>
-      )}
+      {!social && <div className="row"><a className="button" href="#tournois">Tournois</a><a className="button" href="#lentes">Parties lentes</a></div>}
+      {!social && me.admin && <p><a href="#photos">À vérifier</a></p>}
     </section>
   )
 }

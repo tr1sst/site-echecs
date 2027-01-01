@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { Editor, Free } from './Free'
 import { Home } from './Home'
 import { Jeu, Jeux } from './Jeux'
-import { DUELS, GAMES, SOLOS, type Kind } from './catalogue'
+import { DUELS, GAMES, type Kind } from './catalogue'
 import { Options } from './Options'
 import { Menu } from './Menu'
 import { Play } from './Play'
@@ -24,7 +24,6 @@ const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
 const Watch = lazy(() => import('./Watch').then((m) => ({ default: m.Watch })))
 const Duel = lazy(() => import('./Duel').then((m) => ({ default: m.Duel })))
-const Solo = lazy(() => import('./Duel').then((m) => ({ default: m.Solo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
@@ -94,7 +93,7 @@ function App() {
       : at === '#trophees' ? <Trophies />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
-      : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : SOLOS.includes(id as Kind) ? <Solo key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
+      : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
       : here === '#jeu' || here === '#jeux' ? <Jeux />
       : at === '#libre' || (at === '#analyse' && !id) ? <Free key={id} s={s} set={set} start={start} />
       : at === '#editeur' ? <Editor key={id} s={s} start={start} />

@@ -1,6 +1,6 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Board, Marks } from './Board'
+import { Board } from './Board'
 import { Says } from './Reflet'
 import { Engine } from './engine'
 import { better, GAMES, record, type Kind } from './catalogue'
@@ -17,9 +17,7 @@ const shuffle = () => {
 }
 const STARTS: Record<string, () => string> = {
   pions: () => '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1',
-  cavalerie: () => 'nn2k1nn/1pppppp1/8/8/8/8/1PPPPPP1/NN2K1NN w - - 0 1',
   melange: shuffle,
-  sansdame: () => 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
 }
 
 /** Une partie entière contre ton double, avec un départ inhabituel. */
@@ -59,44 +57,6 @@ export function Duel({ s, kind }: { s: Settings; kind: Kind }) {
           {!over && turn && sans.length > 1 && <button onClick={() => setSans(sans.slice(0, -2))}>Annuler le coup</button>}
         </div>
         {n > 0 && <p className="soft">{n} victoire{n > 1 && 's'} à ce jeu</p>}
-        {back}
-      </aside>
-    </main>
-  )
-}
-
-const xy = (i: number) => [i % 8, i >> 3]
-const jump = (a: number, b: number) => { const [x, y] = xy(a), [u, v] = xy(b); return Math.abs((x - u) * (y - v)) === 2 }
-const clash = (a: number, b: number) => { const [x, y] = xy(a), [u, v] = xy(b); return a !== b && (x === u || y === v || Math.abs(x - u) === Math.abs(y - v)) }
-const name = (i: number) => 'abcdefgh'[i % 8] + (8 - (i >> 3))
-
-/** Casse-têtes sur un échiquier vide : le tour du cavalier et les huit dames. */
-export function Solo({ s, kind }: { s: Settings; kind: Kind }) {
-  const tour = kind === 'tour', [path, setPath] = useState<number[]>([]), at = path.at(-1)
-  const can = (i: number) => tour ? !path.includes(i) && (at === undefined || jump(at, i)) : path.includes(i) || path.length < 8
-  const bad = tour ? [] : path.filter((a) => path.some((b) => clash(a, b)))
-  const left = tour ? [...Array(64).keys()].filter(can).length : 0
-  const done = tour ? path.length === 64 : path.length === 8 && !bad.length, stuck = tour && !done && path.length > 0 && !left
-  const score = tour ? path.length : path.length - bad.length
-  useEffect(() => { better(kind, score) }, [score]) // eslint-disable-line
-  const tap = (i: number) => {
-    if (!can(i) || done) return
-    if (s.sound) play('move')
-    setPath(!tour && path.includes(i) ? path.filter((x) => x !== i) : [...path, i])
-  }
-  return (
-    <main className="play nobar">
-      <div className={'board solo ' + s.mat}>{[...Array(64).keys()].map((i) => {
-        const seen = path.includes(i), on = tour ? i === at : seen
-        return <button key={i} aria-label={name(i) + (on ? (tour ? ', cavalier' : ', dame') : seen ? ', visitée' : '')} className={((i % 8) + (i >> 3)) % 2 ? 'dark' : ''} onClick={() => tap(i)}>
-          {on ? <img className={bad.includes(i) ? 'bad' : ''} src={`/pieces/${s.pieces}/w${tour ? 'N' : 'Q'}.svg`} alt="" /> : seen ? <i>{path.indexOf(i) + 1}</i> : tour && at !== undefined && can(i) && <b />}
-        </button>
-      })}<Marks reset={kind} /></div>
-      <aside>
-        <h1>{GAMES[kind].name}</h1>
-        <Says mood={done ? 'wow' : stuck || bad.length ? 'think' : 'calm'}><p role="status">{done ? 'Tu as réussi ! Très peu de joueurs vont jusqu’au bout.' : stuck ? 'Plus aucune case libre à portée. Annule quelques sauts : les coins se visitent tôt.' : bad.length ? 'Les dames marquées en rouge s’attaquent.' : path.length ? (tour ? 'Vise d’abord les cases qui ont le moins de sorties.' : 'Continue, aucune ne s’attaque.') : GAMES[kind].how}</p></Says>
-        <p className="tally"><span>{tour ? 'Cases' : 'Dames'} <b>{path.length} / {tour ? 64 : 8}</b></span>{tour && record(kind) > 0 && <span>Record <b>{Math.max(record(kind), score)}</b></span>}</p>
-        {path.length > 0 && <div className="row"><button onClick={() => setPath(path.slice(0, -1))}>Annuler</button><button onClick={() => setPath([])}>Recommencer</button></div>}
         {back}
       </aside>
     </main>

@@ -1618,3 +1618,31 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 .feuille .grain { background: linear-gradient(118deg, #ffe9a800 20%, #fff3c9b3 34%, #c9921f59 47%, #ffe9a800 60%, #fff0b880 78%, #a8741a4d 92%), #d9a93833; mix-blend-mode: hard-light }
 .nacre .grain { background: conic-gradient(from 40deg at 30% 35%, #ffd9ec73, #d3e9ff80, #d8ffe973, #fff6d073, #ead9ff80, #ffd9ec73); mix-blend-mode: soft-light; opacity: 1 }
 @media (max-width: 820px) { .play .aide { display: none } }
+
+/* Rangement : cinq onglets sur téléphone, et moins de choses à la fois */
+nav .top.plus { display: none }
+nav .fly { grid-template-columns: minmax(0, 1fr) }
+nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .fly a.less .icon { width: 24px; height: 24px; margin: 0 3px } nav .fly a:not(.less) + a.less { margin-top: 10px }
+.start .ways-in { width: 100%; min-height: 52px; background: var(--bg) }
+.side-col .today a span { margin: 0; flex: 1; min-width: 0 } .side-col .today a strong { display: block; line-height: 1.3 } .side-col .today a small { display: block; font-size: 15px; font-weight: 500; color: var(--soft) }
+.side-col .today li a { min-height: 64px } .side-col .today li .mini { width: 92px; flex: none; margin: 8px 0; border-radius: 6px; overflow: hidden }
+.options header { grid-column: 1 / -1; display: grid; gap: 16px } .options .bench button[aria-pressed=true] { background: var(--bg); color: var(--text) }
+.options.alone { grid-template-columns: minmax(0, 560px) }
+.trail { gap: 14px } .trail section.open { padding-bottom: 12px } .trail header h2 { position: static } .trail header button { padding: 0; min-height: 0; background: none; color: inherit; font: inherit; text-align: left } .trail header button::after { content: ''; position: absolute; inset: 0; border-radius: 16px } .trail header button:focus-visible { outline: none } .trail header button:focus-visible::after { outline: 3px solid var(--text); outline-offset: 2px }
+.trail section:not(.open) header { position: relative; top: 0; box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 66%, #000) }
+.spread { display: grid; gap: 40px; width: 100% } .spread.two { grid-template-columns: minmax(0, 440px) minmax(0, 1fr) } .lives.one { display: grid; max-width: 440px }
+.newcomer { display: grid; gap: 14px; justify-items: start; max-width: 60ch }
+@media (max-width: 820px) {
+  nav .top.deep { display: none } nav .top.plus { display: flex } nav .top { font-size: 14px }
+  nav .fly a { min-height: 56px; padding: 7px 12px } nav .fly a.less { min-height: 48px }
+  .options header { padding: 16px 16px 0 }
+  .spread.two { grid-template-columns: minmax(0, 1fr) }
+}
+.options { row-gap: 32px } .spread.two .rows { grid-template-columns: minmax(0, 1fr) }
+.play.desk .foot .tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px } .play.desk .foot .tools > * { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; padding: 4px 0; color: var(--soft); font-size: 15px; font-weight: 600; text-align: center }
+.ideas .head { flex-wrap: nowrap }
+@media (max-width: 820px) { nav .top.top { font-size: 13px } .options { row-gap: 20px } }
+.ideas .status { white-space: nowrap } .trail section { scroll-margin-top: 110px }
+@media (min-width: 1101px) { .board-home.board-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px) } .start.start { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr) } }
+.ideas .head .switch { width: auto; flex: none; margin-left: auto }
+@media (min-width: 1101px) { .board-home.board-home { grid-template-columns: minmax(0, 1fr) 300px } .start.start { grid-template-columns: minmax(0, 1fr) 230px } }

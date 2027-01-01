@@ -2,7 +2,7 @@ import { Chess, validateFen } from 'chess.js'
 import { useState } from 'react'
 import { Games } from './Past'
 import { star, stars, useGames } from './games'
-import { Tabs } from './Free'
+import { Back } from './Free'
 import { Play, type Review } from './Play'
 import type { Settings } from './settings'
 
@@ -36,7 +36,7 @@ function Pick({ onPaste }: { onPaste: (r: Review) => void }) {
   }
   return (
     <main className="page wide">
-      <Tabs at="charger" />
+      <Back />
       <h1>Charger une partie</h1>
       <Games />
       <h2>Une partie d’un autre site</h2>

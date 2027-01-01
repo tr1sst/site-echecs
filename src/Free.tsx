@@ -23,17 +23,15 @@ const START = new Chess().fen()
 const from = (fen: string, sans: string[]) => { const g = new Chess(fen); for (const m of sans) g.move(m); return g }
 const text = (s: Score) => ('mate' in s ? `M${Math.abs(s.mate)}` : `${s.cp > 0 ? '+' : s.cp < 0 ? '−' : ''}${(Math.abs(s.cp) / 100).toFixed(1).replace('.', ',')}`)
 
-/** Les quatre onglets de l'analyse. */
-export const Tabs = ({ at }: { at: string }) => (
-  <nav className="bench" aria-label="Analyse">{[['libre', 'Analyse'], ['charger', 'Charger'], ['editeur', 'Placer'], ['ouvertures', 'Ouvertures']].map(([k, n]) => <a key={k} href={'#' + k} aria-current={k === at ? 'page' : undefined}>{n}</a>)}</nav>
-)
+/** Depuis « Charger » et « Placer », le chemin du retour. */
+export const Back = () => <a href="#analyse">Retour à l’échiquier d’analyse</a>
 const Switch = ({ on, label, set }: { on: boolean; label: string; set: (v: boolean) => void }) => <button className="switch" role="switch" aria-checked={on} onClick={() => set(!on)}><i />{label}</button>
 export type Story = { id: string; title: string; year: number; names: [string, string]; sans: string[]; peak: number; intro: string; end: string }
 type Kept = { base: string; sans: string[]; ply: number }
 
 const Around = ({ on, top, bottom, children }: { on: boolean; top: ReactNode; bottom: ReactNode; children: ReactNode }) => (on ? <div className="table">{top}{children}{bottom}</div> : children)
 /** Analyse libre : on joue les deux camps, Stockfish donne ses idées. `back` : retour vers la page qui a ouvert cette position. */
-export function Free({ s, set, start, first: opened, flipped, book: explore, back, story }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string; first?: { from: Square; to: Square; promotion?: string }; flipped?: boolean; book?: boolean; back?: ReactNode; story?: Story }) {
+export function Free({ s, set, start, first: opened, flipped, book: opening, back, story }: { s: Settings; set: (p: Partial<Settings>) => void; start?: string; first?: { from: Square; to: Square; promotion?: string }; flipped?: boolean; book?: boolean; back?: ReactNode; story?: Story }) {
   const [kept] = useState<Kept>(() => {
     const fresh = { base: start && validateFen(start).ok ? start : START, sans: [] as string[], ply: 0 }
     if (story) return { ...fresh, sans: story.sans }
@@ -43,6 +41,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
     try { if (k) { from(k.base, k.sans); return k } } catch { /* sauvegarde abîmée */ }
     return fresh
   })
+  const [tab, setTab] = useState<'coups' | 'idees' | 'avantage' | 'ouvertures'>(story ? 'coups' : opening ? 'ouvertures' : 'idees'), explore = tab === 'ouvertures'
   const base = kept.base
   const [sans, setSans] = useState<string[]>(kept.sans)
   const [ply, setPly] = useState(kept.ply)
@@ -90,7 +89,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
   // Partie de légende : tant qu'on suit ses coups, le site raconte. Un autre coup ouvre une variante, analysée comme d'habitude.
   const told = !!story && sans.slice(0, ply).every((m, i) => m === story.sans[i]), astray = !!story && sans !== story.sans
   const said = !story || !told ? '' : ply ? comment(story.id, ply, last!, moves[ply - 2]) + (ply === story.sans.length ? ` ${story.end}` : '') : `${story.intro} ${TALES[story.id].why}`
-  const [run, setRun] = useState(false), [tab, setTab] = useState<'coups' | 'idees' | 'avantage'>(story ? 'coups' : 'idees')
+  const [run, setRun] = useState(false)
   useEffect(() => {
     if (!run || !story) return
     if (!told || ply >= story.sans.length) return setRun(false)
@@ -127,7 +126,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
             {!astray && <button onClick={() => { setRun(false); setPly(story.peak - 1) }}>Moment clé</button>}
           </div>
         </>}
-        {story ? null : back ?? <Tabs at={explore ? 'ouvertures' : 'libre'} />}
+        {!story && back}
         {failed && <p role="alert">Stockfish n’a pas pu démarrer. Recharge la page.</p>}
         {verdict && last && !explore && !told && (
           <section className="coach" aria-live="polite">
@@ -136,14 +135,13 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
             {should && <button onClick={() => setPly(ply - 1)}>Voir le meilleur coup : {french(should)}</button>}
           </section>
         )}
-        {explore ? (
+        <div className="bench" role="group" aria-label="Affichage">{([['idees', 'Analyse'], ['coups', 'Coups'], ['avantage', 'Avantage'], ['ouvertures', 'Ouvertures']] as const).map(([k, n]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+        {explore && (
           <section className="ideas" aria-label="Ouvertures">
             <p className="status">{name ?? 'Choisis un premier coup'}</p>
             {known.map(({ m, n }) => <button key={m.san} onClick={() => add(m.san)}><b>{french(m.san)}</b><span>{n}</span></button>)}
             {book && !known.length && <p className="soft">Aucune suite nommée à partir d’ici. Reviens d’un coup pour voir les autres.</p>}
           </section>
-        ) : (
-          <div className="bench" role="group" aria-label="Affichage">{([['coups', 'Coups'], ['idees', 'Analyse'], ['avantage', 'Avantage']] as const).map(([k, n]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
         )}
         {!explore && tab === 'avantage' && <Factors ev={on ? ev : undefined} me={s.barSide} neutral head={
           <div className="head"><Switch on={s.bar === 'five'} label="Barre en 5 couleurs" set={(v) => set({ bar: v ? 'five' : 'classic' })} />
@@ -169,6 +167,7 @@ export function Free({ s, set, start, first: opened, flipped, book: explore, bac
             {story ? <a className="button" href="#regarder=legendes"><Icon name="list" />Parties</a> : <button onClick={() => { setSans([]); setPly(0); if (base !== START && !back) location.hash = 'libre=' + encodeURIComponent(START) }}><Icon name="plus" />{base === START || !back ? 'Nouveau' : 'Au début'}</button>}
             <button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button>
             <button onClick={copy}><Icon name="copy" />{copied ? 'Copié' : 'Copier'}</button>
+            {!story && !back && <><a className="button" href="#charger"><Icon name="search" />Charger</a><a className="button" href={'#editeur=' + encodeURIComponent(fen)}><Icon name="hand" />Placer</a></>}
           </div>
         </div>
         {story && <Credits names={story.names} />}
@@ -245,7 +244,7 @@ export function Editor({ s, start, done }: { s: Settings; start?: string; done?:
       </div>
       {held?.moved && <img className="floating" src={src(held.p)} alt="" style={{ left: held.x, top: held.y }} />}
       <aside>
-        {!done && <Tabs at="editeur" />}
+        {!done && <Back />}
         <p className="status">Place tes pièces</p>
         <p className="soft">Choisis une pièce puis touche une case, ou fais-la glisser. Pour en retirer une, sors-la du plateau ou prends la gomme.</p>
         <div className="palette">{palette('w')}{palette('b')}</div>

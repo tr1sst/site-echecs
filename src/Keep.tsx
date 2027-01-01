@@ -16,7 +16,7 @@ const call = async <T,>(body: object) => {
 const bytes = (k: string) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 const works = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
-function Reminders() {
+export function Reminders() {
   const [d, setD] = useState<Device | null>(), [note, setNote] = useState(''), [busy, setBusy] = useState(false)
   const current = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() ?? null
   useEffect(() => {
@@ -53,7 +53,7 @@ function Reminders() {
   )
 }
 
-/** Dans les paramètres : progression sauvegardée, installation, rappels. */
+/** Dans les paramètres : progression sauvegardée et installation. */
 export function Keep() {
   const [l, setL] = useState(() => load<Link | null>('sync', null)), { can, install } = useInstall()
   useEffect(() => { const f = () => setL(load('sync', null)); addEventListener('sauvegarde', f); return () => removeEventListener('sauvegarde', f) }, [])
@@ -70,6 +70,5 @@ export function Keep() {
         : can ? <><p className="soft">Une icône sur ton écran d’accueil, et ton double et les exercices même sans connexion.</p><button className="main" onClick={() => void install()}>Installer InCheck</button></>
         : <p className="soft">{iphone() ? 'Pour l’installer : dans Safari, touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour l’installer : ouvre le menu de ton navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».'}</p>}
     </fieldset>
-    {hasServer && <Reminders />}
   </>
 }

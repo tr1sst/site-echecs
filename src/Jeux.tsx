@@ -2,8 +2,8 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Board } from './Board'
 import { Says } from './Reflet'
-import { exchange, loose, pass, VALUE } from './facts'
-import { better, GAMES, LONG, QUICK, record, type Kind } from './catalogue'
+import { exchange, loose, pass } from './facts'
+import { better, DUELS, GAMES, LONG, QUICK, record, type Kind } from './catalogue'
 import { Tile } from './Tile'
 import { Art } from './Art'
 import { fetchAll, mark, seen, unseen, type Puzzle } from './puzzles'
@@ -11,13 +11,12 @@ import type { Settings } from './settings'
 import { play } from './sound'
 
 const any = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]
-type Task = { fen: string; ask: string; last?: Move; targets?: Square[]; moves?: string[]; rating?: number; choices?: string[]; good?: number; hide?: boolean }
+type Task = { fen: string; ask: string; last?: Move; targets?: Square[]; moves?: string[]; rating?: number; hide?: boolean }
 const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1', NAMES = { p: 'le pion', n: 'le cavalier', b: 'le fou', r: 'la tour', q: 'la dame', k: 'le roi' }
-const sum = (g: Chess, c: string) => g.board().flat().reduce((n, p) => n + (p && p.color === c && p.type !== 'k' ? VALUE[p.type] : 0), 0)
 
 /** L’onglet Jeux. */
 export function Jeux() {
-  const line = (k: Kind) => { const n = record(k); return <Tile key={k} href={`#jeu=${k}`} art={<Art name={k} />} title={GAMES[k].name} sub={GAMES[k].text} note={n > 0 ? ['pions', 'cavalerie', 'melange', 'sansdame'].includes(k) ? `${n} victoire${n > 1 ? 's' : ''}` : `Record : ${n}` : undefined} /> }
+  const line = (k: Kind) => { const n = record(k); return <Tile key={k} href={`#jeu=${k}`} art={<Art name={k} />} title={GAMES[k].name} sub={GAMES[k].text} note={n > 0 ? DUELS.includes(k) ? `${n} victoire${n > 1 ? 's' : ''}` : `Record : ${n}` : undefined} /> }
   return (
     <main className="page wide">
       <h1>Jeux</h1>
@@ -47,11 +46,6 @@ export function Jeu({ s, kind }: { s: Settings; kind: Kind }) {
       if (kind === 'echec') {
         if (g.isCheck() || !g.moves().some((m) => /[+#]/.test(m))) continue
         return { fen: g.fen(), ask: `Les ${g.turn() === 'w' ? 'Blancs' : 'Noirs'} donnent échec` }
-      }
-      if (kind === 'balance') {
-        const d = sum(g, 'w') - sum(g, 'b'), good = d > 0 ? 0 : d < 0 ? 2 : 1
-        if (good !== Math.floor(Math.random() * 3)) continue
-        return { fen: g.fen(), ask: 'Qui a le plus de matériel ?', choices: ['Les Blancs', 'Égalité', 'Les Noirs'], good }
       }
       if (kind === 'memoire') {
         const men = g.board().flat().filter((x) => x !== null), kept = men.filter((x) => x.type === 'k'), rest = men.filter((x) => x.type !== 'k').sort(() => Math.random() - .5)
@@ -122,7 +116,6 @@ export function Jeu({ s, kind }: { s: Settings; kind: Kind }) {
         {state === 'on' ? <>
           {G.time > 0 && <p className="clocks"><time className={'on' + (left <= 10 ? ' low' : '')}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</time></p>}
           <p className="status big-ask">{kind === 'memoire' && !blank && !flash ? 'Retiens bien…' : task?.ask}</p>
-          {task?.choices && <div className="row three">{task.choices.map((c, i) => <button key={c} className={flash && i === task.good ? 'main' : ''} onClick={() => { if (!busy.current) settle(i === task.good) }}>{c}</button>)}</div>}
           <p className="tally"><span>Réussis <b>{score}</b></span>{lives ? <span>Erreurs <b>{miss} / 3</b></span> : miss > 0 && <span>Ratés <b>{miss}</b></span>}{task?.rating && <span>Problème <b>{task.rating}</b></span>}</p>
         </> : <>
           <Says mood={state === 'over' ? (score >= best && score > 0 ? 'wow' : 'happy') : 'calm'}><p>{state === 'over' ? `${score} réussi${score > 1 ? 's' : ''}${score >= best && score > 0 ? ' : ton record !' : `. Ton record est ${best}.`}` : G.how}</p></Says>

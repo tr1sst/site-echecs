@@ -10,8 +10,8 @@ const Source = () => <p className="soft small">Parties retransmises par <a href=
 const board = (s: Settings, g: Game, at: number, href: string) => <Card key={g.id} s={s} href={href} fen={g.fen} last={squares(g.lastMove)} white={seat(g, 0, at)} black={seat(g, 1, at)} live={live(g)} note={live(g) ? 'En direct' : g.status!} />
 
 /** Sur la page Regarder : les plus beaux échiquiers du plus grand tournoi en cours, puis les autres tournois. */
-export function Tours({ s }: { s: Settings }) {
-  const { data, failed } = useTours(), list = data && sortTours(data.active), first = list?.find((x) => x.round.ongoing), hot = useRound(first?.round.id, 10_000)
+export function Tours({ s, all }: { s: Settings; all: boolean }) {
+  const { data, failed } = useTours(), list = data && sortTours(data.active), first = list?.find((x) => x.round.ongoing), hot = useRound(all ? first?.round.id : undefined, 10_000)
   const games = (hot.data?.games ?? []).filter((g) => g.players?.length === 2), best = [...games].sort((a, b) => Number(live(b)) - Number(live(a)) || power(b) - power(a)).slice(0, 4)
   const row = (x: Top) => { const n = split(x.tour, x.group); return (
     <a key={x.tour.id} className="tour" href={`#regarder=tournoi-${x.tour.id}`}><span><strong>{n.title}</strong><small>{[n.sub, x.tour.info?.location].filter(Boolean).join('. ')}</small></span><span className={x.round.ongoing ? 'on' : ''}><b>{x.round.ongoing && <i className="pulse" aria-hidden />}{when(x.round)}</b><small>{ronde(x.round.name)}</small></span></a>) }
@@ -20,8 +20,8 @@ export function Tours({ s }: { s: Settings }) {
       <h2>Tournois en direct</h2>
       {!list ? failed ? <p role="alert">Les tournois ne répondent pas pour le moment. Nouvel essai dans quelques secondes…</p> : <p className="soft">Chargement des tournois…</p> : !list.length ? <p>Aucun tournoi en ce moment.</p> : <>
         {first && row(first)}
-        {best.length > 0 && <div className="lives four">{best.map((g) => board(s, g, hot.at, `#regarder=tournoi-${first!.tour.id}-${first!.round.id}-${g.id}`))}</div>}
-        <div className="rows">{list.filter((x) => x !== first).slice(0, 7).map(row)}</div>
+        {all && best.length > 0 && <div className="lives four">{best.map((g) => board(s, g, hot.at, `#regarder=tournoi-${first!.tour.id}-${first!.round.id}-${g.id}`))}</div>}
+        <div className="rows">{list.filter((x) => x !== first).slice(0, all ? 7 : 2).map(row)}</div>
         <Source />
       </>}
     </section>

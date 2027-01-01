@@ -32,7 +32,7 @@ export function Portrait() {
         <div>
           <div className="row"><label className="button">{photo ? 'Changer de photo' : 'Choisir une photo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} /></label>
             {photo && <button className="link" onClick={() => { keep(''); setNote(''); online('avatar-remove') }}>Retirer</button>}</div>
-          {note && <p role="status" className="soft">{note}</p>}
+          {note ? <p role="status" className="soft">{note}</p> : signedIn() && <p className="soft">Elle est vérifiée avant d’être visible en ligne. Une photo choquante entraîne un bannissement.</p>}
         </div>
       </div>
     </fieldset>

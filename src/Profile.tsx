@@ -30,6 +30,7 @@ export function Profile({ s: look }: { s: Settings }) {
   return (
     <main className="page wide me">
       <header><Avatar src={me.photo} name={me.name} /><div><h1>{me.name === 'Toi' ? 'Mon profil' : me.name}{me.flag && <Flag c={me.flag} />}</h1><p className="soft">Ton double est à {mirror()} Elo{online.length > 0 && `, ${online.at(-1)!.elo} Elo en ligne`}</p></div><a className="button" href="#parametres">Modifier</a></header>
+      {ready && !own.length && !last.length ? <section className="newcomer"><h2>Ta première partie va remplir cette page</h2><p>Tu y verras ta courbe d’Elo, tes trophées, tes ouvertures préférées et tes plus belles victoires.</p><p><a className="button main big" href="#double">Jouer ma première partie</a></p><p><a href="#trophees">Voir les {ALL.length} trophées à gagner</a></p></section> : <>
       <ul className="tallies">
         <li><b>{own.length}</b>partie{s(own.length)}</li><li><b>{wins.length}</b>victoire{s(wins.length)}</li><li><b>{r.solved.length}</b>problème{s(r.solved.length)} résolu{s(r.solved.length)}</li><li><b><Fire />{flame().best}</b>jour{s(flame().best)} de suite, record</li>
       </ul>
@@ -43,7 +44,7 @@ export function Profile({ s: look }: { s: Settings }) {
           {open.some(([, l]) => l.length) ? open.map(([c, l]) => l.length > 0 && <div key={c}><h3><span className={'camp ' + c} aria-hidden />Avec les {c === 'w' ? 'Blancs' : 'Noirs'}</h3><ul className="booklist">{l.map(([n, x]) => <li key={n}><strong>{n}</strong><span className="soft">{x.n} partie{s(x.n)}, {x.won} gagnée{s(x.won)}</span></li>)}</ul></div>) : <p className="soft">{ready && book ? 'Termine quelques parties : tes ouvertures apparaîtront ici.' : 'Un instant…'}</p>}</section>
         <section><h2>Mes plus belles victoires</h2>
           {top.length ? <ul className="games">{top.map((x) => <Row key={x.id} x={x} kept={kept.has(x.id)} onStar={() => { star(x); redraw((n) => n + 1) }}><button className="star" aria-label="Partager en image" title="Partager en image" onClick={() => setShot(x)}><Icon name="send" /></button></Row>)}</ul> : <p className="soft">{ready ? 'Ta première victoire s’affichera ici.' : 'Un instant…'}</p>}</section>
-      </div>
+      </div></>}
       {shot && <Share s={look} flipped={shot.review.me === 'b'} onClose={() => setShot(undefined)} kinds={[{ name: 'Ma victoire', title: 'Victoire !', text: `${shot.review.sans.at(-1)!.endsWith('#') ? `Échec et mat en ${Math.ceil(shot.review.sans.length / 2)} coups` : 'Partie gagnée'}, contre ${shot.names[shot.review.me === 'w' ? 1 : 0].replace(/^Coach$/, 'un coach')} à ${shot.foe} Elo`, sans: shot.review.sans }]} />}
     </main>
   )

@@ -54,6 +54,7 @@ const seats = (g: Tv): [Seat, Seat] => { const turn = g.fen.split(' ')[1], left 
 const level = (g: Tv) => g.white.rating + g.black.rating
 
 function Lobby({ s }: { s: Settings }) {
+  const [all, setAll] = useState(false)
   const { data, failed } = usePoll(undefined, 3000), { games, down } = useTv(); useTick()
   const sum = (g: Watched) => (g.white?.elo ?? 0) + (g.black?.elo ?? 0), live = (data?.games.filter((g) => g.status === 'active') ?? []).sort((a, b) => sum(b) - sum(a)), over = data?.games.filter((g) => g.status === 'over') ?? []
   const top = CHANNELS.filter(([c]) => games[c]).sort(([a], [b]) => level(games[b]) - level(games[a]))
@@ -65,20 +66,21 @@ function Lobby({ s }: { s: Settings }) {
   return (
     <main className="page wide">
       <h1>En direct</h1>
-      <section>
-        <div className="head"><h2>Les plus forts du moment</h2><a className="soft" href="https://lichess.org/tv" target="_blank" rel="noopener noreferrer">sur Lichess</a></div>
-        {top.length ? <div className="lives top">{top.map(([c, n]) => { const g = games[c], [w, b] = seats(g); return <Card key={c} s={s} href={`#regarder=tv-${c}`} fen={g.fen} last={g.last} flipped={g.flipped} white={w} black={b} live note={c === top[0][0] ? n : `${n}, ${g.white.rating} contre ${g.black.rating}`} /> })}</div>
+      <div className={all ? 'spread' : 'spread two'}><section>
+        <div className="head"><h2>{all ? 'Les plus forts du moment' : 'La partie du moment'}</h2><a className="soft" href="https://lichess.org/tv" target="_blank" rel="noopener noreferrer">sur Lichess</a></div>
+        {top.length ? <div className={all ? 'lives top' : 'lives one'}>{top.slice(0, all ? 9 : 1).map(([c, n]) => { const g = games[c], [w, b] = seats(g); return <Card key={c} s={s} href={`#regarder=tv-${c}`} fen={g.fen} last={g.last} flipped={g.flipped} white={w} black={b} live note={c === top[0][0] ? n : `${n}, ${g.white.rating} contre ${g.black.rating}`} /> })}</div>
           : down ? <p role="alert">Lichess ne répond pas pour le moment. Nouvel essai dans quelques secondes…</p> : <p className="soft">Chargement des parties…</p>}
       </section>
-      <Tours s={s} />
-      <section>
+      <Tours s={s} all={all} /></div>
+      {!all && <button onClick={() => setAll(true)}>Tout voir : parties, tournois et joueurs du site</button>}
+      {(all || live.length > 0) && <section>
         <h2>Sur le site</h2>
         {data === null ? <p>Connecte-toi pour voir les parties des autres joueurs. <a href="#en-ligne">Se connecter</a></p>
           : failed ? <p role="alert">Pas de réponse du serveur. Nouvel essai dans quelques secondes…</p>
           : !data ? <p className="soft">Chargement…</p>
           : live.length ? <div className="lives">{live.map(card)}</div> : <p>Personne ne joue en ce moment. Les parties compétitives et les tournois apparaissent ici tout seuls.</p>}
-      </section>
-      {over.length > 0 && <section><h2>Parties terminées</h2><div className="lives">{over.slice(0, 8).map(card)}</div></section>}
+      </section>}
+      {all && over.length > 0 && <section><h2>Parties terminées</h2><div className="lives">{over.slice(0, 8).map(card)}</div></section>}
       <a className="legend-link" href="#regarder=legendes"><span className="duo"><Champion name="Paul Morphy" /><Champion name="Bobby Fischer" /><Champion name="Garry Kasparov" /></span><span><strong>Parties de légende</strong><small>Les plus belles parties de l’histoire, expliquées coup par coup</small></span></a>
     </main>
   )
