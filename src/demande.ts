@@ -38,4 +38,6 @@ export function understand(text: string): Wish | undefined {
   else if (/ nulle? /.test(t)) w.ask = 'draw'
   return Object.keys(w).length ? w : undefined
 }
+/** Une vraie question va à l'IA ; un ordre (« joue la française ») reste ici, gratuit et immédiat. */
+export const wonders = (text: string) => / (pourquoi|comment|expliqu\w*|conseil\w*|que (penses?|faire|dois)|quoi faire|c est quoi) /.test(plain(text)) || !understand(text)
 export const LOST = 'Là, je ne te suis pas. Demande-moi une ouverture (« joue la française »), de jouer plus fort ou plus doucement, d’attaquer, ou un plan.'

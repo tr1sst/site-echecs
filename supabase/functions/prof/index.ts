@@ -70,6 +70,16 @@ function describe(g: Chess) {
   })
   return `Blancs : ${side('w')}\nNoirs : ${side('b')}\nAu trait : ${g.turn() === 'w' ? 'les Blancs' : 'les Noirs'}${g.isCheckmate() ? ' (échec et mat)' : g.isCheck() ? ' (en échec)' : ' (pas en échec)'}\nPièces attaquées : ${hit.join(' ; ') || 'aucune'}\nPièces défendues par personne : ${loose.join(', ') || 'aucune'}\n${cage.join('\n')}\nCoups permis : ${g.moves().map(french).join(', ') || 'aucun'}`
 }
+/** Ce que l'adversaire ferait si le joueur passait son tour : un mat, ou une pièce gagnée. */
+function dangers(g: Chess) {
+  if (g.isCheck()) return `\nDanger réel : le roi du joueur est en échec, il doit d'abord y répondre.`
+  const V: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 99 }, f = g.fen().split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'
+  let h: Chess; try { h = new Chess(f.join(' ')) } catch { return '' }
+  const all = h.moves({ verbose: true }), mate = all.find((m) => m.san.endsWith('#'))
+  if (mate) return `\nDANGER PRINCIPAL, à dire en premier : l'adversaire menace ${french(mate.san)}, échec et mat (${NAMES[mate.piece]} de ${mate.from} à ${mate.to}). Le coup de Stockfish sert à l'empêcher.`
+  const won = new Set(all.filter((m) => m.captured && m.captured !== 'p' && (V[m.captured] > V[m.piece] || !g.attackers(m.to, g.turn()).length)).map((m) => `${NAMES[m.captured!]} ${m.to} (par ${NAMES[m.piece]} ${m.from})`))
+  return won.size ? `\nDanger réel : l'adversaire menace de gagner ${[...won].join(' ou ')}` : `\nDanger réel : aucun mat ni pièce à perdre tout de suite.`
+}
 /** Une suite de coups, avec l'effet exact de chacun. */
 function effects(fen: string, line: string[]) {
   const g = new Chess(fen)
@@ -104,7 +114,7 @@ async function think(messages: Message[]) {
     throw Error(`IA ${a.status} ${why}`)
   }
   const c = (await a.json()).choices?.[0]
-  const said = String(c?.message?.content ?? '').replace(/[*#`_]/g, '').replace(/(?<![A-Za-zÀ-ÿ])[KQN](?=x?[a-h][1-8])/g, (x) => FR[x]).replace(/\s+/g, ' ').trim()
+  const said = String(c?.message?.content ?? '').replace(/[*#`_]/g, '').replace(/\brocher\b/g, 'roquer').replace(/(?<![A-Za-zÀ-ÿ])[KQN](?=x?[a-h][1-8])/g, (x) => FR[x]).replace(/\s+/g, ' ').trim()
   if (c?.finish_reason !== 'stop' || !said) throw Error('réponse inutilisable : ' + c?.finish_reason)
   return said
 }
@@ -131,10 +141,15 @@ async function answer(me: string, b: Record<string, unknown>) {
     const hidden = text(b.hidden, 10), played = text(b.played, 400), lesson = text(b.text, 1200), sf = g ? advice(fen, b) : { line: [], say: '' }
     // Un coup cité dans la question (« et si Cf6 ? ») : on joue vraiment le coup pour dire ce qu'il fait.
     const asked = g ? g.moves().filter((m) => RegExp(`(?<![A-Za-z0-9])${french(m).replace(/[+#]/g, '')}(?![a-z0-9])`).test(question)).slice(0, 2).map((m) => `\nSi on joue ${effects(fen, [m])}`).join('') : ''
+    // Pendant une partie contre l'ordinateur : un conseil, pas une leçon.
+    const side = b.game === 'w' ? 'les Blancs' : b.game === 'b' ? 'les Noirs' : ''
+    const intro = side ? `<partie>\nLe joueur a ${side}, contre l'ordinateur du site, et c'est à lui de jouer. Toutes les pièces ${side === 'les Blancs' ? 'blanches' : 'noires'} sont les siennes (« ta dame »), les ${side === 'les Blancs' ? 'noires' : 'blanches'} sont celles de l'adversaire (« sa dame »). S'il demande pourquoi « il » joue ça, explique le dernier coup de l'adversaire, pas celui de Stockfish. Aide-le à trouver lui-même : d'abord le danger réel s'il y en a un, sinon l'idée du premier coup de Stockfish (quelle pièce, pour quoi faire). Ne donne le coup exact que s'il le demande. Ne conseille jamais un autre coup que celui de Stockfish.\n</partie>` : `<lecon>\nTitre : ${text(b.title, 120)}\nTexte affiché : ${lesson}\n</lecon>`
+    const end = side ? played.match(/([a-h][1-8])(?:=[QRBN])?[+#]?$/)?.[1] : undefined, hits = end && g ? targets(g, end) : []
+    const foe = end ? `\nDernier coup de l'adversaire (« ce coup », « ça ») : ${french(played.split(' ').at(-1)!)}, qui attaque ${hits.join(' et ') || 'aucune pièce'}` : ''
     const messages: Message[] = [{ role: 'system', content: SYSTEM }]
     // Une conversation : les deux derniers échanges, pour comprendre « et si… ? ».
     for (const x of Array.isArray(b.before) ? b.before.slice(-2) : []) if (text(x?.q, 200) && text(x?.a, 900)) messages.push({ role: 'user', content: text(x.q, 200) }, { role: 'assistant', content: text(x.a, 900) })
-    messages.push({ role: 'user', content: g ? `<lecon>\nTitre : ${text(b.title, 120)}\nTexte affiché : ${lesson}\n</lecon>\n<position>\n${describe(g)}${played ? `\nDerniers coups joués : ${french(played)}` : ''}${sf.say}${asked}${hidden ? `\nCoup encore à trouver (ne le révèle pas) : ${french(hidden)}` : ''}\n</position>\n<question>\n${question}\n</question>` : `${FACTS}${text(b.doc, 900) ? `\nFiche du site : ${text(b.doc, 900)}` : ''}\n\nQuestion du joueur : ${question}` })
+    messages.push({ role: 'user', content: g ? `${intro}\n<position>\n${describe(g)}${played ? `\nDerniers coups joués : ${french(played)}` : ''}${foe}${side && g ? dangers(g) : ''}${sf.say}${asked}${hidden ? `\nCoup encore à trouver (ne le révèle pas) : ${french(hidden)}` : ''}\n</position>\n<question>\n${question}\n</question>` : `${FACTS}${text(b.doc, 900) ? `\nFiche du site : ${text(b.doc, 900)}` : ''}\n\nQuestion du joueur : ${question}` })
     const faults = (t: string) => [...illegal(t), ...(g ? [...wrong(t, { fen, line: sf.line, text: lesson }).map((x) => `« ${x} » est impossible dans cette position`), ...(hidden && tells(t, fen, hidden, lesson) ? ['tu as révélé le coup à trouver'] : [])] : [])]
     let said = await think(messages), bad = faults(said)
     if (bad.length) {

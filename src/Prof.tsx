@@ -3,6 +3,7 @@ import { Ask } from './Ask'
 import { zones, type Zone } from './cases'
 import { Icon } from './Icon'
 import { Engine } from './engine'
+import type { Score } from './levels'
 import { player, today } from './player'
 import { hasServer } from './lock'
 import { Talk, Tinted } from './Reflet'
@@ -70,6 +71,29 @@ export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
           <p className="soft avis-ia">{state.left === null ? '' : 'Une question par jour. '}L’IA peut se tromper. N’écris rien de personnel.</p></>}
   </section>
   return { zones: on?.length ? on : undefined, node }
+}
+
+/** L'IA pendant une partie contre l'ordinateur ou ton double : jamais en ligne ni en compétitive. */
+export function useAdvisor(on: boolean) {
+  const [state, setState] = useState<State>(), [talk, setTalk] = useState<{ game: number; n: number; fen: string; q: string; a?: string; error?: string }>()
+  useEffect(() => {
+    if (!on || !hasServer) return
+    let live = true
+    call<State>({ action: 'state' }).then((x) => { save('prof-ouvert', x.on); if (live) setState(x) }, () => {})
+    return () => { live = false }
+  }, [on])
+  const ready = on && !!state?.on && !!state.member
+  return {
+    /** Une question est possible maintenant. */
+    open: ready && state.left !== 0, spent: ready && state.left === 0, once: ready && state.left !== null, talk, clear: () => setTalk(undefined), busy: !!talk && !talk.a && !talk.error,
+    ask: (q: string, p: { game: number; n: number; fen: string; played: string; me: 'w' | 'b'; best?: { pv: string[]; score: Score } }) => {
+      const t = { game: p.game, n: p.n, fen: p.fen, q }, b = p.best
+      setTalk(t);
+      (b ? Promise.resolve({ line: b.pv.slice(0, 6), ...('mate' in b.score ? { score: 0, mate: b.score.mate } : { score: b.score.cp }) }) : advice(p.fen))
+        .then((sf) => call<{ answer: string; left: number | null }>({ action: 'ask', question: q, fen: p.fen, played: p.played, game: p.me, ...sf }))
+        .then((x) => { setTalk({ ...t, a: x.answer }); setState((o) => o && { ...o, left: x.left }) }, (e: Error) => setTalk({ ...t, error: e.message }))
+    },
+  }
 }
 
 type Turn = { q: string; a: string }

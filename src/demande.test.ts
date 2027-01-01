@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { expect, test } from 'vitest'
-import { understand } from './demande'
+import { understand, wonders } from './demande'
 import { habit, REPERTOIRE, wished } from './repertoire'
 
 test('chaque ouverture du répertoire se joue vraiment', () => {
@@ -28,4 +28,8 @@ test('il joue ce qu’on demande, sinon il varie', () => {
   const seen = new Set(Array.from({ length: 300 }, () => habit(['e4'], 1500)))
   expect(seen.size).toBeGreaterThan(6)
   expect(new Set(Array.from({ length: 300 }, () => habit([], 1500))).size).toBeGreaterThan(4)
+})
+test('les questions vont à l’IA, les ordres restent ici', () => {
+  for (const t of ['Donne-moi un conseil', 'Un conseil ?', 'Pourquoi il a joué ça ?', 'Comment attaquer son roi ?', 'Mon cavalier est bien placé ?', 'Que dois-je surveiller ?']) expect(wonders(t), t).toBe(true)
+  for (const t of ['Joue la française', 'Attaque-moi', 'Joue plus fort', 'Qui est mieux ?', 'Quel est mon plan ?', 'Je propose nulle', 'Surprends-moi']) expect(wonders(t), t).toBe(false)
 })

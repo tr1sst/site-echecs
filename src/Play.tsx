@@ -18,10 +18,12 @@ import { Results, useInquiry } from './Moments'
 import { left, may, ON, spend } from './limites'
 import { Film, short, Snares, three, Stage, useScene, type Scene } from './Film'
 import { habit, meet, wished } from './repertoire'
-import { LOST, understand } from './demande'
+import { LOST, understand, wonders } from './demande'
+import { useAdvisor } from './Prof'
+import { zones } from './cases'
 import { Ask } from './Ask'
 import { PLANS } from './cours'
-import { BOT, DOUBLE, Face, Versus, line, Says, Talk } from './Reflet'
+import { BOT, DOUBLE, Face, Versus, line, Says, Talk, Tinted } from './Reflet'
 import { TimePick } from './TimePick'
 import { played as noted, habit as usual } from './rythme'
 import { TableTop } from './TableTop'
@@ -330,6 +332,10 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const inq = useInquiry({ id: review ? review.id : game?.id ? String(game.id) : undefined, on: st.over && s.coach && (!review || !!review.me) && (!!review || game?.level !== undefined), all: judged, lines, me: review ? review.me : game?.me, engine: () => engine('judge') })
   // Une partie finie, expliquée : elle compte une fois, le jour où son bilan s'ouvre.
   const told3 = review ? review.id ?? sans.join(' ').slice(0, 90) : String(game?.id ?? ''), film = ON && !!game && st.over && s.coach && (!!review || closed === game.id) && !inq.hide && judged.length > 0 && judged.every((x) => x.verdict)
+  const ia = useAdvisor(facing && free && s.coach)
+  // Le conseil reste affiché jusqu'au coup suivant du joueur ; les cases ne s'allument que sur sa position.
+  const counsel = ia.talk && game && ia.talk.game === (game.id ?? 0) && facing && live && (!ia.talk.a && !ia.talk.error || (sans.length >= ia.talk.n && sans.length - ia.talk.n < 3)) ? ia.talk : undefined
+  const lit = counsel?.a && counsel.fen === g.fen() ? zones(counsel.a, game!.me) : undefined
   const plain = ON && st.over && !may('explication', told3)
   useEffect(() => { if (film && !plain) spend('explication', told3) }, [film]) // eslint-disable-line
   const topSan = plain && seen?.verdict && pre?.[0].move && pre[0].move !== seen.move.lan ? french(new Chess(seen.move.before).move(pre[0].move).san) : undefined
@@ -362,7 +368,14 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const request = (text: string) => {
     const w = understand(text), tell = (text: string) => { setShown(undefined); setTold({ n: sans.length, text }) }, up = (x: Partial<Game>) => setGame({ ...game, ...x })
     setMore(false); setOffer(undefined); setPly(sans.length)
-    if (!w) return tell(LOST)
+    if (ia.open && wonders(text)) {
+      if (ia.busy) return
+      if (g.turn() !== game.me) return tell('Une seconde, je joue. Repose-moi ta question juste après.')
+      setTold(undefined); setShown(undefined); up({ helped: true })
+      return ia.ask(text, { game: game.id ?? 0, n: sans.length, fen: g.fen(), played: sans.slice(-12).join(' '), me: game.me, best: notes[keys[sans.length]]?.[0] })
+    }
+    ia.clear()
+    if (!w) return tell(ia.spent ? `Ta question du jour à l’IA est déjà posée. ${LOST.replace('Là, je ne te suis pas. ', '')}` : LOST)
     if (w.open) {
       const o = wished(w.open)!, fit = o.lines.find((l) => sans.every((m, i) => l.moves[i] === m)), fresh = sans.length === 0 || (sans.length < 3 && w.color === game.me && !!fit)
       if (!fresh) { save('souhait', text); return tell(`D’accord, ${o.name}. Cette partie est déjà lancée : je la garde pour la prochaine.`) }
@@ -430,7 +443,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
         ) : (
           <Board fen={fen} last={last} flipped={flipped} s={s} own={facing && live ? game.me : undefined}
             onMove={review ? undefined : live ? (!st.over && !thinking ? add : undefined) : free && (!vs || turn === game.me) ? branch : undefined} peek="all"
-            alive={living ? { glow: shine, feel: true } : undefined}
+            alive={living ? { glow: shine, feel: true } : undefined} zones={lit}
             hint={tip && hints > 1 ? (tip.slice(0, 2) as Square) : undefined}
             arrow={tip && hints > 2 ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined}
             badge={!hide && seen?.verdict && (mineAt === ply || last?.to !== seen.move.to) ? { sq: seen.move.to, cat: seen.verdict.cat } : undefined} />
@@ -460,6 +473,11 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
                 {!live && seen && <Note onBest={plain ? undefined : better} top={topSan} move={seen.move} verdict={seen.verdict} x={plain ? undefined : why} n={mineAt} news={[]} one={!plain && why ? short(why, seen.move.color) : undefined}
                   onExplain={() => { if (why) setShown({ x: why, track: 'punish', step: 0 }) }} />}
               </Film>
+            ) : counsel ? (
+              <section className="prof" aria-label="Réponse de l’IA" aria-live="polite">
+                {counsel.a ? <div className="reponse"><small><Icon name="bot" />{counsel.q}</small><p><Tinted on={lit}>{counsel.a}</Tinted></p></div>
+                  : counsel.error ? <p role="alert">{counsel.error}</p> : <p className="soft">{counsel.q}<br /><span className="cherche">L’IA réfléchit…</span></p>}
+              </section>
             ) : told?.n === sans.length && live && !st.over ? (
               <section className="coach" aria-live="polite"><Says key={told.text} mood="happy" quiet><Talk keep={3}>{told.text}</Talk></Says></section>
             ) : offer?.n === sans.length && live && !st.over ? (
@@ -476,7 +494,8 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
         {!hide && <>
           <div className={'extra' + (more ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('.tools > *') || e.target === e.currentTarget) setMore(false) }}><div className="sheet">
             <button className="shut" onClick={() => setMore(false)}>Fermer</button>
-            {facing && s.coach && <Ask to={game.bot ? 'l’ordinateur' : undefined} onAsk={request} ideas={sans.length < 2 ? ['Joue la française', 'Attaque-moi', 'Surprends-moi'] : game.bot ? ['Joue plus fort', 'Joue plus doucement', 'Attaque-moi'] : game.rated ? ['Joue la sicilienne', 'Je propose nulle'] : ['Qui est mieux ?', 'Quel est mon plan ?', 'Attaque-moi']} />}
+            {facing && s.coach && <Ask to={game.bot ? 'l’ordinateur' : undefined} hint={ia.open ? 'Demande un conseil…' : undefined} max={ia.open ? 200 : undefined} onAsk={request} ideas={sans.length < 2 ? ['Joue la française', 'Attaque-moi', 'Surprends-moi'] : ia.open ? ['Un conseil ?', 'Pourquoi il joue ça ?', 'Attaque-moi'] : game.bot ? ['Joue plus fort', 'Joue plus doucement', 'Attaque-moi'] : game.rated ? ['Joue la sicilienne', 'Je propose nulle'] : ['Qui est mieux ?', 'Quel est mon plan ?', 'Attaque-moi']} />}
+            {ia.open && sans.length > 1 && <p className="soft avis-ia">{ia.once ? 'Un conseil de l’IA par jour. ' : ''}L’IA peut se tromper.</p>}
             {sans.length > 0 && (
               <ol className="moves" ref={list}>
                 {sans.map((m, i) => (
@@ -500,7 +519,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
           {sans.length > 0 && <div className="walk"><Steps at={ply} end={sans.length} go={jump} /></div>}
           {!review && !st.over && <Tools start={sans.length < 2} onQuit={quit}
             onDraw={vs ? (live && !thinking && !asked ? () => { setTold(undefined); setShown(undefined); setOffer({ n: sans.length }) } : undefined) : () => { setPly(sans.length); setGame({ ...game, drawn: true }) }}
-            onHint={vs && free ? () => { setTold(undefined); setShown(undefined); setHint({ key: fen, n: hints + 1 }); setOffer(undefined); setGame({ ...game, helped: true }) } : undefined} hints={hints} busy={!asking}
+            onHint={vs && free ? () => { setTold(undefined); if (!ia.busy) ia.clear(); setShown(undefined); setHint({ key: fen, n: hints + 1 }); setOffer(undefined); setGame({ ...game, helped: true }) } : undefined} hints={hints} busy={!asking}
             onBack={free && ply > (vs && game.me === 'b' ? 1 : 0) ? undo : undefined}>
             {ply < sans.length && <button className="phone" onClick={() => setPly(ply + 1)}><Icon name="redo" />Avancer</button>}
             <button className="phone" aria-expanded={more} onClick={() => setMore(true)}><Icon name="more" />Plus</button>
