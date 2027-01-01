@@ -1,0 +1,28 @@
+@font-face { font-family: 'Red Hat Display Variable'; src: url(__POLICE__) format('woff2-variations'); font-weight: 300 900; font-display: swap }
+:root { color-scheme: light dark; --bg: light-dark(#f7f8f9, #121619); --text: light-dark(#12252a, #e9edef); --soft: light-dark(#58676c, #9ca8ad); --fill: light-dark(#e9ecee, #1e2529); --accent: light-dark(#0b5f63, #22c1b7); --on: light-dark(#fff, #06201f); --line: light-dark(#d5dbde, #313a3f); font: 500 18px/1.6 'Red Hat Display Variable', sans-serif; color: var(--text); background: var(--bg) }
+* { box-sizing: border-box; margin: 0 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+a { color: inherit; text-underline-offset: 3px }
+header, main, footer { max-width: 920px; margin: 0 auto; padding: 0 24px }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-top: 22px; padding-bottom: 14px }
+.logo svg { display: block; width: 158px; height: auto } .lg { fill: light-dark(#0b5f63, #fff) } .ld { fill: #22c1b7 } .in { fill: light-dark(#0f8a84, #22c1b7) } .ck { fill: light-dark(#0d2f33, #fff) }
+nav { display: flex; flex-wrap: wrap; gap: 0 22px }
+nav a { display: flex; align-items: center; min-height: 44px; color: var(--soft); font-weight: 700; text-decoration: none } nav a:hover, nav a[aria-current] { color: var(--text) } nav a[aria-current] { box-shadow: inset 0 -3px var(--accent) }
+main { padding-top: 32px; padding-bottom: 64px }
+main > * + * { margin-top: 20px }
+.fil { font-weight: 700; color: var(--soft) } .fil + h1 { margin-top: 6px }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.15; font-weight: 800; text-wrap: balance }
+h2 { font-size: 25px; line-height: 1.3; font-weight: 800 } main > h2 { margin-top: 52px }
+h3 { font-size: 20px; line-height: 1.35; font-weight: 700 } main > h3 { margin-top: 26px } main > h3 + p { margin-top: 6px }
+p, li { max-width: 68ch; text-wrap: pretty } .chapo { font-size: 21px; line-height: 1.5 }
+ul { padding-left: 22px } li + li { margin-top: 8px }
+.pas { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 32px; align-items: center; margin-top: 36px } .pas div > * + * { margin-top: 12px }
+.ech { display: block; width: 100%; max-width: 340px; aspect-ratio: 1; border-radius: 6px; background: repeating-conic-gradient(#86a0ab 0 25%, #e9edf0 0 50%) 0 0 / 25% 25% }
+.ech text { font: 700 .2px 'Red Hat Display Variable', sans-serif } .ech .s { fill: #40585f } .ech .c { fill: #fff } .vu { fill: #22c1b7; opacity: .42 }
+.coups { font-weight: 700 }
+summary { min-height: 44px; width: fit-content; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px } details > * + * { margin-top: 10px } details .ech { max-width: 240px }
+.go { margin-top: 36px } .jouer { display: inline-flex; align-items: center; min-height: 54px; padding: 10px 26px; border-radius: 8px; background: var(--accent); color: var(--on); font-weight: 700; text-decoration: none }
+.liens { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 32px } .liens a { display: block; padding: 16px 0; border-top: 1px solid var(--line); text-decoration: none } .liens a:hover strong { text-decoration: underline } .liens strong { display: block; line-height: 1.35 } .liens span { display: block; margin-top: 4px; font-size: 16px; line-height: 1.45; color: var(--soft) }
+.recit { list-style: none; padding: 0 } .recit .ech { margin: 16px 0 24px }
+footer { display: flex; flex-wrap: wrap; gap: 0 24px; padding-top: 18px; padding-bottom: 32px; border-top: 1px solid var(--line); font-size: 16px; color: var(--soft) } footer a { display: flex; align-items: center; min-height: 44px }
+@media (max-width: 700px) { header, main, footer { padding-left: 18px; padding-right: 18px } nav { gap: 0 13px; font-size: 15px; white-space: nowrap } main { padding-top: 18px } .chapo { font-size: 19px } .pas { grid-template-columns: minmax(0, 1fr); gap: 16px } .ech { max-width: 420px } }

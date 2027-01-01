@@ -37,6 +37,7 @@ export function Landing({ s, onStart }: { s: Settings; onStart: () => void }) {
         <div><Icon name="play" /><h2>Le film de ta partie</h2><p>Trois moments à revoir, pas plus. L’échiquier rejoue l’erreur, puis c’est à toi de trouver mieux.</p></div>
       </section>
       <p className="soft">Et aussi : des problèmes, des leçons, et de vrais adversaires en ligne, où toute aide est coupée.</p>
+      <p className="row">À lire : <a href="/regles">les règles</a><a href="/lecons">les leçons</a><a href="/ouvertures">les ouvertures</a><a href="/parties-celebres">les parties célèbres</a></p>
       <footer><button className="main" onClick={onStart}>Commencer</button><a className="soft" href="/licences.txt" target="_blank" rel="noreferrer">Mentions légales</a></footer>
     </main>
   )
