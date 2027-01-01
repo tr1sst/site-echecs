@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Fire } from './Home'
 import { clearOver } from './history'
 import { Icon, type IconName } from './Icon'
-import { save } from './settings'
+import { load, save } from './settings'
 
 type Item = { href: string; name: string; sub: string; icon: IconName; on?: () => void; less?: boolean; color?: string }
 type Top = { id: string; name: string; icon: IconName; color: string; href?: string; wide?: boolean; deep?: boolean; plus?: boolean; items?: Item[] }
@@ -31,7 +31,8 @@ const MENU: Top[] = [
     { href: '#regles', name: 'Les règles', sub: 'Pour débuter', icon: 'rules' },
     { href: '#apprendre=lecons', name: 'Mon parcours', sub: 'De petites leçons, dans l’ordre', icon: 'book' },
     { href: '#apprendre=ouvertures', name: 'Ouvertures', sub: 'Bien démarrer la partie', icon: 'fork' },
-    { href: '#apprendre=finales', name: 'Finales', sub: 'Gagner quand il reste peu de pièces', icon: 'cup' }] },
+    { href: '#apprendre=finales', name: 'Finales', sub: 'Gagner quand il reste peu de pièces', icon: 'cup' },
+    { href: '#ia', name: 'IA InCheck', sub: 'Pose ta question sur les échecs', icon: 'bot' }] },
   { id: 'regarder', name: 'Regarder', icon: 'eye', color: '#dd4f86', deep: true, items: [
     { href: '#regarder', name: 'En direct', sub: 'Grands tournois et meilleurs joueurs', icon: 'eye' },
     { href: '#regarder=legendes', name: 'Parties de légende', sub: 'Expliquées coup par coup', icon: 'cup' }] },
@@ -52,7 +53,7 @@ const MENU: Top[] = [
     { href: '#parametres', name: 'Paramètres', sub: 'Compte, échiquier, rappels', icon: 'gear' }] },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#telepathie': 'jouer', '#pouvoirs': 'jouer', '#tempete': 'jouer', '#lentes': 'jouer', '#clubs': 'amis', '#clash': 'amis', '#seance': 'exercices', '#reglement': 'amis', '#plus': 'amis', '#mentions': 'parametres', '#confidentialite': 'parametres', '#problemes': 'exercices', '#jeux': 'jouer', '#jeu': 'jouer', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#telepathie': 'jouer', '#pouvoirs': 'jouer', '#tempete': 'jouer', '#lentes': 'jouer', '#clubs': 'amis', '#clash': 'amis', '#seance': 'exercices', '#reglement': 'amis', '#plus': 'amis', '#mentions': 'parametres', '#confidentialite': 'parametres', '#problemes': 'exercices', '#jeux': 'jouer', '#jeu': 'jouer', '#apprendre': 'apprendre', '#ia': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
 
 /** Sur téléphone, ces onglets sont rangés dans « Plus ». */
 const HIDDEN = ['regarder', 'amis', 'analyse', 'profil', 'parametres']
@@ -62,6 +63,8 @@ export function Menu({ page, flame }: { page: string; flame: number }) {
   const [open, setOpen] = useState<string>(), mouse = useRef(false), leave = useRef(0), box = useRef<HTMLElement>(null)
   const me = useMe(), tab = OWN[page.split('=')[0]] ?? 'accueil', group = MENU.find((x) => x.id === open)
   useEffect(() => { setOpen(undefined) }, [page])
+  const [, redraw] = useState(0)
+  useEffect(() => { const t = setTimeout(() => void import('./Prof').then((m) => m.probe(() => redraw((n) => n + 1))), 4000); return () => clearTimeout(t) }, [])
   useEffect(() => { const f = (e: Event) => setOpen((e as CustomEvent<string>).detail); addEventListener('menu', f); return () => removeEventListener('menu', f) }, [])
   useEffect(() => {
     if (!open) return
@@ -80,7 +83,7 @@ export function Menu({ page, flame }: { page: string; flame: number }) {
           : <a key={x.id} className={x.wide ? 'top wide' : 'top'} href={x.href} aria-current={tab === x.id ? 'page' : undefined} onPointerEnter={over}>{inside}</a>
       })}
       <a className="top wide whoami" href="#profil" aria-label={`Mon profil, ${flame} jour${flame > 1 ? 's' : ''} de suite`} aria-current={tab === 'profil' ? 'page' : undefined} onPointerEnter={() => setOpen(undefined)}><Avatar src={me.photo} name={me.name} /><strong>{me.name === 'Toi' ? 'Mon profil' : me.name}</strong><span><Fire />{flame}</span></a>
-      {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.map((x) => <a key={x.name} className={x.less ? 'less' : undefined} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={x.color ?? group.color} /><span><strong>{x.name}</strong>{x.sub && <small>{x.sub}</small>}</span></a>)}</div>}
+      {group && <div className="fly" key={group.id}><h2>{group.name}</h2>{group.items!.filter((x) => x.href !== '#ia' || load('prof-ouvert', false)).map((x) => <a key={x.name} className={x.less ? 'less' : undefined} href={x.href} onClick={() => { x.on?.(); setOpen(undefined); if (location.hash === x.href) dispatchEvent(new HashChangeEvent('hashchange')) }}><Icon name={x.icon} color={x.color ?? group.color} /><span><strong>{x.name}</strong>{x.sub && <small>{x.sub}</small>}</span></a>)}</div>}
     </nav>
   )
 }

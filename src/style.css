@@ -1777,3 +1777,9 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .prof .avis-ia { font-size: 14px }
 .reponse { padding: 12px 14px; border-radius: 12px; background: var(--fill) }
 .reponse small { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; color: var(--soft) } .reponse small svg { flex: none; width: 20px; height: 20px }
+/* ── IA InCheck : la page de questions ──────────────────────────────────────── */
+.ia header { display: flex; align-items: center; justify-content: space-between; gap: 12px } .ia header h1 { margin: 0 }
+.fil, .fil > div { display: grid; gap: 12px } .fil { gap: 24px; margin: 16px 0 } .fil:empty { margin: 0 } .fil p { margin: 0 }
+.fil > div { scroll-margin-bottom: 160px } .fil .reponse { max-width: 620px }
+.moi { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 12px; background: light-dark(#0b5f63, #22c1b7); color: light-dark(#fff, #06201f); overflow-wrap: anywhere }
+.prof .ask { background: light-dark(#fff, #1c2428); color: var(--text) }

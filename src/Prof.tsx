@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ask } from './Ask'
 import { zones, type Zone } from './cases'
 import { Icon } from './Icon'
+import { Engine } from './engine'
+import { player, today } from './player'
 import { hasServer } from './lock'
-import { Tinted } from './Reflet'
+import { Talk, Tinted } from './Reflet'
 import { load, save } from './settings'
 
 type State = { on: boolean; member?: boolean; left?: number | null }
@@ -17,6 +19,18 @@ const call = async <T,>(body: object): Promise<T> => {
   if (data.error) throw Error(data.error)
   return data
 }
+
+/** L'IA est-elle branchée ? Demandé une fois par jour, pour savoir s'il faut la montrer dans le menu. */
+export function probe(then: () => void) {
+  if (!hasServer || load('prof-vu', 0) === today()) return
+  fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prof`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"state"}' }).then((r) => r.json()).then((x: State) => { save('prof-vu', today()); save('prof-ouvert', x.on); then() }, () => {})
+}
+/** L'avis de Stockfish, calculé ici : il évite à l'IA d'inventer. Sans réponse en trois secondes, on s'en passe. */
+const advice = (fen: string) => new Promise<object>((ok) => {
+  const end = (x: object) => { clearTimeout(t); e.quit(); ok(x) }
+  const e = new Engine(() => end({})), t = setTimeout(() => end({}), 3000)
+  e.ask({ fen, moves: [], go: 'depth 18 movetime 700', options: ['setoption name MultiPV value 1'], done: (_, l) => end(l[0] ? { line: l[0].pv.slice(0, 6), score: 0, ...('mate' in l[0].score ? { mate: l[0].score.mate } : { score: l[0].score.cp }) } : {}) })
+})
 
 /** Une question à l'IA pendant une leçon. Rien ne s'affiche tant que le service n'est pas branché. */
 export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
@@ -35,7 +49,7 @@ export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
   const send = (q: string) => {
     if (wait) return
     setWait({ id: t.id, q }); setError(undefined)
-    call<{ answer: string; left: number | null }>({ action: 'ask', question: q, ...t }).then((x) => {
+    advice(t.fen).then((sf) => call<{ answer: string; left: number | null }>({ action: 'ask', question: q, ...t, ...sf })).then((x) => {
       const s = { id: t.id, fen: t.fen, q, a: x.answer }
       save('prof', s); setSaid(s); setState({ ...state, left: x.left })
     }, (e: Error) => setError({ id: t.id, text: e.message })).finally(() => setWait(undefined))
@@ -55,4 +69,42 @@ export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
           <p className="soft avis-ia">{state.left === null ? '' : 'Une question par jour. '}L’IA peut se tromper. N’écris rien de personnel.</p></>}
   </section>
   return { zones: on?.length ? on : undefined, node }
+}
+
+type Turn = { q: string; a: string }
+/** La page où l'on demande ce qu'on veut sur les échecs, hors de toute leçon. */
+export function Ia() {
+  const [state, setState] = useState<State | 'failed'>()
+  const [talk, setTalk] = useState(() => load<Turn[]>('ia', []))
+  const [wait, setWait] = useState(''), [error, setError] = useState('')
+  const last = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (hasServer) call<State>({ action: 'state' }).then((x) => { save('prof-ouvert', x.on); setState(x) }, () => setState('failed')); else setState({ on: false }) }, [])
+  useEffect(() => { if (wait || talk.length) last.current?.scrollIntoView({ block: 'nearest' }) }, [wait, talk])
+  const head = <h1>IA InCheck</h1>
+  if (!state) return <main className="page ia">{head}<p className="soft">Chargement…</p></main>
+  if (state === 'failed') return <main className="page ia">{head}<p role="alert">Pas de réponse du serveur. Vérifie ta connexion et recharge la page.</p></main>
+  if (!state.on) return <main className="page ia">{head}<p>L’IA n’est pas encore branchée. En attendant, les <a href="#apprendre=lecons">leçons</a> expliquent tout, pas à pas.</p></main>
+  const send = (q: string) => {
+    if (wait) return
+    setWait(q); setError('')
+    call<{ answer: string; left: number | null }>({ action: 'ask', question: q, before: talk.slice(-2) }).then((x) => {
+      const all = [...talk, { q, a: x.answer }].slice(-20)
+      save('ia', all); setTalk(all); setState({ ...state, left: x.left })
+    }, (e: Error) => setError(e.message)).finally(() => setWait(''))
+  }
+  return (
+    <main className="page ia">
+      <header>{head}{talk.length > 0 && !wait && <button onClick={() => { save('ia', []); setTalk([]) }}>Effacer</button>}</header>
+      <p className="soft">{player() && talk.length ? 'Une autre question ?' : 'Pose une question sur les échecs : une règle, un mot, une ouverture, une idée.'}</p>
+      <div className="fil" aria-live="polite">
+        {talk.map((x, i) => <div key={i} ref={i === talk.length - 1 && !wait ? last : undefined}><p className="moi">{x.q}</p><div className="reponse"><Talk keep={9}>{x.a}</Talk></div></div>)}
+        {wait && <div ref={last}><p className="moi">{wait}</p><p className="soft cherche">L’IA réfléchit…</p></div>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+      {!state.member ? <p><a className="button main" href="#amis">Me connecter pour poser ma question</a></p>
+        : state.left === 0 ? <p className="soft">Ta question du jour est posée, la prochaine arrive demain. <a href="#plus">Sans limite avec Plus</a></p>
+          : <div className="prof"><Ask open={!talk.length} to="l’IA" max={200} onAsk={send} ideas={['C’est quoi une fourchette ?', 'Quelle ouverture pour débuter ?', 'Comment ne plus perdre mes pièces ?']} />
+            <p className="soft avis-ia">{state.left === null ? '' : 'Une question par jour. '}L’IA peut se tromper. N’écris rien de personnel.</p></div>}
+    </main>
+  )
 }

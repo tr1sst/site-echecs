@@ -18,6 +18,7 @@ import './style.css'
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
 const TeleSolo = lazy(() => import('./TeleSolo').then((m) => ({ default: m.TeleSolo })))
 const Legal = lazy(() => import('./Legal').then((m) => ({ default: m.Legal })))
+const Ia = lazy(() => import('./Prof').then((m) => ({ default: m.Ia })))
 const Session = lazy(() => import('./Seance').then((m) => ({ default: m.Session })))
 const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
@@ -90,6 +91,7 @@ function App() {
       : at === '#tempete' ? <TempeteSolo s={s} />
       : at === '#seance' ? <Session s={s} />
       : ['#mentions', '#confidentialite', '#reglement', '#plus'].includes(at) ? <Legal key={at} page={at.slice(1) as 'mentions'} />
+      : at === '#ia' ? <Ia />
       : at === '#bilan' ? <Bilan />
       : at === '#profil' && player() ? <Profile s={s} />
       : at === '#trophees' ? <Trophies />
