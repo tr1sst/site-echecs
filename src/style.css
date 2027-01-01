@@ -1124,19 +1124,10 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
 .start.start { grid-template-columns: minmax(0, 1.450fr) minmax(270px, 1fr); align-items: stretch; padding: 16px; gap: 22px !important }
 .start > .board, .start > .resume { align-self: center }
 .start .panel { align-content: space-between; gap: 14px }
-.panel .foe { grid-template-columns: 96px minmax(0, 1fr); align-items: center }
-.panel .foe .face.face { width: 96px }
-.panel .foe strong { font-size: 22px }
-.panel .foe small { font-size: 16px }
 .online { display: grid; gap: 10px }
-.online h2 { font-size: 18px; margin: 0 }
 .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
 .chips button { padding: 0 4px; min-height: 50px; background: var(--bg) }
 .chips button[aria-pressed=true] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 3px #0b7d78 }
-.start .online .big { display: grid; justify-items: center; align-content: center; gap: 0; min-height: 66px; padding: 8px; font-size: 21px; font-weight: 800; line-height: 1.200; background: #0b7d78; color: #fff }
-.start .online .big:hover { background: #0a6a66 }
-.start .online .big:not(.main) { background: var(--bg); color: var(--text) }
-.online .big small { font-size: 15px; font-weight: 600; opacity: .9 }
 .choices { display: grid; gap: 8px }
 .choices > * { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 16px; border-radius: 10px; background: var(--bg); font-size: 18px; font-weight: 700; text-align: left; text-decoration: none }
 .choices > *:hover, .chips button:hover { background: color-mix(in srgb, var(--bg) 70%, var(--line)) }
@@ -1192,8 +1183,6 @@ img.mine { width: 64px; height: 64px; border-radius: 24%; object-fit: cover; dis
   .side-col > header .week { justify-content: flex-start }
   .side-col > header .gear { display: grid }
   .start.start { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 14px !important }
-  .panel .foe { grid-template-columns: 72px minmax(0, 1fr); gap: 12px }
-  .panel .foe .face.face { width: 72px }
   .choices { grid-template-columns: 1fr 1fr }
   .choices > * { padding: 0 12px; gap: 10px; font-size: 16px; line-height: 1.200; min-height: 58px }
   .choices small { display: none }
@@ -1619,7 +1608,6 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 nav .top.plus { display: none }
 nav .fly { grid-template-columns: minmax(0, 1fr) }
 nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .fly a.less .icon { width: 24px; height: 24px; margin: 0 3px } nav .fly a:not(.less) + a.less { margin-top: 10px }
-.start .ways-in { width: 100%; min-height: 52px; background: var(--bg) }
 .side-col .today a span { margin: 0; flex: 1; min-width: 0 } .side-col .today a strong { display: block; line-height: 1.3 } .side-col .today a small { display: block; font-size: 15px; font-weight: 500; color: var(--soft) }
 .side-col .today li a { min-height: 64px } .side-col .today li .mini { width: 92px; flex: none; margin: 8px 0; border-radius: 6px; overflow: hidden }
 .options header { grid-column: 1 / -1; display: grid; gap: 16px } .options .bench button[aria-pressed=true] { background: var(--bg); color: var(--text) }
@@ -1706,10 +1694,7 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .pc.ward.gel::after { border-radius: 10px; border-color: #7cc7f2; background: #a9dcf873 }
 .lecture.pouvoir { animation-duration: 2800ms } .lecture.pouvoir b { font-size: clamp(34px, 6vw, 62px) } .lecture.pouvoir span { max-width: min(88%, 380px); border-radius: 12px; margin-top: 6px; line-height: 1.25; text-align: center; font-size: 18px }
 .moves .power button { font-weight: 800; color: var(--accent) }
-.start .online .paces { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.start .online .paces > * { min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 8px; font-size: 17px; font-weight: 700; background: var(--bg); color: var(--text) }
-.start .online .paces button[aria-pressed=true] { background: #0b7d78; color: #fff }
-@media (max-width: 820px) { .games { grid-template-columns: minmax(0, 1fr) } .arene .powers { padding: 0 12px } .arene .powers .look { left: 12px; right: 12px } .powers.mine .slot { font-size: 14px; padding: 0 6px; gap: 5px } .start .online .paces { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px } .start .online .paces > * { font-size: 15px } }
+@media (max-width: 820px) { .games { grid-template-columns: minmax(0, 1fr) } .arene .powers { padding: 0 12px } .arene .powers .look { left: 12px; right: 12px } .powers.mine .slot { font-size: 14px; padding: 0 6px; gap: 5px } }
 @media (prefers-reduced-motion: reduce) { .sq.aim::after, .pick button, .pc.ward::after { animation: none } }
 .games .art { aspect-ratio: 16 / 9 }
 .games .row { display: flex; flex-wrap: wrap; gap: 10px } .games .row .button { width: auto; white-space: nowrap }
@@ -1726,19 +1711,14 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .games.games .row > .button { flex: none; width: auto; max-width: none; padding-inline: 18px }
 @media (max-width: 820px) { .arene.arene > aside > button.main { width: auto; align-self: stretch } }
 
-/* ── Téléphone : un grand bouton « Jouer » posé sur la barre du bas ─────── */
-.playbar { display: contents }
+/* ── Téléphone : la barre du bas ─────── */
 @media (max-width: 820px) {
   nav:not(.pair) { background: var(--fill); border-top: 0 }
   nav:not(.pair) .top.top, nav:not(.pair) .top.top:hover { background: none; color: var(--soft) }
   nav:not(.pair) .top .icon { color: inherit !important; stroke-width: 2.1 }
   nav:not(.pair) .top.top[aria-current], nav:not(.pair) .top.top[aria-expanded=true] { color: light-dark(#0b7d78, #35cdc3) }
-  .home .playbar { display: block; position: fixed; left: 0; right: 0; bottom: 68px; z-index: 9; padding: 12px 12px 6px; background: var(--fill); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px #0002 }
-  .start .online .playbar .big { min-height: 62px; border-radius: 12px; font-size: 24px; box-shadow: inset 0 -4px #0003 }
-  .start .online .playbar .big:active { transform: translateY(2px); box-shadow: inset 0 -2px #0003 }
-  body:has(.home .playbar) { padding-bottom: 156px }
 }
-@media (max-width: 820px) and (max-height: 720px) { .home .start > .board, .home .start > .resume { width: min(100%, 100dvh - 390px); margin-inline: auto } .home .start .foe { display: none } .home { padding-top: 14px; gap: 18px } }
+@media (max-width: 820px) and (max-height: 720px) { .home .start > .board, .home .start > .resume { width: min(100%, 100dvh - 390px); margin-inline: auto } .home { padding-top: 14px; gap: 18px } }
 
 /* ── L'œil des mots de passe ────────────────────────────────────────────── */
 .secret { position: relative } .secret.secret input { padding-right: 54px }
@@ -1767,3 +1747,21 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .rules { width: 100% } .rules summary { cursor: pointer; font-weight: 700; padding: 6px 0; color: var(--accent) }
 .offer .either > div:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none } .offer .either > div:has(> :nth-child(4)) button { padding: 0 4px }
 @media (max-width: 820px) { .offer .either > div:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr } }
+
+/* ── Accueil : ses temps, un bouton, puis les façons de jouer ─────── */
+.start.start { grid-template-columns: minmax(0, 1fr) 260px }
+.start .panel.panel { display: grid; align-content: space-between; gap: 18px }
+.start .lancer { display: grid; gap: 10px } .start .lancer h2 { margin: 0; font-size: 24px } .start .lancer p { margin: 0 }
+.start .durees { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.start .durees button { min-height: 50px; padding: 0 4px; border-radius: 10px; background: var(--bg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
+.start .durees button[aria-pressed=true] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 3px light-dark(#0b7d78, #35cdc3) }
+.start .lancer .main.big { display: grid; justify-items: center; align-content: center; gap: 0; min-height: 68px; padding: 8px; border-radius: 12px; font-size: 22px; font-weight: 800; line-height: 1.2; background: #0b7d78; color: #fff; box-shadow: inset 0 -4px #0003 }
+.start .lancer .main.big:hover { background: #0a6a66 } .start .lancer .main.big:active { transform: translateY(2px); box-shadow: inset 0 -2px #0003 } .start .lancer .big small { font-size: 15px; font-weight: 600; opacity: .9 }
+.start .facons { display: grid; gap: 8px }
+.start .facons a { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 16px; border-radius: 12px; background: var(--bg); color: var(--text); font-weight: 700; line-height: 1.2; text-decoration: none; box-shadow: inset 0 -3px #0000000f; transition: transform 120ms }
+.start .facons a:hover { transform: translateY(-1px) } .start .facons .icon { flex: none; width: 28px; height: 28px; stroke-width: 2.1 }
+@media (max-width: 820px) {
+  .start.start { grid-template-columns: minmax(0, 1fr); padding: 16px }
+  .start:not(.going) > .board { display: none }
+  .start .facons a { min-height: 58px; font-size: 19px } .start .durees button { min-height: 54px; font-size: 18px } .start .lancer .main.big { min-height: 74px; font-size: 24px }
+}
