@@ -1,6 +1,6 @@
 import { Switch, TimePick } from './TimePick'
 import { Chess, type Move } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, Suspense, lazy } from 'react'
+import { useId, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, Suspense, lazy } from 'react'
 import { Board } from './Board'
 import { useArrows } from './keys'
 import { VALUE } from './facts'
@@ -39,6 +39,18 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème 
 const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
 export type View = 'tele' | 'pouvoirs' | 'slow' | 'clubs' | 'clash'
 const TITLE: Record<View, string> = { tele: 'Télépathie', pouvoirs: 'Pouvoirs', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
+/** Un mot de passe, avec l'œil pour relire ce qu'on a tapé. */
+function Secret({ label, fresh }: { label: string; fresh?: boolean }) {
+  const [seen, setSeen] = useState(false), id = useId()
+  return (
+    <div className="field secret">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} name="password" type={seen ? 'text' : 'password'} minLength={fresh ? 8 : undefined} autoComplete={fresh ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
+      <button type="button" aria-label={seen ? 'Cacher le mot de passe' : 'Afficher le mot de passe'} title={seen ? 'Cacher' : 'Afficher'} onPointerDown={(e) => e.preventDefault()} onClick={() => setSeen(!seen)}><Icon name={seen ? 'hide' : 'eye'} /></button>
+    </div>
+  )
+}
+
 export function Online({ s, invite, social, cup, admin, quick, view, arg }: { quick?: boolean; view?: View; arg?: string; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
   const [user, setUser] = useState<string | null>()
   /** Venu de « En ligne, tout de suite » : la recherche démarre seule, une fois. */
@@ -117,7 +129,7 @@ function SignIn({ invite }: { invite: boolean }) {
         <p className="or"><span>ou</span></p>
       </>}
       <label className="field">Adresse e-mail<input name="email" type="email" autoComplete="email" required /></label>
-      {mode !== 'lost' && <label className="field">Mot de passe<input name="password" type="password" minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} required /></label>}
+      {mode !== 'lost' && <Secret label="Mot de passe" fresh={mode === 'up'} />}
       {mode === 'up' && <p className="soft">8 caractères au minimum.</p>}
       {note && <p role="alert">{note}</p>}
       <div className="row">
@@ -138,7 +150,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
       if (error) setNote('Ça n’a pas marché. Choisis un autre mot de passe ou redemande un lien.')
       else onDone()
     }}>
-      <label className="field">Nouveau mot de passe<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
+      <Secret label="Nouveau mot de passe" fresh />
       {note && <p role="alert">{note}</p>}
       <button className="main">Enregistrer</button>
     </form>
