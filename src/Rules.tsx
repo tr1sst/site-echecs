@@ -1,3 +1,5 @@
+import { zones } from './cases'
+import { Tinted } from './Reflet'
 import { Chess, type Move } from 'chess.js'
 import { useState } from 'react'
 import { Board } from './Board'
@@ -49,21 +51,22 @@ function Challenge({ s }: { s: Settings }) {
       </div>
     </main>
   )
+  const named = zones(answer ? `${q.ask} ${q.why}` : q.ask, turn as 'w' | 'b')
   const best = new Chess(q.fen), solution = q.move ? best.move(q.move) : undefined
   return (
     <main className="play nobar">
-      <Board fen={answer?.move?.after ?? q.fen} last={answer?.move} flipped={turn === 'b'} s={s}
+      <Board fen={answer?.move?.after ?? q.fen} last={answer?.move} zones={named} flipped={turn === 'b'} s={s}
         onMove={q.move && !answer ? (m) => { const move = new Chess(q.fen).move(m); settle(move.san === q.move || (q.move!.endsWith('#') && move.san.endsWith('#')), { move }) } : undefined}
         arrow={answer && !answer.ok && solution ? { from: solution.from, to: solution.to, bad: false } : undefined} />
       <aside>
         <p className="soft">{at < QUIZ.length ? `Question ${at + 1} sur ${QUIZ.length}` : 'On reprend celles qui t’ont piégé'}</p>
-        <p className="status">{q.ask}</p>
+        <p className="status"><Tinted on={named}>{q.ask}</Tinted></p>
         {q.choices && <div className="choices">{q.choices.map((c, i) => <button key={c} disabled={!!answer} className={!answer ? '' : i === q.good ? 'right' : i === answer.pick ? 'wrong' : ''} onClick={() => settle(i === q.good, { pick: i })}>{c}</button>)}</div>}
         {q.move && !answer && <p>Joue le coup sur l’échiquier.</p>}
         {answer && (
           <div className="coach" role="status">
             <p className="advice">{answer.ok ? 'Exact !' : solution ? `Pas tout à fait. Il fallait jouer ${french(solution.san)}.` : 'Pas tout à fait.'}</p>
-            <p>{q.why}</p>
+            <p><Tinted on={named}>{q.why}</Tinted></p>
             <button className="main big" autoFocus onClick={() => { setAnswer(undefined); setAt(at + 1); if (at + 1 === queue.length) finish('regles-defi') }}>Continuer</button>
           </div>
         )}

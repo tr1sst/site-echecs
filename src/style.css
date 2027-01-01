@@ -1660,3 +1660,7 @@ nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .f
 @keyframes spot { 0%, 78% { opacity: 1 } 100% { opacity: 0 } } @keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } } @keyframes ring { from { opacity: 0; transform: scale(1.5) } }
 @keyframes tug { 25% { transform: translateX(-4%) rotate(-3deg) } 75% { transform: translateX(4%) rotate(3deg) } }
 @media (prefers-reduced-motion: reduce) { .spot path, .spot circle, .pc.tied img { animation: none } }
+.z0 { --z: #2468c9 } .z1 { --z: #b8540c } .z2 { --z: #b92f7c } .z3 { --z: #2f7d32 }
+.sq.zone { background-image: linear-gradient(color-mix(in srgb, var(--z) 58%, transparent) 0 0); box-shadow: inset 0 0 0 .5cqw var(--z); animation: zone 700ms 200ms ease-out 2 backwards } @keyframes zone { from { filter: brightness(1.5) } }
+mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color: #fff; font-weight: 700; white-space: nowrap }
+@media (prefers-reduced-motion: reduce) { .sq.zone { animation: none } }

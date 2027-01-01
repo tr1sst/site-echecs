@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, type ReactNode } from 'react'
+import { phrases, zones, type Zone } from './cases'
 import type { Cat } from './coach'
 import { Icon } from './Icon'
 import { load } from './settings'
@@ -28,14 +29,23 @@ export const Says = ({ children }: { mood?: Mood; children: ReactNode; quiet?: b
 const KEY = /((?:[RDTFC][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|(?<![a-zà-ÿ])[a-h][1-8])(?:=[DTFC])?[+#]?(?![a-z0-9])|O-O(?:-O)?|mat forcé(?: en \d+ coups)?|échec et mat|tu (?:perds|gagnes) [^.,:;]+)/g
 const strong = (t: string) => t.split(KEY).map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))
 /** Un texte à trois niveaux : l'essentiel en gras, la suite en plus petit, le reste à la demande. */
-export function Talk({ children, small, keep = 1 }: { children: string; small?: string; keep?: number }) {
-  const all = (children.match(/[^]+?(?:[.!?…]+(?=\s+[A-ZÀ-ÝŒ«])|$)/g) ?? [children]).map((x) => x.trim()).filter(Boolean), [lead, ...rest] = all, more = rest.slice(keep)
+/** Le même texte, où chaque case nommée porte la couleur qu'elle a sur l'échiquier. */
+const tint = (t: string, list?: Zone[]) => {
+  if (!list?.length) return strong(t)
+  let at = 0
+  const out: ReactNode[] = []
+  for (const z of zones(t, list[0].turn)) { const same = list.find((x) => x.key === z.key); if (!same) continue; out.push(<Fragment key={at}>{strong(t.slice(at, z.at))}</Fragment>, <mark key={'z' + z.at} className={'z' + same.tone}>{t.slice(z.at, z.end)}</mark>); at = z.end }
+  return [...out, <Fragment key="fin">{strong(t.slice(at))}</Fragment>]
+}
+export const Tinted = ({ children, on }: { children: string; on?: Zone[] }) => <>{tint(children, on)}</>
+export function Talk({ children, small, keep = 1, on }: { children: string; small?: string; keep?: number; /** Les cases coloriées sur l'échiquier d'à côté. */ on?: Zone[] }) {
+  const all = phrases(children), [lead, ...rest] = all, more = rest.slice(keep)
   return (
     <div className="talk">
       {small && <small className="said">{small}</small>}
-      <p className={lead.length > 95 ? 'lead long' : 'lead'}>{lead.length > 95 ? strong(lead) : lead}</p>
-      {rest.length > 0 && <p>{strong(rest.slice(0, keep).join(' '))}</p>}
-      {more.length > 0 && <details key={children}><summary>En savoir plus</summary><p>{strong(more.join(' '))}</p></details>}
+      <p className={lead.length > 95 ? 'lead long' : 'lead'}>{lead.length > 95 || on?.length ? tint(lead, on) : lead}</p>
+      {rest.length > 0 && <p>{tint(rest.slice(0, keep).join(' '), on)}</p>}
+      {more.length > 0 && <details key={children}><summary>En savoir plus</summary><p>{tint(more.join(' '), on)}</p></details>}
     </div>
   )
 }

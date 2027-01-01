@@ -1,4 +1,5 @@
 import { buzz } from './sound'
+import { paint, type Zone } from './cases'
 import { motif, pins, tied, type Spot } from './motif'
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
@@ -56,7 +57,9 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach }: {
+export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach, zones }: {
+  /** Les cases dont parle le texte d'à côté, chacune avec sa couleur. */
+  zones?: Zone[]
   /** À l'entraînement seulement, jamais en partie : montre le motif que crée ce coup, et ce qui retient une pièce clouée qu'on touche. `all` : aussi les clouages déjà là. */
   teach?: { move?: Move; all?: boolean }
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
@@ -132,6 +135,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   const ready = (q: Square) => early && men.get(q)?.color === own
   const soon = useMemo(() => (sel && ready(sel) ? reach(men, sel, g) : new Set<Square>()), [sel, men, early]) // eslint-disable-line
   const plan = (to: Square) => { setAhead([...ahead, { from: sel!, to }]); setSel(undefined); setDrag(undefined) }
+  const painted = useMemo(() => paint(zones ?? []), [zones?.map((z) => z.key).join(' ')]) // eslint-disable-line
   const spots = useMemo(() => (!teach ? [] : sel ? [tied(g, sel)].filter((x) => !!x) : teach.move ? [motif(teach.move)].filter((x) => !!x) : teach.all ? pins(g) : []), [g, sel, teach?.move, !teach, teach?.all])
   const stuck = spots.find((x) => x.name === 'Clouage')?.to
   const king = g.isCheck() ? g.findPiece({ type: 'k', color: g.turn() })[0] : undefined
@@ -240,6 +244,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         if (soon.has(q)) c.push(men.get(q) ? 'see take' : 'see dot')
         if (q === hover && targets.has(q)) c.push('over')
         if (reds.includes(q)) c.push('red')
+        if (painted.has(q)) c.push('zone z' + painted.get(q))
         if (q === hint) c.push('hint')
         if (q === king) c.push('check')
         if (x === cur.x && y === cur.y) c.push('cur')

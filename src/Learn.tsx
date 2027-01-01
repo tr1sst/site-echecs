@@ -1,3 +1,4 @@
+import { shown } from './cases'
 import { pause } from './motif'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -206,15 +207,15 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
     if (o.lines.some((l) => path.every((x, i) => l.moves[i] === x))) return setNote({ text: `Bon coup, mais il appartient à une autre variante. Ici, on révise « ${line.name} ».` })
     setSlips(slips + 1); setNote({ text: `Pas celui-là. Le coup à jouer est ${french(want.san)}.`, show: true })
   }
-  const said = o.notes.get(line.moves.slice(0, at).join(' '))
+  const said = o.notes.get(line.moves.slice(0, at).join(' ')), told = last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea, named = test ? [] : shown(told, o.side)
   return (
     <main className="play nobar">
-      <Board fen={fen} last={last} teach={{ move: last }} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
+      <Board fen={fen} last={last} teach={{ move: last }} zones={named} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
         arrow={note?.show && want ? { from: want.from, to: want.to, bad: false } : !test && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
         {!test ? <>
-          <div className="story"><Says><Talk keep={3}>{last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea}</Talk></Says></div>
+          <div className="story"><Says><Talk keep={3} on={named}>{told}</Talk></Says></div>
           <Steps at={at} end={moves.length} go={go} />
           {at === moves.length && PLANS[o.id] && <div className="lesson"><strong>Et maintenant ?</strong> {PLANS[o.id].goal}<ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></div>}
           <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
@@ -245,6 +246,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
   const moves = useMemo(() => { const g = new Chess(step.fen); return step.moves.map((m) => g.move(m)) }, [step])
   const [mate, setMate] = useState<Move>() // un autre mat que celui prévu
   const last = mate ?? moves[at - 1], want = mate ? undefined : moves[at], turn = step.fen.split(' ')[1], end = i === lesson.steps.length - 1
+  const named = shown(step.text, turn as 'w' | 'b')
   const change = (k: number) => { setI(k); setAt(0); setWrong(0); setShow(false); setMate(undefined) }
   const advance = () => { noise(s, want!.san); setAt(at + 1); setWrong(0); setShow(false) }
   useEffect(() => {
@@ -261,10 +263,10 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
   }
   return (
     <main className="play nobar">
-      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" teach={{ move: last, all: !onEnd }} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
+      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" teach={{ move: last, all: !onEnd }} zones={named} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
-        <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3}>{step.text}</Talk></Says></div>
+        <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3} on={named}>{step.text}</Talk></Says></div>
         {step.moves.length > 0 && <p role="status"><strong>{!want ? line('happy', i) : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
         {wrong > 1 && want && !show && <button onClick={() => { setShow(true); setMisses(new Set(misses).add(i)) }}>Montrer le coup</button>}
         <div className="row onward">
