@@ -1,17 +1,15 @@
 import { Art } from './Art'
-import { CALM, POWERS, ROUNDS, type Power } from './pouvoirs'
-import { Sign } from './Arene'
+import { CALM, ROUNDS } from './pouvoirs'
 
 export type Kind = 'tele' | 'pouvoirs'
 /** Les deux vrais jeux. En ligne ou contre ton double, jamais classés. */
 export const GAMES: Record<Kind, { name: string; page: string; lead: string; pace: string; how: string[] }> = {
   tele: { name: 'Télépathie', page: 'telepathie', lead: 'Devine le coup de l’autre avant qu’il le joue.', pace: '5 minutes chacun',
     how: ['Pendant que l’adversaire réfléchit, joue à sa place le coup que tu devines.', 'S’il le joue vraiment : tu l’as lu, et tu gagnes 5 secondes.', 'Lui aussi essaie de te lire. Surprends-le.'] },
-  pouvoirs: { name: 'Pouvoirs', page: 'pouvoirs', lead: 'De vrais échecs, et trois pouvoirs à placer au bon moment.', pace: '10 minutes chacun',
-    how: [`Choisis un pouvoir au départ, puis un autre après ${ROUNDS.w[1]} et ${ROUNDS.w[2]} coups. Les deux joueurs ont les mêmes choix.`, `Ils s’ouvrent après ${CALM.w} coups, et chacun ne sert qu’une fois.`, 'Un pouvoir ne met jamais le roi en échec, et ne prend jamais une dame ni une tour. Le mat, c’est à toi de le trouver.'] },
+  pouvoirs: { name: 'Pouvoirs', page: 'pouvoirs', lead: 'De vrais échecs, et trois pouvoirs mystères à découvrir en les jouant.', pace: '10 minutes chacun',
+    how: [`Tire une carte mystère au départ, puis une autre après ${ROUNDS.w[1]} et ${ROUNDS.w[2]} coups. Les deux joueurs choisissent parmi les mêmes.`, `Dès que tu as joué ${CALM.w} coups, tu peux t’en servir, une seule fois chacune. Tu découvres son pouvoir en la jouant.`, 'Un pouvoir ne met jamais le roi en échec, et ne prend jamais une dame ni une tour. Le mat, c’est à toi de le trouver.'] },
 }
 export const How = ({ kind }: { kind: Kind }) => <ol className="how">{GAMES[kind].how.map((t) => <li key={t}>{t}</li>)}</ol>
-export const AllPowers = () => <details className="allpowers"><summary>Voir les {Object.keys(POWERS).length} pouvoirs</summary><ul>{(Object.keys(POWERS) as Power[]).map((k) => <li key={k}><Sign k={k} /><span><strong>{POWERS[k].name}</strong><small>{POWERS[k].text}</small></span></li>)}</ul></details>
 
 /** L'onglet Jeux. */
 export function Jeux() {

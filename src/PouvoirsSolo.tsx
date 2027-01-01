@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { decide, choice, type Ask } from './adversaire'
 import { Arena } from './Arene'
 import { Engine } from './engine'
-import { AllPowers, How } from './Jeux'
+import { How } from './Jeux'
 import { mirror, playedToday } from './player'
 import { act, fresh, offer, ready, turnOf, type Action, type State } from './pouvoirs'
 import { DOUBLE, Face } from './Reflet'
@@ -36,7 +36,7 @@ export function PouvoirsSolo({ s }: { s: Settings }) {
   }, [state, over]) // eslint-disable-line
   const start = () => { setFlip(false); setGame({ state: fresh(Math.floor(Math.random() * 2 ** 31)), me: Math.random() < 0.5 ? 'w' : 'b' }) }
   if (!game || !state) return (
-    <main className="page"><h1>Pouvoirs contre ton double</h1><How kind="pouvoirs" /><AllPowers />
+    <main className="page"><h1>Pouvoirs contre ton double</h1><How kind="pouvoirs" />
       <p className="soft">Pas de pendule, et rien n’est classé.</p>
       <div className="row"><button className="main big" onClick={start}>C’est parti</button><a className="button" href="#pouvoirs=vite">Jouer en ligne</a></div>
     </main>
