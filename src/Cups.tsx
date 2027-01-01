@@ -3,7 +3,7 @@ import { cadence, speed } from './games'
 import { ask, serverNow, type Profile } from './server'
 import { Avatar } from './Avatar'
 
-type Cup = { id: string; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; players: number; champion?: string; joined?: boolean }
+type Cup = { id: string; key?: string | null; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; players: number; champion?: string; joined?: boolean }
 type Entrant = { player: string; losses: number; place: number | null; pseudo: string; country: string; elo: number; avatar: string | null }
 type Duel = { id: string; white: string | null; black: string | null; round: number; status: string; winner: 'w' | 'b' | null }
 
@@ -78,6 +78,7 @@ function One({ me, id, onGame }: { me: Profile; id: string; onGame: (id: string)
       <a href="#tournois">Tous les tournois</a>
       <div><h2>{cup.name}</h2><p className="soft">{speed(cup.base, cup.inc)} {cadence(cup.base, cup.inc)}, {players.length} joueur{players.length > 1 && 's'}</p></div>
       <p className="status" role="status">{cup.status === 'open' ? when(cup.starts_at) : cup.status === 'off' ? 'Annulé : il fallait au moins deux joueurs présents.' : cup.status === 'over' ? `${who(cup.winner)} remporte le tournoi !` : !mine ? `Tour ${cup.round}, encore ${alive.length} joueurs` : mine.losses > 1 ? `Tu finis ${mine.place}e. Bien joué !` : 'Ton prochain duel arrive, reste ici.'}</p>
+      {cup.status === 'open' && cup.key && new Date(cup.starts_at).getUTCMinutes() > 0 && <p>Le tournoi d’avant se termine. On attend ses joueurs, puis ça part.</p>}
       {note && <p role="alert">{note}</p>}
       {cup.status === 'open' && <>
         <div className="row">{mine ? <button onClick={() => act('cup-leave')}>Me désinscrire</button> : <button className="main" onClick={() => act('cup-join')}>M’inscrire</button>}

@@ -88,10 +88,12 @@ async function current(me: string): Promise<string | undefined> {
   }
 }
 
-type Cup = { id: string; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; creator: string | null }
+type Cup = { id: string; key: string | null; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; creator: string | null }
 type Entrant = { player: string; losses: number; byes: number; place: number | null; seen: string; p: { pseudo: string; country: string; elo: number; avatar: string | null } }
 /** Pour être retenu au départ, il faut avoir la page du site ouverte. */
 const HERE_MS = 75_000
+/** Le temps laissé aux joueurs entre deux tournois du soir. */
+const WAIT_MS = 120_000
 const entrants = async (cup: string) => {
   const { data, error } = await db.from('cup_players').select('player, losses, byes, place, seen, p:profiles(pseudo, country, elo, avatar)').eq('cup', cup)
   if (error) throw error
@@ -119,7 +121,17 @@ async function tick(id: unknown): Promise<Cup> {
     return (await read())!
   }
   if (c.status === 'open' && now >= Date.parse(c.starts_at)) {
-    const here = (await entrants(c.id)).filter((x) => Date.parse(x.seen) > Date.parse(c.starts_at) - HERE_MS)
+    const all = await entrants(c.id)
+    // Personne ne joue deux tournois à la fois : le rapide du soir attend la fin du blitz, et garde la place de ses joueurs.
+    const { data: on, error } = await db.from('cup_players').select('player, c:cups!inner(key)').in('player', all.map((x) => x.player)).lt('losses', 2).eq('c.status', 'live').neq('cup', c.id)
+    if (error) throw error
+    const held = (on as unknown as { player: string; c: { key: string | null } }[]).filter((x) => c.key && x.c.key).map((x) => x.player)
+    if (held.length) {
+      const at = new Date(now + WAIT_MS).toISOString(), { data: moved } = await db.from('cups').update({ starts_at: at }).eq('id', c.id).eq('status', 'open').eq('starts_at', c.starts_at).select('id')
+      if (moved?.length) await db.from('cup_players').update({ seen: at }).eq('cup', c.id).in('player', held)
+      return (await read())!
+    }
+    const busy = new Set(on.map((x) => x.player)), here = all.filter((x) => !busy.has(x.player) && Date.parse(x.seen) > Date.parse(c.starts_at) - HERE_MS)
     return here.length < 2 ? step(here, [], 'off', null) : step(here, pairs(here), 'live', null)
   }
   if (c.status !== 'live') return c
@@ -144,7 +156,7 @@ function paris(day: Date, hour: number) {
   const shown = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(guess)
   return guess - ((shown - hour + 24) % 24) * 3_600_000
 }
-const EVENING = [['Rapide du soir', 600, 0, 18], ['Blitz du soir', 180, 2, 21]] as const
+const EVENING = [['Blitz du soir', 180, 2, 19], ['Rapide du soir', 600, 0, 20]] as const
 async function evenings() {
   const now = Date.now(), rows = [0, 1].flatMap((d) => EVENING.map(([name, base, inc, hour]) => {
     const at = paris(new Date(now + d * 86_400_000), hour)
