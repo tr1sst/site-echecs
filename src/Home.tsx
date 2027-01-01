@@ -60,6 +60,7 @@ function Start({ s, me }: { s: Settings; me: Player }) {
   const [pace, setPace] = useState(() => ({ base: 600, inc: 0, ...load<{ base?: number; inc?: number }>('rythme', {}) })), live = hasServer && signedIn()
   const known = PACES.some(([b, i]) => b === pace.base && i === pace.inc), chips = known ? PACES : [[pace.base, pace.inc] as const, ...PACES.slice(1)]
   const pick = (base: number, inc: number) => { setPace({ ...pace, base, inc }); save('rythme', { ...load('rythme', {}), base, inc }) }
+  const double = () => { save('cadence', { base: pace.base, inc: pace.inc }); begin(level, Math.random() < .5 ? 'w' : 'b') }
   const board = <Board fen={game?.fen ?? new Chess().fen()} flipped={game?.me === 'b' && game.vs} s={{ ...s, coords: false }} onMove={game ? undefined : (m) => begin(level, 'w', new Chess().move(m).san)} />
   return (
     <section className="start">
@@ -68,10 +69,10 @@ function Start({ s, me }: { s: Settings; me: Player }) {
         <div className="foe"><Face live /><span><strong>{game ? 'Ta partie t’attend' : self.name === 'Toi' ? 'On joue ?' : `On joue, ${self.name} ?`}</strong><small>{game ? `Coup ${game.n}, ${game.bot ? 'contre l’ordinateur' : game.vs ? 'contre ton double' : 'face à face'}` : 'Joue un coup, ton double te répond.'}</small></span></div>
         <div className="online">
           {!game && <div className="paces" role="group" aria-label="Temps par joueur">{chips.map(([b, i]) => <button key={b + '+' + i} aria-pressed={b === pace.base && i === pace.inc} onClick={() => pick(b, i)}>{b === 30 ? '½' : String(b / 60).replace('.', ',')}+{i}</button>)}<a className="button" href="#en-ligne">Autre</a></div>}
-          {game ? <a className="button main big" href="#jouer">Reprendre</a>
+          <div className="playbar">{game ? <a className="button main big" href="#jouer">Reprendre</a>
             : live ? <a className="button main big" href="#en-ligne=vite" onClick={() => save('rythme', { ...load('rythme', {}), ...pace, rated })}>Jouer en ligne <small>{cadence(pace.base, pace.inc)}, {rated ? 'compétitive' : 'non compétitive'}</small></a>
-            : null}
-          {!game && <button className={live ? 'ways-in' : 'main big'} onClick={() => { save('cadence', { base: pace.base, inc: pace.inc }); begin(level, Math.random() < .5 ? 'w' : 'b') }}>{live ? 'Contre ton double' : <>Jouer <small>contre ton double, à {level} Elo</small></>}</button>}
+            : <button className="main big" onClick={double}>Jouer <small>{cadence(pace.base, pace.inc)}, contre ton double</small></button>}</div>
+          {!game && live && <button className="ways-in" onClick={double}>Contre ton double</button>}
           {(game || !live) && <button className="ways-in" onClick={() => dispatchEvent(new CustomEvent('menu', { detail: 'jouer' }))}>Choisir un autre mode</button>}
         </div>
       </div>
