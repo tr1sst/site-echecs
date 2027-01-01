@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { BOARDS, FINE, load, MATS, PIECES, SKINS, type Settings } from './settings'
+import { BOARDS, FINE, load, MATS, PIECES, save, SKINS, type Settings } from './settings'
 import { signedIn } from './games'
 import { Keep, Reminders } from './Keep'
 import { hasServer } from './lock'
@@ -22,10 +22,23 @@ function Pick<T extends string | number | boolean>({ label, value, options, onPi
 }
 const Group = ({ label, children }: { label: string; children: ReactNode }) => <fieldset><legend>{label}</legend><div className="row">{children}</div></fieldset>
 
+/** L'abonnement : gratuit, Plus jusqu'à une date, ou Plus à vie. Rien ne se paie pour l'instant, donc rien à résilier. */
+function Plan({ until }: { until: number }) {
+  const on = until > Date.now(), life = until > Date.UTC(2900, 0)
+  return (
+    <fieldset><legend>Ton abonnement</legend>
+      {!signedIn() ? <p className="soft">Connecte-toi pour voir ton abonnement.</p> : <div className="plan">
+        <p><strong className={on ? 'dore' : undefined}>{life ? 'InCheck Plus, à vie' : on ? 'InCheck Plus' : 'Gratuit'}</strong>
+          <span>{life ? 'Il t’a été offert. Tu n’as rien à payer.' : on ? `Jusqu’au ${new Date(until).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })}. Il s’arrête tout seul : rien à payer, rien à annuler.` : 'Tu ne paies rien. InCheck Plus n’est pas encore en vente.'}</span></p>
+        <a className="button" href="#plus">{on ? 'Ce que tu as' : 'Découvrir Plus'}</a></div>}
+    </fieldset>
+  )
+}
+
 /** Le compte en ligne : se connecter, se déconnecter, tout effacer. */
 function Account() {
   const [sure, setSure] = useState(false), [note, setNote] = useState(''), [, redraw] = useState(0)
-  const out = () => void import('./server').then((m) => m.server!.auth.signOut()).then(() => redraw((n) => n + 1), (e) => setNote((e as Error).message))
+  const out = () => void import('./server').then((m) => m.server!.auth.signOut()).then(() => { save('plus', 0); dispatchEvent(new Event('plus')) }).then(() => redraw((n) => n + 1), (e) => setNote((e as Error).message))
   const erase = () => {
     if (!sure) return setSure(true)
     void import('./server').then((m) => m.ask('delete')).then(() => { for (const k of ['compte', 'pseudo', 'sync']) localStorage.removeItem(k); location.reload() }, (e) => setNote((e as Error).message))
@@ -42,8 +55,15 @@ function Account() {
 const PARTS = [['compte', 'Compte'], ['echiquier', 'Échiquier'], ['jeu', 'Jeu'], ['rappels', 'Rappels']] as const
 /** Quatre rubriques courtes. Les styles les moins courants attendent derrière « Voir plus ». */
 export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
-  const [moved, setMoved] = useState(false), plus = load('plus', 0) > Date.now(), [more, setMore] = useState(false)
+  const [moved, setMoved] = useState(false), [until, setUntil] = useState(() => load('plus', 0)), plus = until > Date.now(), [more, setMore] = useState(false)
   const [part, setPart] = useState<string>(() => sessionStorage.getItem('rubrique') ?? 'compte'), onOff: [boolean, string][] = [[true, 'Oui'], [false, 'Non']]
+  useEffect(() => {
+    let on = true
+    const f = () => { if (on) setUntil(load('plus', 0)) }
+    addEventListener('plus', f)
+    if (hasServer && signedIn()) void import('./server').then((m) => m.readPlus()).then(f, () => {})
+    return () => { on = false; removeEventListener('plus', f) }
+  }, [])
   const show = part === 'echiquier' || part === 'jeu'
   return (
     <main className={'options' + (show ? '' : ' alone')}>
@@ -56,6 +76,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
       <div>
         {part === 'compte' && <>
           <Portrait />
+          {hasServer && <Plan until={until} />}
           {hasServer && <Account />}
           <Keep />
           <p className="row small"><a className="soft" href="#mentions">Mentions légales</a><a className="soft" href="#confidentialite">Confidentialité</a></p>
