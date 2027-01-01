@@ -1227,3 +1227,36 @@ end $$;
 revoke all on function public.alive, public.cup_plan, public.cup_card from public, anon, authenticated;
 revoke all on function public.cup_list, public.cup_new, public.cup_call, public.cup_page from public, anon;
 grant execute on function public.cup_list, public.cup_new, public.cup_call, public.cup_page to authenticated;
+
+-- ── Questions à l'IA pendant les leçons ─────────────────────────────────────
+-- Une par jour (heure de Paris), sans limite avec InCheck Plus. Ni la question ni la réponse ne sont gardées ici.
+create table if not exists public.questions (
+  id bigint generated always as identity primary key,
+  player uuid not null references public.profiles on delete cascade,
+  day date not null default (now() at time zone 'Europe/Paris')::date
+);
+create index if not exists questions_player on public.questions (player, day);
+create index if not exists questions_day on public.questions (day);
+alter table public.questions enable row level security;
+revoke all on public.questions from anon, authenticated;
+grant all on public.questions to service_role;
+-- Combien il en reste aujourd'hui. Vide : sans limite.
+create or replace function public.question_left(p_player uuid) returns int language sql stable security definer set search_path = '' as $$
+  select case when exists (select 1 from public.profiles where id = p_player and plus_until > now()) then null
+    else greatest(0, 1 - (select count(*) from public.questions where player = p_player and day = (now() at time zone 'Europe/Paris')::date))::int end
+$$;
+-- Réserve une question avant d'appeler l'IA. Deux plafonds protègent la facture : 60 par joueur Plus et 300 pour tout le site, par jour.
+create or replace function public.question_take(p_player uuid) returns bigint language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Europe/Paris')::date; n bigint;
+begin
+  if not exists (select 1 from public.profiles where id = p_player and not banned) then raise exception using errcode = 'P0001', message = 'Choisis d’abord ton pseudo dans Jouer, En ligne.'; end if;
+  perform pg_advisory_xact_lock(hashtext('questions'));
+  if public.question_left(p_player) = 0 then raise exception using errcode = 'P0001', message = 'Tu as déjà posé ta question du jour. La prochaine arrive demain.'; end if;
+  if (select count(*) from public.questions where player = p_player and day = d) >= 60 then raise exception using errcode = 'P0001', message = 'Ça fait 60 questions aujourd’hui. On reprend demain.'; end if;
+  if (select count(*) from public.questions where day = d) >= 300 then raise exception using errcode = 'P0001', message = 'L’IA a beaucoup répondu aujourd’hui. Elle revient demain, et ta question n’est pas comptée.'; end if;
+  delete from public.questions where day < d - 30;
+  insert into public.questions (player, day) values (p_player, d) returning id into n;
+  return n;
+end $$;
+revoke all on function public.question_left, public.question_take from public, anon, authenticated;
+grant execute on function public.question_left, public.question_take to service_role;

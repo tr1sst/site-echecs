@@ -1772,3 +1772,8 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .conseils button { display: block; width: 100%; height: auto; min-height: 48px; margin-top: 8px; padding: 10px 12px; text-align: left; font-weight: 500; line-height: 1.4; white-space: normal; background: var(--fill); color: var(--text) }
 .conseils button[aria-pressed=true] { background: var(--fill); box-shadow: 0 0 0 2px light-dark(#0b7d78, #35cdc3) }
 .play > aside > .story { flex: none }
+/* ── Question à l'IA pendant une leçon ──────────────────────────────────────── */
+.prof { display: grid; gap: 8px; flex: none } .prof > div:empty { display: none } .prof p { margin: 0 }
+.prof .avis-ia { font-size: 14px }
+.reponse { padding: 12px 14px; border-radius: 12px; background: var(--fill) }
+.reponse small { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; color: var(--soft) } .reponse small svg { flex: none; width: 20px; height: 20px }

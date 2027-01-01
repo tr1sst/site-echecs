@@ -11,6 +11,7 @@ import { Icon } from './Icon'
 import { Glyph } from './Glyph'
 import { Mini } from './Mini'
 import { player } from './player'
+import { useProf } from './Prof'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
 import { Face, line, Says, Talk, Tinted } from './Reflet'
 import { hasServer } from './lock'
@@ -209,7 +210,8 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
     setSlips(slips + 1); setNote({ text: `Pas celui-là. Le coup à jouer est ${french(want.san)}.`, show: true })
   }
   const said = o.notes.get(line.moves.slice(0, at).join(' ')), told = last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea, plan = !test && at === moves.length ? PLANS[o.id] : undefined
-  const named = test ? [] : plan ? zones(plan.keys[tipAt], o.side) : shown(told, o.side)
+  const prof = useProf(test ? undefined : { id: `ouverture-${o.id}/${n}`, title: `${o.name}, ${line.name}`, text: plan ? [plan.goal, ...plan.keys].join(' ') : told, fen, played: line.moves.slice(0, at).join(' ') })
+  const named = test ? [] : prof.zones ?? (plan ? zones(plan.keys[tipAt], o.side) : shown(told, o.side))
   return (
     <main className="play nobar">
       <Board fen={fen} last={last} teach={{ move: last }} zones={named} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
@@ -217,10 +219,11 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
       <aside>
         <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
         {!test ? <>
-          <div className="story"><Says><Talk keep={3} on={named}>{told}</Talk></Says></div>
+          <div className="story"><Says><Talk keep={3} on={prof.zones ? [] : named}>{told}</Talk></Says></div>
           <Steps at={at} end={moves.length} go={go} />
-          {plan && <div className="lesson conseils"><strong>Et maintenant ?</strong> {plan.goal}{plan.keys.map((k, i) => <button key={k} aria-pressed={i === tipAt} onClick={() => setTipAt(i)}>{i === tipAt ? <Tinted on={named}>{k}</Tinted> : k}</button>)}</div>}
+          {plan && <div className="lesson conseils"><strong>Et maintenant ?</strong> {plan.goal}{plan.keys.map((k, i) => <button key={k} aria-pressed={i === tipAt} onClick={() => setTipAt(i)}>{i === tipAt ? <Tinted on={prof.zones ? [] : named}>{k}</Tinted> : k}</button>)}</div>}
           <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
+          {prof.node}
         </> : end === undefined ? <>
           <div className="story" role="status"><Says mood={note ? 'worry' : 'calm'}><p>{note?.text ?? (mineToPlay ? 'Quel est ton coup ?' : 'L’adversaire joue…')}</p></Says></div>
           {mineToPlay && !note?.show && <button onClick={() => { setSlips(slips + 1); setNote({ text: `Le coup est ${french(want.san)}.`, show: true }) }}>Montrer le coup</button>}
@@ -248,7 +251,8 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
   const moves = useMemo(() => { const g = new Chess(step.fen); return step.moves.map((m) => g.move(m)) }, [step])
   const [mate, setMate] = useState<Move>() // un autre mat que celui prévu
   const last = mate ?? moves[at - 1], want = mate ? undefined : moves[at], turn = step.fen.split(' ')[1], end = i === lesson.steps.length - 1
-  const named = shown(step.text, turn as 'w' | 'b')
+  const prof = useProf(quit ? undefined : { id: `${lesson.id}/${i}`, title: lesson.title, text: step.text, fen: last?.after ?? step.fen, played: moves.slice(0, at).map((m) => m.san).join(' '), hidden: want?.color === turn ? want.san : undefined })
+  const named = prof.zones ?? shown(step.text, turn as 'w' | 'b')
   const change = (k: number) => { setI(k); setAt(0); setWrong(0); setShow(false); setMate(undefined) }
   const advance = () => { noise(s, want!.san); setAt(at + 1); setWrong(0); setShow(false) }
   useEffect(() => {
@@ -268,7 +272,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
       <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" teach={{ move: last, all: !onEnd }} zones={named} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
-        <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3} on={named}>{step.text}</Talk></Says></div>
+        <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3} on={prof.zones ? [] : named}>{step.text}</Talk></Says></div>
         {step.moves.length > 0 && <p role="status"><strong>{!want ? line('happy', i) : want.color !== turn ? 'L’adversaire répond…' : show ? `Le coup est ${french(want.san)}.` : wrong ? 'Pas celui-là, essaie encore.' : `À toi de jouer, avec les ${turn === 'w' ? 'Blancs' : 'Noirs'}.`}</strong></p>}
         {wrong > 1 && want && !show && <button onClick={() => { setShow(true); setMisses(new Set(misses).add(i)) }}>Montrer le coup</button>}
         <div className="row onward">
@@ -276,7 +280,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
           {!end ? <button className={want ? '' : 'main big'} onClick={() => change(i + 1)}>{want ? 'Passer' : 'Suite'}</button>
             : quit ? <button className="main" onClick={quit}>Revenir à la création</button> : !want && <a className="button main big" href={after?.href ?? home}>{after?.name ?? 'Terminer'}</a>}
         </div>
-        {extra}{!quit && <a href={home}>{home === '#regles' ? 'Toutes les règles' : 'Retour'}</a>}
+        {extra}{prof.node}{!quit && <a href={home}>{home === '#regles' ? 'Toutes les règles' : 'Retour'}</a>}
       </aside>
     </main>
   )
@@ -321,19 +325,21 @@ function Endgame({ s, d }: { s: Settings; d: Drill }) {
   const add = (m: string | Try) => { const x = new Chess(g.fen()).move(m); noise(s, x.san); setTip(undefined); setSans([...sans, x.san]) }
   useEffect(() => { if (!turn && !over) return ask((m) => add(m)) }, [sans]) // eslint-disable-line
   useEffect(() => { if (won) finish('finale-' + d.id) }, [won]) // eslint-disable-line
-  const at = DRILLS.indexOf(d), next = DRILLS[at + 1], named = over ? undefined : zones(d.tip, me as 'w' | 'b')
+  const at = DRILLS.indexOf(d), next = DRILLS[at + 1], prof = useProf({ id: 'finale-' + d.id, title: `Finale : ${d.name}. ${d.goal === 'mat' ? 'Il faut mater.' : 'Il faut tenir la nulle.'}`, text: d.tip, fen: g.fen(), played: sans.slice(-8).join(' ') })
+  const named = prof.zones ?? (over ? undefined : zones(d.tip, me as 'w' | 'b'))
   return (
     <main className="play nobar">
       <Board fen={g.fen()} last={last} teach={{ move: last }} zones={named} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
       <aside>
         <div><p className="status">{d.name}</p><p className="soft">{d.goal === 'mat' ? 'Va jusqu’au mat.' : 'Ne perds pas.'} Coup {Math.ceil((sans.length + 1) / 2)}</p></div>
-        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : <Tinted on={named}>{d.tip}</Tinted>}</p></Says>
+        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : <Tinted on={prof.zones ? [] : named}>{d.tip}</Tinted>}</p></Says>
         <div className="row">
           {over && <button className="main" onClick={() => setSans([])}>Recommencer</button>}
           {won && next && <a className="button main" href={`#apprendre=finale/${next.id}`}>Finale suivante</a>}
           {!over && turn && !tip && <button onClick={() => ask(setTip)}>Voir le bon coup</button>}
           {!over && turn && sans.length > 1 && <button onClick={() => setSans(sans.slice(0, -2))}>Annuler le coup</button>}
         </div>
+        {prof.node}
         {back}
       </aside>
     </main>
