@@ -377,6 +377,8 @@ create or replace function public.seek(me uuid, p_base int, p_inc int, p_rated b
 language plpgsql set search_path = '' as $$
 declare mine public.queue; other uuid; g uuid; my_elo int;
 begin
+  -- Sans place, la recherche attend : l'écran montre la file.
+  if not (public.gate_step(me)->>'in')::boolean then return null; end if;
   perform pg_advisory_xact_lock(7201);
   delete from public.queue where seen < now() - interval '12 seconds';
   select * into mine from public.queue where id = me;
@@ -1029,3 +1031,52 @@ revoke all on function public.backup_run from public, anon, authenticated;
 revoke all on function public.backup_read from public, authenticated;
 grant execute on function public.backup_read to anon;
 select cron.schedule('sauvegarde', '40 2 * * *', $$select public.backup_run()$$);
+
+-- ── La file d'attente ───────────────────────────────────────────────────────
+-- Au-delà d'un certain nombre de joueurs en ligne, les suivants attendent leur tour. Une seule ligne à changer pour agrandir :
+--   update public.gate_size set places = 450;
+-- 170 : l'offre gratuite de Supabase accepte 200 liaisons en direct, et on garde de la marge.
+create table if not exists public.gate_size (one boolean primary key default true check (one), places int not null check (places >= 0));
+insert into public.gate_size (places) values (170) on conflict do nothing;
+create table if not exists public.gate (id uuid primary key references public.profiles on delete cascade, since timestamptz not null default clock_timestamp(), seen timestamptz not null default now(), inside boolean not null default false);
+alter table public.gate_size enable row level security;
+alter table public.gate enable row level security;
+revoke all on public.gate, public.gate_size from anon, authenticated;
+grant all on public.gate, public.gate_size to service_role;
+
+-- Une place se perd après 90 secondes sans nouvelles. Quelqu'un qui joue déjà entre toujours.
+create or replace function public.gate_step(me uuid) returns jsonb language plpgsql set search_path = '' as $$
+declare x public.gate; cap int; n int; p int; playing boolean; old timestamptz := now() - interval '90 seconds';
+begin
+  select * into x from public.gate where id = me;
+  if x.inside and x.seen > old then
+    if x.seen < now() - interval '10 seconds' then update public.gate set seen = now() where id = me; end if;
+    return '{"in": true}';
+  end if;
+  select places into cap from public.gate_size;
+  playing := exists (select 1 from public.games where status = 'active' and days is null and white = me) or exists (select 1 from public.games where status = 'active' and days is null and black = me);
+  -- Déjà dans la file et rien de libre : pas besoin de faire attendre les autres.
+  if x.id is not null and not x.inside and x.seen > old and not playing then
+    select count(*) filter (where inside), count(*) filter (where not inside and (since, id) < (x.since, x.id)) into n, p from public.gate where seen > old;
+    if n + p >= cap then
+      if x.seen < now() - interval '4 seconds' then update public.gate set seen = now() where id = me; end if;
+      return jsonb_build_object('in', false, 'place', p + 1);
+    end if;
+  end if;
+  perform pg_advisory_xact_lock(7202);
+  delete from public.gate where seen <= old;
+  insert into public.gate as g (id) values (me) on conflict (id) do update set seen = now() returning * into x;
+  select count(*) filter (where inside), count(*) filter (where not inside and (since, id) < (x.since, x.id)) into n, p from public.gate;
+  if not playing and n + p >= cap then return jsonb_build_object('in', false, 'place', p + 1); end if;
+  update public.gate set inside = true where id = me;
+  return '{"in": true}';
+end $$;
+create or replace function public.gate_enter() returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid()) then return '{"in": true}'; end if;
+  return public.gate_step(auth.uid());
+end $$;
+create or replace function public.gate_leave() returns void language sql security definer set search_path = '' as $$ delete from public.gate where id = auth.uid() $$;
+revoke all on function public.gate_step, public.gate_enter, public.gate_leave from public, anon, authenticated;
+grant execute on function public.gate_enter, public.gate_leave to authenticated;
+grant execute on function public.gate_step to service_role;

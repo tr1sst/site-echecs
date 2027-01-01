@@ -141,7 +141,7 @@ export function Snares({ aim, list, lines, all, helped, onScene }: { aim: Cause;
 }
 
 /** Le bilan d'une partie : le film, trois moments, ce que ton double apprend. Tout le reste est replié. */
-export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, inquiry, results, children }: {
+export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, inquiry, results, children, plain }: { /** Les explications du jour sont faites : l'analyse reste, sans les mots. */ plain?: boolean;
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean; at: number
   scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; /** L'enquête en cours : elle cache le bilan. */ inquiry?: ReactNode; results?: ReactNode; children?: ReactNode
 }) {
@@ -155,7 +155,8 @@ export function Film({ all, lines, me, names, news, helped, at, scene, onScene, 
       {scene ?? children}
       {done && !scene && <>
         {results ?? <ul className="keys">{keys.map((k) => <li key={k.name}><button onClick={() => (k.x ? onScene(k.i, k.x) : onGo(k.i + 1))}>
-          <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>}
+          <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x && !plain ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>}
+        {plain && <p className="soft">Tes 3 parties expliquées du jour sont faites. L’analyse de Stockfish reste complète. <a href="#plus">Sans limite avec InCheck Plus</a></p>}
         {snares}
         {learned && <div className="learned"><h3>Ton double apprend</h3><p>{learned}</p>{learns !== true && learns}</div>}
         <details className="all-of"><summary>Tout le détail</summary><Summary all={all} lines={lines} me={me} names={names} news={news} helped={helped} onGo={onGo} /></details>

@@ -14,6 +14,8 @@ import { daily, dailyName, note, solvedToday, solveToday } from './player'
 import { Icon } from './Icon'
 import { Steps } from './Steps'
 import { Tools } from './Tools'
+import { left, spend } from './limites'
+import { Wall } from './Wall'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
@@ -42,8 +44,12 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const engine = useRef<Engine>(undefined)
   const cancel = useRef<() => void>(undefined)
 
+  const [full, setFull] = useState(false)
   const next = (from = list, f = filter) => {
     cancel.current?.()
+    const stop = !day && f.theme !== 'revanche' && !left('probleme')
+    setFull(stop)
+    if (stop) return setCur(undefined)
     const p = from && (day && !cur ? daily(from) : choose(from, f, results(), cur?.id, Math.random, viewed()))
     if (p) mark(p.id)
     setCur(p)
@@ -81,6 +87,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   const [again] = useState(day && solvedToday())
   const finish = (how: 'win' | 'helped' | 'miss') => {
     if (!cur!.rating || again) return
+    if (!day) spend('probleme', cur!.id)
     const r = settle(results(), cur!, how)
     note(how === 'miss' ? 'm' : 'p')
     save('problemes', r)
@@ -147,7 +154,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
         hint={hint > 1 ? target?.from : undefined}
         arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 2 ? { from: target.from, to: target.to, bad: false } : undefined} />
       <aside>
-        <p className="tally">{cur?.rating && <span>Problème <b>{cur.rating}</b></span>}<span>Toi <b>{score.score}</b></span>{score.streak > 1 && <span>Série <b>{score.streak}</b></span>}</p>
+        <p className="tally">{cur?.rating && <span>Problème <b>{cur.rating}</b></span>}<span>Toi <b>{score.score}</b></span>{score.streak > 1 && <span>Série <b>{score.streak}</b></span>}{!day && filter.theme !== 'revanche' && left('probleme') < Infinity && <span>Reste <b>{left('probleme')}</b></span>}</p>
         {day ? <div className="named"><p className="soft">Problème du jour</p><h1>{dailyName()}</h1></div> : <div className="filters">
           <label>Thème
             <select value={filter.theme} onChange={(e) => change({ ...filter, theme: e.target.value })}>
@@ -173,7 +180,12 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
               {demo === shownDemo.length && <button onClick={() => setDemo(0)}>Revoir</button>}
             </div>
           </section>
-        ) : !list ? null : !cur ? (
+        ) : !list ? null : full ? (
+          <Wall title="Tes 5 problèmes du jour sont faits.">
+            <p>Cinq nouveaux t’attendent demain. Le reste est toujours ouvert.</p>
+            <div className="row">{mistakes > 0 && <button className="main" onClick={() => change({ ...filter, theme: 'revanche' })}>Revoir mes erreurs</button>}<a className={'button' + (mistakes ? '' : ' main')} href="#seance">Ma séance</a></div>
+          </Wall>
+        ) : !cur ? (
           <p className="status">{filter.theme === 'revanche' ? 'Toutes tes erreurs sont corrigées. Bravo !' : 'Aucun problème pour ces filtres.'}</p>
         ) : (
           <section className="coach">

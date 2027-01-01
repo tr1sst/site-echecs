@@ -1664,3 +1664,8 @@ nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .f
 .sq.zone { background-image: linear-gradient(color-mix(in srgb, var(--z) 58%, transparent) 0 0); box-shadow: inset 0 0 0 .5cqw var(--z); animation: zone 700ms 200ms ease-out 2 backwards } @keyframes zone { from { filter: brightness(1.5) } }
 mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color: #fff; font-weight: 700; white-space: nowrap }
 @media (prefers-reduced-motion: reduce) { .sq.zone { animation: none } }
+
+/* La file d'attente, et les limites du jour. */
+.line-up { display: grid; gap: 16px; justify-items: start; max-width: 520px } .line-up > * { margin: 0 }
+.rank { font-size: 22px; font-weight: 700 } .rank b { font-size: 64px; line-height: 1; font-weight: 800 } .rank sup { font-size: .4em }
+.wall { display: grid; gap: 14px } .wall > * { margin: 0 }

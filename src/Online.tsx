@@ -14,6 +14,8 @@ import { Cups } from './Cups'
 import { Avatar } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
+import { leaveLine, useGate } from './file'
+import { Line } from './Line'
 import { lean, playedToday } from './player'
 import { Tele } from './Tele'
 import { Slows, span } from './Slow'
@@ -69,13 +71,14 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
     }, (e) => { setError(message(e)); if (invite) history.replaceState(null, '', '#en-ligne') })
   }, [me?.id, invite]) // eslint-disable-line
 
+  const gated = !!me && !social && !admin && view !== 'slow' && view !== 'clubs', spot = useGate(gated)
   if (me && id && !recovery && !admin) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh(); if (!next && view === 'slow' && arg) location.hash = 'lentes' }} />
   return (
     <main className="page">
       <h1>{view ? TITLE[view] : admin ? 'À vérifier' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }

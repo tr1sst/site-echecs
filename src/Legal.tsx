@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ON } from './limites'
 import { load } from './settings'
 
 type Page = 'mentions' | 'confidentialite' | 'reglement' | 'plus'
@@ -44,8 +45,8 @@ const PAGES: Record<Page, () => ReactNode> = {
     return <>
       <h1>InCheck Plus</h1>
       {until > Date.now() ? <p><strong>Tu l’as jusqu’au {new Date(until).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })}.</strong></p> : <p>Pour l’instant, Plus ne s’achète pas : il se gagne, avec le premier club du mois.</p>}
-      <ul><li><strong>Ton nom en doré</strong>, partout où les autres joueurs le voient.</li><li><strong>Deux matières de plateau en plus</strong> : <span className="nowrap">Feuille d’or</span> et Nacre.</li></ul>
-      <p>Plus ne rend jamais plus fort. Tout le jeu, les leçons, les analyses et les tournois restent gratuits pour tout le monde.</p>
+      <ul><li><strong>Ton nom en doré</strong>, partout où les autres joueurs le voient.</li><li><strong>Deux matières de plateau en plus</strong> : <span className="nowrap">Feuille d’or</span> et Nacre.</li>{ON && <><li><strong>Toutes tes parties expliquées</strong>, au lieu de 3 par jour.</li><li><strong>Les problèmes sans limite</strong>, au lieu de 5 par jour.</li><li><strong>L’enquête après chaque partie</strong>, au lieu d’une par jour.</li><li><strong>Ton double d’il y a un mois ou en mieux</strong> quand tu veux, au lieu d’une partie par semaine.</li></>}</ul>
+      <p>{ON ? 'Plus ne donne aucun avantage pendant une partie. Le jeu en ligne, ton double d’aujourd’hui, l’ordinateur, l’analyse de Stockfish, les leçons, tes erreurs et les tournois restent gratuits et sans limite.' : 'Plus ne rend jamais plus fort. Tout le jeu, les leçons, les analyses et les tournois restent gratuits pour tout le monde.'}</p>
       <a className="button main" href={until > Date.now() ? '#parametres' : '#clubs'}>{until > Date.now() ? 'Choisir mon plateau' : 'Voir les clubs'}</a>
     </>
   },

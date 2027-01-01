@@ -6,6 +6,7 @@ import type { Engine } from './engine'
 import { short } from './Film'
 import { negate, type Line } from './levels'
 import { Mini } from './Mini'
+import { may, spend } from './limites'
 import type { Judged } from './progress'
 import { forget } from './puzzles'
 import { french } from './rules'
@@ -18,7 +19,7 @@ type Put = { from: Square; to: Square; promotion?: string }
 /** Tout ce que l'enquête change dans l'écran de fin. `hide` : rien ne doit trahir la réponse. */
 export function useInquiry({ id, on, all, lines, me, engine }: { id?: string; on: boolean; all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; engine: () => Engine }) {
   const [shut, setShut] = useState<string>(), [st, set] = useState<State>(), [log, setLog] = useState<{ id: string; list: Solved[] }>()
-  const open = on && !!id && !!me && shut !== id && !closed(id), done = all.length > 0 && all.every((x) => x.verdict)
+  const open = on && !!id && !!me && shut !== id && !closed(id) && may('enquete', id), done = all.length > 0 && all.every((x) => x.verdict)
   const list = useMemo(() => (open && done ? cases(all, lines, me!) : []), [open, done, all, me]) // eslint-disable-line
   const hide = open && (!done || list.length > 0), c = hide && st ? list[st.at] : undefined
   const pre = c && lines[c.i]!, post = c && lines[c.i + 1]!
@@ -60,7 +61,7 @@ export function useInquiry({ id, on, all, lines, me, engine }: { id?: string; on
       : st.look === 'best' ? { fen: c.move.before, last: all[c.i - 1]?.move, arrow: aim(pre![0].move, false) } : { fen: c.move.after, last: c.move, arrow: aim(post![0].move, true) }
   }
   const panel = !hide ? undefined : !done ? <section className="scene"><p className="phrase">L’enquête se prépare</p><p className="turn-of" role="status">Je regarde ta partie : {all.filter((x) => x.verdict).length} coups sur {all.length}</p><div className="row"><button onClick={leave}>Voir directement le bilan</button></div></section>
-    : !st || !c ? <section className="scene"><p className="phrase">L’enquête : {list.length > 1 ? `${list.length} moments` : 'un moment'} à éclaircir</p><p className="turn-of">Erreur ou bon coup ? Cherche d’abord, tu verras la réponse ensuite.</p><div className="row"><button className="main" onClick={() => set({ ...FRESH, at: 0, log: [] })}>Commencer</button><button onClick={leave}>Voir directement le bilan</button></div></section>
+    : !st || !c ? <section className="scene"><p className="phrase">L’enquête : {list.length > 1 ? `${list.length} moments` : 'un moment'} à éclaircir</p><p className="turn-of">Erreur ou bon coup ? Cherche d’abord, tu verras la réponse ensuite.</p><div className="row"><button className="main" onClick={() => { spend('enquete', id!); set({ ...FRESH, at: 0, log: [] }) }}>Commencer</button><button onClick={leave}>Voir directement le bilan</button></div></section>
     : <Panel c={c} st={st} of={list.length} pre={pre!} post={post!} me={me!} onLook={(look) => set({ ...st, look })} onBack={st.step === 'coups' && st.tries.length ? () => set({ ...st, tries: [] }) : undefined} onNext={next} onLeave={leave} />
   return { hide, ready: hide && done, board, panel, results: log && log.id === id ? log.list : undefined }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cadence } from './games'
 import { locked } from './lock'
 import { load, save } from './settings'
+import { leaveLine, useGate } from './file'
 import { ask, challenge, friends, serverNow, slows, type Challenge, type Friend } from './server'
 
 /** Sur toutes les pages : signale qu'on est là, et affiche les défis et demandes d'amis. */
@@ -39,6 +40,7 @@ export default function Alerts({ page }: { page: string }) {
     const t = setInterval(f, 60_000)
     return () => { on = false; clearInterval(t) }
   }, [])
+  const spot = useGate(false)
   if (locked()) return null
   if (duel && !later.includes(duel.id)) {
     const close = () => setLater([...later, duel.id])
@@ -47,6 +49,10 @@ export default function Alerts({ page }: { page: string }) {
         <div className="row"><a className="button main" href={`#invitation=${duel.id}`} onClick={close}>Accepter</a><button onClick={() => { close(); void ask('decline', { id: duel.id }).catch(() => {}) }}>Refuser</button></div></div>
     )
   }
+  if (spot.ready) return (
+    <div className="alert" role="alert"><p><strong>Ta place en ligne est libre.</strong> Elle est gardée deux minutes.</p>
+      <div className="row"><a className="button main" href="#en-ligne">Y aller</a><button onClick={leaveLine}>Laisser ma place</button></div></div>
+  )
   if (cup && !page.startsWith('#tournois') && !later.includes(cup.id)) return (
     <div className="alert" role="status"><p><strong>{cup.name}</strong> commence bientôt. Ouvre-le pour garder ta place.</p>
       <div className="row"><a className="button main" href={`#tournois=${cup.id}`}>Y aller</a><button onClick={() => setLater([...later, cup.id])}>Plus tard</button></div></div>

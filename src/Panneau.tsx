@@ -29,14 +29,14 @@ const MARK: Record<Cat, ReactNode> = {
 export const Badge = ({ cat }: { cat: Cat }) => <svg className="badge" viewBox="0 0 24 24" style={{ background: CATS[cat].color }} aria-hidden>{MARK[cat]}</svg>
 
 /** La note du coup joué, et une phrase courte au plus : l'échiquier montre le reste. */
-export function Note({ move, verdict, x, n, news, onExplain, onBest, one }: {
-  one?: string; move: Move; verdict?: Verdict; x?: Explanation; n: number; news: string[]; onExplain: () => void; onBest?: () => void
+export function Note({ move, verdict, x, n, news, onExplain, onBest, one, top }: {
+  one?: string; /** Le meilleur coup, sans explication. */ top?: string; move: Move; verdict?: Verdict; x?: Explanation; n: number; news: string[]; onExplain: () => void; onBest?: () => void
 }) {
   return (
     <section className="coach" aria-live="polite">
       {verdict ? <div key={n} className="said">
         <p className={'verdict' + (isError(verdict.cat) ? ' bad' : '')}><Badge cat={verdict.cat} /><strong>{CATS[verdict.cat].name}</strong><span>{french(move.san)}</span></p>
-        {one && <p className="phrase">{one}</p>}
+        {one && <p className="phrase">{one}</p>}{top && <p>Le meilleur coup : <strong>{top}</strong></p>}
         {(x || onBest) && <div className="row">{x && <button className="main" onClick={onExplain}>Expliquer</button>}{onBest && <button onClick={onBest}>Voir le meilleur coup</button>}</div>}
       </div> : <p className="soft">Je regarde ton coup…</p>}
       {news.map((x) => <p key={x} className="news">{x}</p>)}
