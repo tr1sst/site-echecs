@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cadence, speed, type Entry } from './games'
 import { guard } from './lock'
+import { save } from './settings'
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_KEY
 /** Vrai si l'on arrive par le lien « mot de passe oublié ». À lire avant que Supabase ne nettoie l'adresse. */
@@ -58,6 +59,11 @@ export function outcome(g: OnlineGame, me?: 'w' | 'b') {
 const account = async () => (await server!.auth.getSession()).data.session?.user.id
 const refuse = (e: { code?: string; message: string } | null) => {
   if (e) throw Error(e.code === '23503' ? 'Choisis d’abord ton pseudo dans Jouer, En ligne.' : e.code === '23505' ? 'C’est déjà fait.' : e.message.includes('trop de leçons') ? 'Tu as déjà publié 30 leçons. Retires-en une d’abord.' : 'Ça n’a pas marché. Réessaie dans un instant.')
+}
+/** Retient sur cet appareil si j'ai InCheck Plus, sans passer par une page en ligne. */
+export async function readPlus() {
+  const id = await account(), { data } = id ? await server!.from('profiles').select('plus_until').eq('id', id).maybeSingle() : { data: null }
+  if (data) save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0)
 }
 /** Mon pseudo et mon pays. */
 export async function myself() {

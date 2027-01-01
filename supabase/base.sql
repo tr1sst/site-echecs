@@ -1080,3 +1080,20 @@ create or replace function public.gate_leave() returns void language sql securit
 revoke all on function public.gate_step, public.gate_enter, public.gate_leave from public, anon, authenticated;
 grant execute on function public.gate_enter, public.gate_leave to authenticated;
 grant execute on function public.gate_step to service_role;
+
+-- InCheck Plus offert à vie par l'administrateur. « À vie » : une date que personne n'atteindra.
+create or replace function public.plus_give(p_pseudo text, p_on boolean default true) returns text language plpgsql security definer set search_path = '' as $$
+declare n text;
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  update public.profiles set plus_until = case when p_on then '2999-01-01'::timestamptz end where lower(pseudo) = lower(trim(p_pseudo)) and (p_on or plus_until >= '2900-01-01') returning pseudo into n;
+  if n is null then raise exception using errcode = 'P0001', message = 'Aucun joueur n’a ce pseudo. Vérifie qu’il a bien créé son compte.'; end if;
+  return n;
+end $$;
+create or replace function public.plus_list() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and admin) then raise exception using errcode = 'P0001', message = 'Réservé à l’administrateur.'; end if;
+  return (select coalesce(jsonb_agg(pseudo order by lower(pseudo)), '[]') from public.profiles where plus_until >= '2900-01-01');
+end $$;
+revoke all on function public.plus_give, public.plus_list from public, anon;
+grant execute on function public.plus_give, public.plus_list to authenticated;

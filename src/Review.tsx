@@ -2,6 +2,7 @@ import { Chess } from 'chess.js'
 import { useEffect, useRef, useState } from 'react'
 import { Moderate } from './Avatar'
 import { Badge } from './Clubs'
+import { Gifts } from './Gifts'
 import { Engine } from './engine'
 import type { Line } from './levels'
 import { call } from './server'
@@ -43,6 +44,8 @@ export function Review() {
   const act = (args: object) => { setSure(''); setNote(''); void call('verdict', args).then(read, (e) => setNote(e.message)) }
   return (
     <>
+      <Gifts />
+      <h2>Fair-play</h2>
       <p className="soft">Le robot compare à Stockfish les parties qui comptent, dès qu’elles se terminent. Il met en pause le classement des joueurs très suspects, refuse les noms grossiers et masque les clubs signalés par trois joueurs. Rien ne presse : tu gardes le dernier mot.</p>
       {l?.checks && <p>Ces sept derniers jours : {l.checks.done} {l.checks.done > 1 ? 'parties contrôlées' : 'partie contrôlée'}{l.checks.wait > 0 && `, ${l.checks.wait} en attente`}{l.checks.fail > 0 && `, ${l.checks.fail} sans réponse du moteur`}.</p>}
       <h2>Photos</h2><Moderate />

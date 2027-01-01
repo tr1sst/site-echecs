@@ -3,13 +3,14 @@ import { cadence } from './games'
 import { locked } from './lock'
 import { load, save } from './settings'
 import { leaveLine, useGate } from './file'
-import { ask, challenge, friends, serverNow, slows, type Challenge, type Friend } from './server'
+import { ask, challenge, friends, readPlus, serverNow, slows, type Challenge, type Friend } from './server'
 
 /** Sur toutes les pages : signale qu'on est là, et affiche les défis et demandes d'amis. */
 export default function Alerts({ page }: { page: string }) {
   const [duel, setDuel] = useState<Challenge>()
   const [asks, setAsks] = useState<Friend[]>([])
   const [later, setLater] = useState<string[]>([])
+  useEffect(() => { void readPlus().catch(() => {}) }, [])
   // Un tournoi où je suis inscrit et qui commence bientôt : on prévient, où que l'on soit sur le site.
   const [cup, setCup] = useState<{ id: string; name: string }>()
   useEffect(() => {
