@@ -961,3 +961,71 @@ grant execute on function public.mine, public.clean, public.watchlist, public.ve
 grant execute on function public.clean, public.clean_name to service_role;
 select cron.schedule('robot', '23 * * * *', $$select public.robot()$$);
 select cron.schedule('controle', '* * * * *', $$select public.check_tick()$$);
+
+-- ── La sauvegarde ──────────────────────────────────────────────────────────
+-- Chaque nuit, toutes les données sont chiffrées avec une clé publique, puis recopiées dans un dépôt privé hors de Supabase.
+-- La clé qui permet de les relire n'est ni ici, ni dans la base, ni dans le dépôt : seul le propriétaire du site l'a.
+create table if not exists public.backups (tab text primary key, made_at timestamptz not null, n int not null, body bytea not null);
+alter table public.backups enable row level security;
+revoke all on public.backups from anon, authenticated, service_role;
+create or replace function public.backup_run() returns void language plpgsql security definer set search_path = '' as $$
+declare t text; d text; c int; at_ timestamptz := now();
+  k bytea := extensions.dearmor('-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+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
+hw==
+=CuB9
+-----END PGP PUBLIC KEY BLOCK-----
+');
+begin
+  for t in select schemaname || '.' || tablename from pg_catalog.pg_tables where (schemaname = 'public' and tablename not in ('backups', 'queue', 'presence')) or (schemaname = 'auth' and tablename in ('users', 'identities')) loop
+    execute format('select coalesce(json_agg(x), ''[]'')::text, count(*) from %s x', t) into d, c;
+    insert into public.backups values (t, at_, c, extensions.pgp_pub_encrypt_bytea(convert_to(d, 'utf8'), k, 'compress-algo=1')) on conflict (tab) do update set made_at = excluded.made_at, n = excluded.n, body = excluded.body;
+  end loop;
+  delete from public.backups where made_at < at_;
+end $$;
+-- Lue par le robot du dépôt privé, avec un mot de passe dont seule l'empreinte est ici. Sans la clé, le contenu reste illisible.
+create or replace function public.backup_read(k text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if encode(sha256(convert_to(coalesce(k, ''), 'utf8')), 'hex') <> '05deecf1de61feb9f3fd756da21393f9926b2d1314de24ce293bf9271dee4f2b' then raise exception using errcode = '42501', message = 'non'; end if;
+  return (select jsonb_build_object('made_at', max(made_at), 'tables', jsonb_object_agg(tab, jsonb_build_object('n', n, 'body', encode(body, 'base64')))) from public.backups);
+end $$;
+revoke all on function public.backup_run from public, anon, authenticated;
+revoke all on function public.backup_read from public, authenticated;
+grant execute on function public.backup_read to anon;
+select cron.schedule('sauvegarde', '40 2 * * *', $$select public.backup_run()$$);

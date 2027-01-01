@@ -96,6 +96,7 @@ function SignIn({ invite }: { invite: boolean }) {
     setBusy(false)
     if (error) setNote(error.code === 'invalid_credentials' ? 'Adresse ou mot de passe incorrect.' : error.code === 'user_already_exists' ? 'Un compte existe déjà avec cette adresse.'
       : error.code === 'weak_password' ? 'Mot de passe trop court.' : error.code === 'email_not_confirmed' ? 'Confirme d’abord ton adresse grâce à l’e-mail reçu.'
+      : /^(over_email_send_rate_limit|email_address_not_authorized)$/.test(error.code ?? '') || (error.status === 500 && mode !== 'in') ? `L’e-mail n’a pas pu partir. Réessaie plus tard${google ? ', ou continue avec Google' : ''}.`
       : error.status === 429 ? 'Trop d’essais. Attends un peu.' : 'Ça n’a pas marché. Vérifie l’adresse et réessaie.')
     else if (mode === 'lost') setNote('Si un compte existe, un e-mail vient de partir. Ouvre son lien ici.')
     else if (mode === 'up' && !(data as { session: unknown }).session) setNote('Un e-mail de confirmation vient de partir. Ouvre son lien pour continuer.')
