@@ -1,6 +1,7 @@
 // L'arbitre : seul ce code, sur le serveur, peut changer une partie. Il vérifie les coups et la pendule.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Chess } from 'npm:chess.js@1.4.0'
+import { act as perform, fresh, type Action, type State } from './pouvoirs.ts'
 
 /** De 30 secondes à 3 heures par joueur, et jusqu'à une minute ajoutée par coup. */
 function pace(b: Record<string, unknown>) {
@@ -18,6 +19,8 @@ const CHALLENGE_MS = 120_000
 const SLOW_MS = 14 * 86_400_000
 /** Télépathie : cinq minutes par joueur, cinq secondes par coup deviné, une minute gagnée au plus. */
 const TELE = { base: 300, gain: 5000, max: 12 }
+/** Pouvoirs : dix minutes par joueur, et une minute pour choisir le premier pouvoir et commencer. */
+const POWER = { base: 600, first: 60_000 }
 /** Nombre de messages tout prêts. Le site en a la liste : aucun texte libre ne circule. */
 const SAYS = 8
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
@@ -28,12 +31,14 @@ type Game = {
   id: string; white: string | null; black: string | null; base: number; inc: number; moves: string[]; white_ms: number; black_ms: number
   last_at: string; status: 'waiting' | 'active' | 'over'; winner: Color | null; reason: string | null
   draw_by: Color | null; rematch_by: Color | null; rematch_id: string | null; version: number; created_at: string; invited: string | null; rated: boolean; cup: string | null; round: number | null
-  mode: 'classic' | 'tele'; days: number | null; war: string | null; reads: number[]; times: number[]; say_at: string | null
+  mode: 'classic' | 'tele' | 'pouvoirs'; power: Partial<State> | null; days: number | null; war: string | null; reads: number[]; times: number[]; say_at: string | null
 }
 class Refus extends Error {}
 const no = (m: string): never => { throw new Refus(m) }
 
-const board = (g: Game) => { const c = new Chess(); for (const m of g.moves) c.move(m); return c }
+/** L'état complet du jeu des pouvoirs : la base ne garde au départ que son tirage. */
+const powers = (g: Game) => ({ ...fresh(g.power?.seed ?? 0), ...g.power }) as State
+const board = (g: Game) => { if (g.mode === 'pouvoirs') return new Chess(powers(g).fen, { skipValidation: true }); const c = new Chess(); for (const m of g.moves) c.move(m); return c }
 const over = (winner: Color | null, reason: string) => ({ status: 'over' as const, winner, reason, draw_by: null })
 
 /** Ce que dit la pendule du serveur : temps restant du joueur au trait, et fin de partie éventuelle. */
@@ -44,7 +49,7 @@ function clock(g: Game, now: number) {
     const left = g.days * 86_400_000 - spent
     return { turn, left, end: left > 0 ? undefined : g.moves.length < 2 ? over(null, 'cancelled') : over(turn === 'w' ? 'b' : 'w', 'time') }
   }
-  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > FIRST_MS ? (g.cup || g.war ? over(turn === 'w' ? 'b' : 'w', 'absent') : over(null, 'cancelled')) : undefined }
+  if (g.moves.length < 2) return { turn, left: g.base * 1000, end: spent > (g.mode === 'pouvoirs' ? POWER.first : FIRST_MS) ? (g.cup || g.war ? over(turn === 'w' ? 'b' : 'w', 'absent') : over(null, 'cancelled')) : undefined }
   const left = (turn === 'w' ? g.white_ms : g.black_ms) - spent
   if (left > 0) return { turn, left, end: undefined }
   // Au temps, il faut que l'adversaire ait encore de quoi mater.
@@ -256,8 +261,8 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (error) throw error
     return { id }
   }
-  // Télépathie : cadence unique, toujours classée quand on cherche un adversaire.
-  const tele = b.mode === 'tele', rules = () => (tele ? { p_base: TELE.base, p_inc: 0, p_rated: b.action === 'seek' || b.rated !== false, p_mode: 'tele' } : pace(b))
+  // Télépathie et Pouvoirs : cadence unique, jamais classés.
+  const rules = () => (b.mode === 'tele' || b.mode === 'pouvoirs' ? { p_base: b.mode === 'tele' ? TELE.base : POWER.base, p_inc: 0, p_rated: false, p_mode: b.mode } : pace(b))
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
@@ -364,7 +369,26 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
       if (error) throw error
       return {}
     }
+    // Pouvoirs : choisir, jouer ou se servir d'un pouvoir. Les deux peuvent choisir en même temps : si la partie vient de changer, on relit et on recommence.
+    case 'power': {
+      const a = b.a as Action, again = Math.max(0, Number(b.again) || 0), old = powers(g)
+      if (g.mode !== 'pouvoirs' || !a || !['pick', 'move', 'power'].includes(a.t) || (a.t === 'power' && (!Array.isArray(a.at) || a.at.length > 4))) no('Demande inconnue.')
+      const s = (() => { try { return perform(old, side, a) } catch (e) { return no((e as Error).message) } })(), p: Record<string, unknown> = { power: s }
+      // Un tour fini : la pendule passe à l'autre. Un choix, un gel, un bouclier ou un renvoi ne finit pas le tour.
+      if (s.n[side] > old.n[side]) {
+        const x = s.log.at(-1)!
+        Object.assign(p, { moves: [...g.moves, x.san ?? x.k], last_at: new Date(now).toISOString(), times: [...g.times, now - Date.parse(g.last_at)].map((x) => Math.min(x, 2e9)) })
+        if (g.moves.length >= 2) p[side === 'w' ? 'white_ms' : 'black_ms'] = Math.round(left)
+        if (g.draw_by === foe) p.draw_by = null
+      }
+      if (s.over) Object.assign(p, over(s.over.winner, s.over.reason))
+      const { data, error } = await db.rpc('save_game', { g: g.id, v: g.version, p })
+      if (error) throw error
+      if (!data) return again < 3 ? act(me, { ...b, again: again + 1 }) : no('La partie a changé entre-temps.')
+      return {}
+    }
     case 'move': {
+      if (g.mode === 'pouvoirs') no('Demande inconnue.')
       if (turn !== side) no('Ce n’est pas ton tour.')
       if (b.n !== g.moves.length) no('La partie a changé entre-temps.')
       const c = board(g), choices = c.moves().length

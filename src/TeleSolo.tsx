@@ -12,7 +12,7 @@ import { Seat, useMe } from './Seat'
 import type { Settings } from './settings'
 import { play } from './sound'
 import { Bar } from './Tools'
-import { How } from './Tele'
+import { How } from './Jeux'
 
 /** L'entraînement à la télépathie : ton double, sans pendule. Il attend ta prédiction, puis joue. Lui aussi essaie de te lire. */
 export function TeleSolo({ s }: { s: Settings }) {
@@ -42,8 +42,8 @@ export function TeleSolo({ s }: { s: Settings }) {
   useEffect(() => { if (ready) { const t = setTimeout(() => add(plan!.move, 'lui'), 550); return () => clearTimeout(t) } }, [ready]) // eslint-disable-line
   const start = () => { setMe(Math.random() < 0.5 ? 'w' : 'b'); setSans([]); setReads([]); setGuess(undefined); setPlan(undefined); setSkip(-1); setQuit(false); setOn(true) }
   if (!on) return (
-    <main className="page"><h1>Télépathie contre ton double</h1><How />
-      {failed ? <p role="alert">Ton double n’a pas pu démarrer. Recharge la page.</p> : <><p className="soft">Ici, il attend ta prédiction avant de jouer. Il n’y a pas de pendule et rien n’est classé.</p><div className="row"><button className="main big" onClick={start}>C’est parti</button><a className="button" href="#telepathie">Jouer en ligne</a></div></>}
+    <main className="page"><h1>Télépathie contre ton double</h1><How kind="tele" />
+      {failed ? <p role="alert">Ton double n’a pas pu démarrer. Recharge la page.</p> : <><p className="soft">Ici, il attend ta prédiction avant de jouer. Il n’y a pas de pendule et rien n’est classé.</p><div className="row"><button className="main big" onClick={start}>C’est parti</button><a className="button" href="#telepathie=vite">Jouer en ligne</a></div></>}
     </main>
   )
   const mine = reads.filter((x) => (x % 2 ? 'b' : 'w') !== me).length, theirs = reads.length - mine, foe = me === 'w' ? 'b' : 'w'
@@ -64,7 +64,7 @@ export function TeleSolo({ s }: { s: Settings }) {
           : <><p className="status" role="status">{his ? (forced ? 'Il n’a qu’un coup possible.' : guess?.n === n ? 'Voyons voir…' : 'Que va-t-il jouer ?') : n ? `À toi de jouer${g.isCheck() ? ' : échec au roi' : ''}` : 'À toi. Sois imprévisible.'}</p>
             {his && !forced && guess?.n !== n && <><p>Joue son coup à sa place, sur l’échiquier.</p><div className="row"><button onClick={() => setSkip(n)}>Je ne sais pas</button></div></>}</>}
         {n > 0 && <ol className="moves">{sans.map((m, i) => <li key={i}>{i % 2 === 0 && <span>{i / 2 + 1}.</span>}<button className={reads.includes(i) ? 'devine' : ''} tabIndex={-1} title={reads.includes(i) ? 'Coup deviné' : undefined}>{french(m)}</button></li>)}</ol>}
-        <div className="tools">{!over && <button onClick={() => setQuit(true)}><Icon name="flag" />Arrêter</button>}<a className="button" href="#telepathie">Jouer en ligne</a></div>
+        <div className="tools">{!over && <button onClick={() => setQuit(true)}><Icon name="flag" />Arrêter</button>}<a className="button" href="#telepathie=vite">Jouer en ligne</a></div>
       </aside>
     </main>
   )

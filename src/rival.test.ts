@@ -1,5 +1,5 @@
 import { drawn } from './Art'
-import { GAMES } from './catalogue'
+import { GAMES } from './Jeux'
 import { CHAPTERS, DRILLS } from './cours'
 import { LEGENDS } from './legendes'
 import { choose } from './puzzles'

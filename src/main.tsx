@@ -3,8 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Editor, Free } from './Free'
 import { Home } from './Home'
-import { Jeu, Jeux } from './Jeux'
-import { DUELS, GAMES, type Kind } from './catalogue'
+import { Jeux } from './Jeux'
 import { Options } from './Options'
 import { Menu } from './Menu'
 import { Play } from './Play'
@@ -23,7 +22,7 @@ const Session = lazy(() => import('./Seance').then((m) => ({ default: m.Session 
 const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
 const Watch = lazy(() => import('./Watch').then((m) => ({ default: m.Watch })))
-const Duel = lazy(() => import('./Duel').then((m) => ({ default: m.Duel })))
+const PouvoirsSolo = lazy(() => import('./PouvoirsSolo').then((m) => ({ default: m.PouvoirsSolo })))
 const Rules = lazy(() => import('./Rules').then((m) => ({ default: m.Rules })))
 const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analysis })))
 
@@ -32,7 +31,7 @@ const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile
 const Trophies = lazy(() => import('./Profile').then((m) => ({ default: m.Trophies })))
 
 /** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
-const VIEWS: Record<string, 'tele' | 'slow' | 'clubs' | 'clash'> = { '#telepathie': 'tele', '#lentes': 'slow', '#clubs': 'clubs', '#clash': 'clash' }
+const VIEWS: Record<string, 'tele' | 'pouvoirs' | 'slow' | 'clubs' | 'clash'> = { '#telepathie': 'tele', '#pouvoirs': 'pouvoirs', '#lentes': 'slow', '#clubs': 'clubs', '#clash': 'clash' }
 const fromMail = /[#&](access_token|error)/.test(location.hash)
 
 function App() {
@@ -82,10 +81,11 @@ function App() {
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Ton double, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online && !hasServer ? (
-        <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : at === '#clubs' ? 'Clubs' : at === '#telepathie' ? 'Télépathie' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
+        <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : at === '#clubs' ? 'Clubs' : at === '#telepathie' ? 'Télépathie' : at === '#pouvoirs' ? 'Pouvoirs' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
-      ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} view={VIEWS[at]} arg={at in VIEWS ? id : undefined} invite={at === '#invitation' ? id : undefined} quick={at === '#en-ligne' && id === 'vite'} />
+      ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} view={VIEWS[at]} arg={at in VIEWS ? id : undefined} invite={at === '#invitation' ? id : undefined} quick={id === 'vite'} />
       : at === '#telepathie' ? <TeleSolo s={s} />
+      : at === '#pouvoirs' ? <PouvoirsSolo s={s} />
       : at === '#seance' ? <Session s={s} />
       : ['#mentions', '#confidentialite', '#reglement', '#plus'].includes(at) ? <Legal key={at} page={at.slice(1) as 'mentions'} />
       : at === '#bilan' ? <Bilan />
@@ -93,7 +93,6 @@ function App() {
       : at === '#trophees' ? <Trophies />
       : at === '#ouvertures' ? <Free key="o" s={s} set={set} book />
       : at === '#charger' ? <Analysis s={s} set={set} />
-      : here === '#jeu' && id && id in GAMES ? (DUELS.includes(id as Kind) ? <Duel key={id} s={s} kind={id as Kind} /> : <Jeu key={id} s={s} kind={id as Kind} />)
       : here === '#jeu' || here === '#jeux' ? <Jeux />
       : at === '#libre' || (at === '#analyse' && !id) ? <Free key={id} s={s} set={set} start={start} />
       : at === '#editeur' ? <Editor key={id} s={s} start={start} />

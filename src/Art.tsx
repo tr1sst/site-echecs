@@ -85,6 +85,8 @@ const ART: Record<string, [string, string, ReactNode?]> = {
 }
 const ALIAS: Record<string, string> = { 'regles-but': 'but', 'regles-pion': 'rpion', 'regles-tour': 'rtour', 'regles-fou': 'rfou', 'regles-dame': 'rdame', 'regles-cavalier': 'rcavalier', 'regles-roi': 'roi', 'regles-defense': 'defense', 'regles-echec': 'echec', 'regles-mat': 'mat', 'regles-pat': 'pat', 'regles-roque': 'roque', 'regles-promotion': 'promotion', 'regles-passant': 'passant',
   'finale-deux-tours': 'deux-tours', 'finale-dame': 'mat-dame', 'finale-tour': 'tourmat', 'finale-pion': 'pion', 'finale-lucena': 'lucena', 'finale-fous': 'fous', 'finale-philidor': 'philidor', 'lecon-pions': 'lpions' }
+ART.tele = [C.violet, 'bN 52 62 56,wQ 116 62 54', <><Say x={84} y={27} t="?" w={30} /><Go d="M68 52h30" /></>]
+ART.pouvoirs = [C.teal, 'wN 56 58 60,bR 120 64 48', <><Star x={92} y={26} r={13} /><Star x={22} y={28} r={8} /><Star x={142} y={24} r={6} /><Bar d="M78 62h16l-7-7M94 62l-7 7" /></>]
 ART.lpions = [C.pink, 'wP 28 70 48,wP 62 54 48,wP 98 54 48,wP 132 70 48']
 export const drawn = (name: string) => (ALIAS[name] ?? name) in ART
 

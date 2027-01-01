@@ -17,7 +17,9 @@ import { useJudged } from './judge'
 import { leaveLine, useGate } from './file'
 import { Line } from './Line'
 import { lean, playedToday } from './player'
-import { Tele } from './Tele'
+import { Arena } from './Arene'
+import { Salon } from './Salon'
+import { act as perform, fresh, type State } from './pouvoirs'
 import { Slows, span } from './Slow'
 import { Clubs } from './Clubs'
 import { Blocked, Flagging, Name, SAYS, Sayings } from './Vie'
@@ -35,8 +37,8 @@ const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.s
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème est survenu.')
 
 const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
-export type View = 'tele' | 'slow' | 'clubs' | 'clash'
-const TITLE: Record<View, string> = { tele: 'Télépathie', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
+export type View = 'tele' | 'pouvoirs' | 'slow' | 'clubs' | 'clash'
+const TITLE: Record<View, string> = { tele: 'Télépathie', pouvoirs: 'Pouvoirs', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
 export function Online({ s, invite, social, cup, admin, quick, view, arg }: { quick?: boolean; view?: View; arg?: string; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
   const [user, setUser] = useState<string | null>()
   /** Venu de « En ligne, tout de suite » : la recherche démarre seule, une fois. */
@@ -78,7 +80,7 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
       <h1>{view ? TITLE[view] : admin ? 'Administration' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' ? <Tele me={me} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' || view === 'pouvoirs' ? <Salon kind={view} quick={fast} onQuick={() => setFast(false)} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -265,8 +267,9 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   useEffect(() => { if (g?.rematch_id && g.rematch_id !== id) onNew(g.rematch_id) }, [g?.rematch_id]) // eslint-disable-line
 
   // Le coup joué s'affiche tout de suite, puis le serveur confirme.
-  const sans = useMemo(() => (g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []), [g, sent])
+  const sans = useMemo(() => (g?.mode === 'pouvoirs' ? [] : g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []), [g, sent])
   const chess = useMemo(() => replay(sans), [sans])
+  const power = g?.mode === 'pouvoirs', [ahead, setAhead] = useState<{ v: number; state: State }>(), arena = useMemo(() => (power ? ({ ...fresh(g!.power?.seed ?? 0), ...g!.power }) as State : undefined), [g?.version, power]) // eslint-disable-line
   const moves = useMemo(() => chess.history({ verbose: true }) as Move[], [chess])
   const heard = useRef<number>(undefined)
   useEffect(() => {
@@ -281,19 +284,19 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   const judged = useJudged(sans, !!ended && !closed && sans.length > 1)
   useEffect(() => { if (ended) playedToday() }, [ended])
   const active = g?.status === 'active', mine: 'w' | 'b' = g?.black === me.id ? 'b' : 'w'
-  const turn: 'w' | 'b' = sans.length % 2 ? 'b' : 'w'
+  const turn: 'w' | 'b' = (power ? g!.moves.length : sans.length) % 2 ? 'b' : 'w'
   const left = (c: 'w' | 'b') => {
     if (g!.days) return g!.days * 864e5 - (active && c === (g!.moves.length % 2 ? 'b' : 'w') ? serverNow() - Date.parse(g!.last_at) : 0)
     const ms = c === 'w' ? g!.white_ms : g!.black_ms
     return active && c === (g!.moves.length % 2 ? 'b' : 'w') && g!.moves.length >= 2 && !(sent && sent.n === g!.moves.length) ? Math.max(0, ms - (serverNow() - Date.parse(g!.last_at))) : ms
   }
-  const opening = active && !g!.days && g!.moves.length < 2 ? Math.max(0, 30_000 - (serverNow() - Date.parse(g!.last_at))) : undefined
+  const wait = power ? 60_000 : 30_000, opening = active && !g!.days && g!.moves.length < 2 ? Math.max(0, wait - (serverNow() - Date.parse(g!.last_at))) : undefined
   const flagged = useRef(0)
   useEffect(() => {
     if (!active) return
     const t = setInterval(() => {
       tick((n) => n + 1)
-      const out = opening !== undefined ? serverNow() - Date.parse(g!.last_at) > 30_300 : left(g!.moves.length % 2 ? 'b' : 'w') <= 0
+      const out = opening !== undefined ? serverNow() - Date.parse(g!.last_at) > wait + 300 : left(g!.moves.length % 2 ? 'b' : 'w') <= 0
       if (out && Date.now() - flagged.current > 2000) { flagged.current = Date.now(); void ask('clock', { id }).catch(() => {}).then(fetchGame) }
     }, 200)
     return () => clearInterval(t)
@@ -336,7 +339,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
-        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : power ? 'Pouvoirs' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
         <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
       </main>
     )
@@ -346,7 +349,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>Invite un ami</h1>
-        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
+        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : power ? 'Pouvoirs, 10 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
         <input className="share" readOnly value={link} aria-label="Lien d’invitation" onFocus={(e) => e.target.select()} />
         <div className="row">
           <button className="main" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>
@@ -362,7 +365,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   const player = (c: 'w' | 'b') => {
     const uid = c === 'w' ? g.white : g.black, p = uid ? people[uid] : undefined
     const elo = c === 'w' ? g.white_elo : g.black_elo, delta = c === 'w' ? g.white_delta : g.black_delta, ms = left(c)
-    const taken = moves.slice(0, at).filter((m) => m.color === c && m.captured).map((m) => m.captured!).sort((a, b) => VALUE[b] - VALUE[a])
+    const taken = (power ? [...(arena?.lost[c === 'w' ? 'b' : 'w'] ?? [])] : moves.slice(0, at).filter((m) => m.color === c && m.captured).map((m) => m.captured!)).sort((a, b) => VALUE[b] - VALUE[a])
     return (
       <div className="player">
         <Avatar src={p?.avatar} name={p?.pseudo ?? '?'} />{p && <Flag key={String(offline)} c={p.country} />}{uid && p ? <Name p={p} /> : <strong>{uid ? '' : 'Compte supprimé'}</strong>}<span className="soft">{elo}{delta != null && ` ${delta < 0 ? '−' : '+'}${Math.abs(delta)}`}</span>{tele && <span className="lus">{readBy(c)} lu{readBy(c) > 1 && 's'}</span>}
@@ -370,6 +373,29 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         {word?.c === c && <span className="bulle" role="status">{word.t}</span>}
         <time className={(active && turn === c ? 'on' : '') + (ms < 20_000 && active ? ' low' : '')}>{g.days ? (turn === c && active ? span(ms) : `${g.days} j`) : `${Math.floor(ms / 60000)}:${ms < 20_000 ? (Math.floor(ms / 100) % 600 / 10).toFixed(1).padStart(4, '0').replace('.', ',') : String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`}</time>
       </div>
+    )
+  }
+  const rival = people[(mine === 'w' ? g.black : g.white) ?? '']
+  if (power && arena) {
+    const now = ahead && ahead.v === g.version && active ? ahead.state : arena
+    return (
+      <main className="play nobar online game seats arene">
+        <Bar title="Pouvoirs" sub="En ligne" />
+        <Arena s={s} game={now} me={mine} active={active} flipped={flipped} top={player(flipped ? 'w' : 'b')} bottom={player(flipped ? 'b' : 'w')}
+          onAct={(a) => { try { setAhead({ v: g.version, state: perform(now, mine, a) }) } catch (e) { return setNote(message(e)) } sending.current = sending.current.then(() => act('power', { a })).then(() => setAhead(undefined)) }}
+          status={active ? undefined : outcome(g, mine)}>
+          {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour commencer.</p>}
+          {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
+          {note && <p role="alert">{note}</p>}
+          {active && g.draw_by === foe && <div className="coach"><p>Ton adversaire propose la nulle.</p><div className="row"><button className="main" onClick={() => act('draw')}>Accepter</button><button onClick={() => act('refuse')}>Refuser</button></div></div>}
+          {active && g.draw_by === mine && <p className="soft">Nulle proposée. Ton adversaire peut l’accepter.</p>}
+          {active && <Tools key={g.moves.length < 2 ? 0 : 1} start={g.moves.length < 2} onQuit={() => void act('resign')} onDraw={g.moves.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
+          <div className="tools"><button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button><Sayings id={id} muted={muted} onMute={() => setMuted(!muted)} />{(g.moves.length > 1 || !active) && rival && <Flagging game={id} foe={rival} />}</div>
+          {!active && <div className="row">{g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button className="main" onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}<button onClick={() => onNew()}>Nouvelle partie</button></div>}
+        </Arena>
+        {ended && !closed && <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${rival?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined} all={[]} total={0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)}>
+          <button className="main" disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button><button onClick={() => onNew()}>Nouvelle partie</button></End>}
+      </main>
     )
   }
   const guessing = tele && active && live && turn !== mine && !forced, home = g.war ? `clash=${g.war}` : `tournois=${g.cup}`, meet = g.cup || g.war

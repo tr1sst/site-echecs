@@ -57,7 +57,9 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach, zones }: {
+export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach, zones }: {
+  /** Le jeu des pouvoirs : les seuls coups permis, les cases à toucher pour un pouvoir, et les pièces gelées ou protégées. */
+  only?: Move[]; aim?: { at: Square[]; done: Square[]; onPick: (q: Square) => void }; wards?: { sq: Square; kind: 'gel' | 'garde' }[]
   /** Les cases dont parle le texte d'à côté, chacune avec sa couleur. */
   zones?: Zone[]
   /** À l'entraînement seulement, jamais en partie : montre le motif que crée ce coup, et ce qui retient une pièce clouée qu'on touche. `all` : aussi les clouages déjà là. */
@@ -108,7 +110,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   const src = (k: string) => `/pieces/${s.pieces}/${k}.svg`
   const mine = (q: Square) => !!onMove && g.get(q)?.color === g.turn()
   const visible = (q: Square) => { const c = g.get(q)?.color; return !!c && (mine(q) || peek === 'all' || peek === c) }
-  const targets = useMemo(() => new Map((sel && mine(sel) ? g.moves({ square: sel, verbose: true }) : []).map((m: Move) => [m.to, m])), [g, sel, !onMove]) // eslint-disable-line
+  const targets = useMemo(() => new Map((!sel || !mine(sel) ? [] : only ? only.filter((m) => m.from === sel) : g.moves({ square: sel, verbose: true })).map((m: Move) => [m.to, m])), [g, sel, !onMove, only]) // eslint-disable-line
   /** Cases où la pièce tenue serait prise à perte. */
   const heat = useMemo(() => new Set(!alive?.feel ? [] : [...targets.values()].filter((m) => {
     if (m.piece === 'k') return false
@@ -157,6 +159,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
     else { setSel(undefined); onMove!({ from: sel!, to }) }
   }
   const press = (q: Square) => {
+    if (aim) { if (aim.at.includes(q)) aim.onPick(q); return }
     if (targets.has(q)) return go(q)
     if (soon.has(q)) return plan(q)
     if (ahead.length && !ready(q)) { setAhead([]); setSel(undefined); return }
@@ -178,9 +181,10 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
       return
     }
     if (!e.button && (arrows.length || reds.length)) { setArrows([]); setReds([]) }
-    if ((!onMove && !peek) || promo || e.button || !e.isPrimary) return
+    if ((!onMove && !peek && !aim) || promo || e.button || !e.isPrimary) return
     const p = point(e), q = square(p)
     if (!q) return
+    if (aim) return press(q)
     if (targets.has(q) || soon.has(q) || !(mine(q) || ready(q))) { setSnap(undefined); return press(q) }
     e.currentTarget.setPointerCapture(e.pointerId)
     pos.current = p
@@ -212,7 +216,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   }
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { setPromo(undefined); setSel(undefined); setAhead([]) }
-    if (!onMove || promo || e.target !== e.currentTarget) return
+    if ((!onMove && !aim) || promo || e.target !== e.currentTarget) return
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     const clamp = (n: number) => Math.max(0, Math.min(7, n))
     // Après un clic, les flèches servent à revoir les coups, pas à déplacer le curseur.
@@ -226,8 +230,8 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   const hover = drag?.over
 
   return (
-    <div className={'board ' + s.mat + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove ? 0 : undefined} role="group"
-      aria-label={onMove ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
+    <div className={'board ' + s.mat + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (aim ? ' live aiming' : onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove || aim ? 0 : undefined} role="group"
+      aria-label={onMove || aim ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
       style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
       onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}
       onPointerCancel={() => { setDrag(undefined); setDraw(undefined) }} onKeyDown={key}>
@@ -246,6 +250,8 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         if (reds.includes(q)) c.push('red')
         if (painted.has(q)) c.push('zone z' + painted.get(q))
         if (q === hint) c.push('hint')
+        if (aim?.at.includes(q)) c.push('aim')
+        if (aim?.done.includes(q)) c.push('hl')
         if (q === king) c.push('check')
         if (x === cur.x && y === cur.y) c.push('cur')
         return (
@@ -275,6 +281,7 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
           </div>
         )
       })}
+      {wards?.map((w) => <div key={w.kind} className={'pc ward ' + w.kind} style={place(xy(w.sq).x, xy(w.sq).y)} aria-hidden />)}
       {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
       {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}
       {spots.map((x) => <Spotlight key={fen + x.from + x.to + (sel ?? '')} x={x} xy={xy} />)}
