@@ -23,6 +23,7 @@ import { Ask } from './Ask'
 import { PLANS } from './cours'
 import { BOT, DOUBLE, Face, Versus, line, Says, Talk } from './Reflet'
 import { TimePick } from './TimePick'
+import { played as noted, habit as usual } from './rythme'
 import { TableTop } from './TableTop'
 import { Icon } from './Icon'
 import { OPENINGS } from './openings'
@@ -521,11 +522,11 @@ function mark({ verdict }: Judged) {
 }
 
 function Setup({ bot, coach, set, two, resume, onStart }: { bot?: boolean; coach: boolean; set: (p: Partial<Settings>) => void; two?: boolean; resume?: () => void; onStart: (g: Game) => void }) {
-  const [time, setTime] = useState<Pace | undefined>(() => load<Pace | null>('cadence', null) ?? undefined)
+  const [time, setTime] = useState<Pace | undefined>(() => (load<Pace | null>('cadence', null) ? usual() : undefined))
   const [face, setFace] = useState(() => load('face', matchMedia('(max-width: 820px)').matches ? 'table' : 'turn'))
   const [me, setMe] = useState<'w' | 'b' | '?'>(() => load('couleur', 'w'))
   const start = () => {
-    save('couleur', me); save('cadence', time ?? null)
+    save('couleur', me); save('cadence', time ?? null); noted(time)
     { save('face', face); set({ side: face === 'turn' ? 'turn' : 'w' }); if (face === 'table') void document.documentElement.requestFullscreen?.().catch(() => {}) }
     onStart({ time, rated: false, table: face === 'table', me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
   }
@@ -540,13 +541,13 @@ function Setup({ bot, coach, set, two, resume, onStart }: { bot?: boolean; coach
     </div>
   )
   if (bot) return <Machine resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} onStart={(elo) => {
-    save('couleur', me); save('cadence', time ?? null); save('ordinateur', elo)
+    save('couleur', me); save('cadence', time ?? null); noted(time); save('ordinateur', elo)
     onStart({ time, rated: false, level: elo, bot: true, me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
   }} />
   return <Mirror living={load<Partial<Settings>>('reglages', {}).living ?? true} resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} goal={coach} onStart={(elo, when, aim) => {
     // Une ouverture demandée pendant la partie d'avant est gardée pour celle-ci.
     const wish = understand(load('souhait', '')), c = wish?.color ?? me
-    save('souhait', ''); save('couleur', me); save('cadence', time ?? null)
+    save('souhait', ''); save('couleur', me); save('cadence', time ?? null); noted(time)
     if (when) spend('double', String(Date.now()))
     onStart({ time, rated: false, level: elo, when, aim: time && time.base < 300 ? undefined : aim, want: wish?.open, me: c === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c, flip: false, id: Date.now() })
   }} />

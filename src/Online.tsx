@@ -1,4 +1,6 @@
-import { Switch, TimePick } from './TimePick'
+import { Rated, Switch, TimePick } from './TimePick'
+import { habit, played as noted, rates } from './rythme'
+import { GAMES, type Kind } from './Jeux'
 import { Chess, type Move } from 'chess.js'
 import { useId, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, Suspense, lazy } from 'react'
 import { Board } from './Board'
@@ -183,15 +185,18 @@ function NewProfile({ onDone }: { onDone: () => void }) {
 type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' }
 
 function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean }) {
-  const [c, setC] = useState<Pace>(() => ({ base: 600, inc: 0, rated: true, color: '?', ...load<Partial<Pace>>('rythme', {}) }))
+  const [c, setC] = useState<Pace>(() => ({ color: '?', ...load<Partial<Pace>>('rythme', {}), ...habit(), rated: rates() }))
   const { base, inc, rated, color } = c
   const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
+  /** Le jeu proposé à un ami. */
+  const [mode, setMode] = useState<'classic' | Kind>('classic'), game = mode === 'classic' ? undefined : GAMES[mode]
   const [seeking, setSeeking] = useState(!!fast)
   useEffect(onFast, []) // eslint-disable-line
   const [note, setNote] = useState('')
   useEffect(() => {
     if (!seeking) return
     if (!fast) lean(rated)
+    noted(c)
     let on = true, timer = 0
     const poll = async () => {
       try {
@@ -213,9 +218,8 @@ function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: (
     </section>
   )
   const options = <>
+    {!game && <Rated on={rated} set={(v) => pick({ rated: v })} />}
     <TimePick value={{ base, inc }} onPick={(p) => pick(p!)} />
-    <Switch label="Mode de jeu" value={rated ? 'c' : 'n'} options={[['n', 'Non compétitive'], ['c', 'Compétitive']]} onPick={(v) => pick({ rated: v === 'c' })} />
-    <p className="soft">{rated ? 'Ton Elo change après la partie. Les autres joueurs peuvent la regarder.' : 'Ton Elo ne bouge pas.'}</p>
   </>
   return (
     <section>
@@ -223,13 +227,14 @@ function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: (
       {me.paused_until && <p role="status">Le robot anti-triche vérifie tes parties : jusqu’au {new Date(me.paused_until).toLocaleDateString('fr', { day: 'numeric', month: 'long' })}, tu peux jouer mais rien ne compte pour le classement. Ce n’est pas une sanction : une personne regardera.</p>}
       {!social && options}
       {note && <p role="alert">{note}</p>}
-      {social ? <Friends pace={c} onGame={onGame} settings={<>
-        <details className="offer"><summary><span><strong>La partie proposée</strong><small>{speed(base, inc)} {cadence(base, inc)}, {rated ? 'compétitive' : 'non compétitive'}</small></span><b>Modifier</b></summary>
+      {social ? <Friends pace={{ ...c, mode }} onGame={onGame} settings={<>
+        <details className="offer"><summary><span><strong>La partie proposée</strong><small>{game ? `${game.name} ${cadence(base, inc)}` : `${speed(base, inc)} ${cadence(base, inc)}, ${rated ? 'compétitive' : 'non compétitive'}`}</small></span><b>Modifier</b></summary>
+          <Switch label="Le jeu" value={mode} options={[['classic', 'Échecs'], ...(Object.keys(GAMES) as Kind[]).map((k): [string, string] => [k, GAMES[k].name])]} onPick={(v) => setMode(v as typeof mode)} />
           {options}
           <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
         </details>
         <a className="button" href="#lentes">Une partie lente, un coup par jour</a>
-        <button onClick={() => ask('invite', c).then((r) => onGame(r.id!), (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
+        <button onClick={() => ask('invite', { ...c, mode }).then((r) => { noted(c); onGame(r.id!) }, (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
         <Blocked />
       </>} /> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
       {!social && <div className="row"><a className="button" href="#tournois">Tournois</a><a className="button" href="#lentes">Parties lentes</a></div>}
@@ -349,6 +354,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   useArrows(ply ?? sans.length, sans.length, (n) => setPly(n === sans.length ? undefined : n))
   if (!g) return <main className="page"><p className="soft">{offline ? 'Connexion perdue. Nouvel essai…' : 'Chargement de la partie…'}</p></main>
 
+  const kind = g.mode && g.mode !== 'classic' ? g.mode : undefined
   const friend = g.invited ? people[g.invited]?.pseudo ?? 'Ton ami' : ''
   if (g.reason === 'declined') return <main className="page"><h1>Pas cette fois</h1><p>{friend} a refusé le défi.</p><button className="main" onClick={() => onNew()}>Retour</button></main>
   if (g.status === 'waiting' && g.days) return <main className="page"><h1>En attente</h1><p>{g.invited ? `${friend} n’a pas encore répondu.` : 'Dès qu’un joueur arrive, la partie commence.'} Tu peux fermer cette page.</p><a className="button main" href="#lentes" onClick={() => onNew()}>Mes parties lentes</a></main>
@@ -358,7 +364,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
-        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : storm ? 'Tempête' : power ? 'Pouvoirs' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${kind ? GAMES[kind].name + ' ' : ''}${cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
         <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
       </main>
     )
@@ -368,7 +374,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>Invite un ami</h1>
-        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : storm ? 'Tempête, 10 minutes chacun' : power ? 'Pouvoirs, 10 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
+        <p>Envoie-lui ce lien. La partie ({kind ? GAMES[kind].name + ' ' : ''}{cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
         <input className="share" readOnly value={link} aria-label="Lien d’invitation" onFocus={(e) => e.target.select()} />
         <div className="row">
           <button className="main" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>
@@ -418,7 +424,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     </>
     return (
       <main className={'play nobar online game seats arene' + (storm ? ' tempete' : '')}>
-        <Bar title={storm ? 'Tempête' : 'Pouvoirs'} sub="En ligne" />
+        <Bar title={storm ? 'Tempête' : 'Pouvoirs'} sub={`En ligne, ${cadence(g.base, g.inc)}`} />
         {storm ? <StormArena {...table} game={now as Storm}>{below}</StormArena> : <Arena {...table} game={now as State}>{below}</Arena>}
         {ended && !closed && <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${rival?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined} all={[]} total={0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)}>
           <button className="main" disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button><button onClick={() => onNew()}>Nouvelle partie</button></End>}
@@ -451,7 +457,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         </p>
         {guessing && g.moves.length < 3 && <p className="soft aide">Joue son coup à sa place, sur l’échiquier. Tu peux changer d’avis tant qu’il n’a pas joué.</p>}
         {!!g.days && active && live && turn !== mine && <p className="soft">Tu peux préparer ton coup. Il part tout seul tant que cette page reste ouverte.</p>}
-        <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? 'Télépathie, 5 minutes chacun' : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
+        <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? `Télépathie ${cadence(g.base, g.inc)}` : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
         {note && <p role="alert">{note}</p>}

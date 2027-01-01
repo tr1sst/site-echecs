@@ -1761,3 +1761,9 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 @media (prefers-reduced-motion: reduce) { .eclair { display: none } }
 @media (min-width: 821px) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)) } .games .row > .button { flex: 1 1 auto; text-align: center; padding-inline: 10px } }
 @media (max-width: 820px) { .meteo { margin: 0 12px; padding: 7px 10px; gap: 1px 10px; grid-template-columns: 28px minmax(0, 1fr) auto 66px; grid-template-areas: 'i n d b' 'i t t b' } .meteo > div:not(.delay) { display: contents } .meteo .icon { grid-area: i; width: 26px } .meteo strong { grid-area: n; white-space: nowrap } .meteo small { grid-area: t; font-size: 13px; min-height: 2.5em } .meteo .delay { grid-area: d } .meteo .delay span { display: none } .meteo button { grid-area: b; align-self: center; width: 100%; padding: 0 } }
+
+.rated { width: 100% } .rated .switch { width: 100%; justify-content: space-between; font-size: 21px; font-weight: 800 } .rated .switch i { flex: none; width: 60px; height: 32px; border-radius: 16px } .rated .switch i::after { width: 26px } .rated .switch[aria-checked=true] i::after { translate: 28px } .rated p { margin: 4px 0 0; text-align: left }
+.recent { display: grid; gap: 8px; margin-bottom: 14px } .recent p { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700 } .recent .icon { width: 20px; height: 20px; color: var(--accent) } .recent .paces { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr) }
+.rules { width: 100% } .rules summary { cursor: pointer; font-weight: 700; padding: 6px 0; color: var(--accent) }
+.offer .either > div:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none } .offer .either > div:has(> :nth-child(4)) button { padding: 0 4px }
+@media (max-width: 820px) { .offer .either > div:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr } }

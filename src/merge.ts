@@ -42,6 +42,6 @@ export const RULES: Record<string, (a: any, b: any) => any> = {
   enquete: (a, b) => { const o = { ...b }; for (const k in a) if (!b[k] || a[k].at >= b[k].at) o[k] = a[k]; return o }, 'enquetes-vues': words,
   trophees: (a: Obj, b: Obj) => { const o = { ...b }; for (const k in a) o[k] = Math.min(a[k], b[k] ?? Infinity); return o },
   seance: (a, b) => (a && b ? (a.day > b.day || (a.day === b.day && a.at >= b.at) ? a : b) : a ?? b),
-  reglages: same, filtre: same, couleur: same, cadence: same, rythme: same, camp: same, habitude: same, photo: same,
+  reglages: same, filtre: same, couleur: same, cadence: same, rythme: same, recents: same, camp: same, habitude: same, photo: same,
 }
 export const together = (key: string, a: unknown, b: unknown) => { try { return RULES[key](a, b) } catch { return a ?? b } }

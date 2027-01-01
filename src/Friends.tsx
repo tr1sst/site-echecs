@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Avatar } from './Avatar'
+import { played } from './rythme'
 import { ask, friendAdd, friendRemove, friends, server, watch, type Friend } from './server'
 
 const STATE = { online: 'En ligne', playing: 'En partie', offline: 'Hors ligne', sent: '', received: '' }
@@ -7,7 +8,7 @@ const GROUPS: [Friend['state'], string][] = [['received', 'Demandes reçues'], [
 const bare = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Tous les amis, rangés par état. `settings` : la partie proposée quand on défie quelqu'un. */
-export function Friends({ pace, onGame, settings }: { pace: { base: number; inc: number; rated: boolean; color: string }; onGame: (id: string) => void; settings: ReactNode }) {
+export function Friends({ pace, onGame, settings }: { pace: { base: number; inc: number; rated: boolean; color: string; mode: string }; onGame: (id: string) => void; settings: ReactNode }) {
   const [list, setList] = useState<Friend[]>(), [failed, setFailed] = useState(false), [faces, setFaces] = useState<Record<string, string | null>>({}), [live, setLive] = useState<Record<string, string>>({})
   const [pseudo, setPseudo] = useState(''), [find, setFind] = useState(''), [note, setNote] = useState(''), [sure, setSure] = useState('')
   const read = useCallback(() => friends().then((l) => { setList(l); setFailed(false) }, () => setFailed(true)), [])
@@ -35,7 +36,7 @@ export function Friends({ pace, onGame, settings }: { pace: { base: number; inc:
                 <span><strong>{f.pseudo}</strong> <img className="flag" src={`/flags/${f.country}.svg`} alt="" /><small className={f.state}>{f.elo} Elo{f.state !== 'received' && f.state !== 'sent' && `, ${STATE[f.state].toLowerCase()}`}</small></span>
                 {f.state === 'received' ? <><button className="main" onClick={() => act(friendAdd(f.pseudo), `${f.pseudo} est maintenant ton ami.`)}>Accepter</button><button onClick={() => act(friendRemove(f.id))}>Refuser</button></>
                   : f.state === 'sent' ? <button onClick={() => act(friendRemove(f.id))}>Annuler</button> : <>
-                    {f.state === 'online' && <button className="main" onClick={() => ask('challenge', { friend: f.id, ...pace }).then((r) => onGame(r.id!), (e) => setNote(e.message))}>Défier</button>}
+                    {f.state === 'online' && <button className="main" onClick={() => ask('challenge', { friend: f.id, ...pace }).then((r) => { played(pace); onGame(r.id!) }, (e) => setNote(e.message))}>Défier</button>}
                     {f.state === 'playing' && live[f.pseudo] && <a className="button" href={`#regarder=${live[f.pseudo]}`}>Regarder</a>}
                     <button className="quiet" aria-label={`Retirer ${f.pseudo}`} title="Retirer" onBlur={() => setSure('')} onClick={() => (sure === f.id ? act(friendRemove(f.id)) : setSure(f.id))}>{sure === f.id ? 'Retirer ?' : '×'}</button>
                   </>}

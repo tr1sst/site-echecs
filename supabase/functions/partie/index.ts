@@ -18,10 +18,10 @@ const FIRST_MS = 30_000
 /** Un défi à un ami reste valable deux minutes. */
 const CHALLENGE_MS = 120_000
 const SLOW_MS = 14 * 86_400_000
-/** Télépathie : cinq minutes par joueur, cinq secondes par coup deviné, une minute gagnée au plus. */
-const TELE = { base: 300, gain: 5000, max: 12 }
-/** Pouvoirs et Tempête : dix minutes par joueur. Pouvoirs : une minute pour choisir le premier pouvoir et commencer. */
-const POWER = { base: 600, first: 60_000 }
+/** Télépathie : cinq secondes par coup deviné, une minute gagnée au plus. */
+const TELE = { gain: 5000, max: 12 }
+/** Pouvoirs : une minute pour choisir le premier pouvoir et commencer. */
+const POWER = { first: 60_000 }
 /** Nombre de messages tout prêts. Le site en a la liste : aucun texte libre ne circule. */
 const SAYS = 8
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' }
@@ -263,8 +263,8 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     if (error) throw error
     return { id }
   }
-  // Télépathie, Pouvoirs et Tempête : cadence unique, jamais classés.
-  const rules = () => (b.mode === 'tele' || b.mode === 'pouvoirs' || b.mode === 'tempete' ? { p_base: b.mode === 'tele' ? TELE.base : POWER.base, p_inc: 0, p_rated: false, p_mode: b.mode } : pace(b))
+  // Télépathie, Pouvoirs et Tempête : au temps choisi, jamais classés.
+  const rules = () => (b.mode === 'tele' || b.mode === 'pouvoirs' || b.mode === 'tempete' ? { ...pace(b), p_rated: false, p_mode: b.mode } : pace(b))
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
@@ -381,7 +381,7 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
       if (played(s) > played(old)) {
         const x = s.log.filter((x) => x.by === side).at(-1) as State['log'][number]
         Object.assign(p, { moves: [...g.moves, x.san ?? x.k], last_at: new Date(now).toISOString(), times: [...g.times, now - Date.parse(g.last_at)].map((x) => Math.min(x, 2e9)) })
-        if (g.moves.length >= 2) p[side === 'w' ? 'white_ms' : 'black_ms'] = Math.round(left)
+        if (g.moves.length >= 2) p[side === 'w' ? 'white_ms' : 'black_ms'] = Math.round(left) + g.inc * 1000
         if (g.draw_by === foe) p.draw_by = null
       }
       if (s.over) Object.assign(p, over(s.over.winner, s.over.reason))

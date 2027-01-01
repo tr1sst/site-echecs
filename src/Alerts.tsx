@@ -46,7 +46,7 @@ export default function Alerts({ page }: { page: string }) {
   if (duel && !later.includes(duel.id)) {
     const close = () => setLater([...later, duel.id])
     return (
-      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie {duel.mode === 'tele' ? 'en télépathie' : duel.mode === 'pouvoirs' ? 'aux pouvoirs' : duel.mode === 'tempete' ? 'à la Tempête' : `en ${cadence(duel.base, duel.inc)}`}{duel.rated === false && ', en amical'}.</p>
+      <div className="alert" role="alert"><p><strong>{duel.pseudo}</strong> te défie {duel.mode === 'tele' ? 'en télépathie, ' : duel.mode === 'pouvoirs' ? 'aux pouvoirs, ' : duel.mode === 'tempete' ? 'à la Tempête, ' : ''}en {cadence(duel.base, duel.inc)}{duel.rated === false && (duel.mode ?? 'classic') === 'classic' && ', en amical'}.</p>
         <div className="row"><a className="button main" href={`#invitation=${duel.id}`} onClick={close}>Accepter</a><button onClick={() => { close(); void ask('decline', { id: duel.id }).catch(() => {}) }}>Refuser</button></div></div>
     )
   }
