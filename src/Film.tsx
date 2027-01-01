@@ -2,9 +2,11 @@ import { useArrows } from './touches'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Alive } from './Board'
-import { CATS, explain, isError, type Cause, type Explanation, type Verdict } from './coach'
+import { CATS, explain, isError, MECH, type Cause, type Explanation, type Verdict } from './coach'
 import { Badge, Summary } from './Panneau'
 import { lesson } from './double'
+import { scores, type Trap } from './pieges'
+import { today } from './player'
 import { fem, label } from './facts'
 import { moments } from './judge'
 import { negate, win, type Line } from './levels'
@@ -125,10 +127,23 @@ function Curve({ all, lines, me, at, onGo }: { all: Judged[]; lines: (Line[] | u
   )
 }
 
+/** Les pièges de ton double : combien il en a tendu, combien tu en as évité, et de quoi rejouer les autres. */
+export function Snares({ aim, list, lines, all, helped, onScene }: { aim: Cause; list: (Trap & { fell: boolean })[]; lines: (Line[] | undefined)[]; all: Judged[]; helped: boolean; onScene: (i: number, x: Explanation) => void }) {
+  const ok = list.filter((t) => !t.fell).length, n = list.length, lost = list.filter((t) => t.fell && all[t.n]?.verdict && lines[t.n]?.length && lines[t.n + 1]?.length), cured = (Object.entries(scores()) as [Cause, { done?: number }][]).filter(([c, x]) => x.done === today() && list.some((t) => t.cause === c))
+  const names = [...new Set(list.map((t) => MECH[t.cause].name.toLowerCase()))]
+  return (
+    <div className="learned snares"><h3>{n ? `${n} piège${n > 1 ? 's' : ''} tendu${n > 1 ? 's' : ''}, ${ok} évité${ok > 1 ? 's' : ''}` : 'Aucun piège cette fois'}</h3>
+      <p>{!n ? `Il visait ${MECH[aim].weak}, mais la partie ne lui en a pas laissé l’occasion.` : `Il misait sur : ${names.join(', ')}.${ok === n ? ' Aucun n’a marché sur toi.' : ''}`}</p>
+      {lost.map((t) => <button key={t.n} onClick={() => onScene(t.n, explain(all[t.n].move, lines[t.n]!, lines[t.n + 1]!, all[t.n].verdict!))}>Rejouer le piège du coup {Math.floor(t.n / 2) + 1}</button>)}
+      {cured.map(([c]) => <p key={c}><strong>{MECH[c].name} : corrigé.</strong> Il passe à un autre défaut, et reviendra vérifier dans trois semaines.</p>)}
+      {n > 0 && helped && <p className="soft">Avec un indice ou un coup repris, ça ne compte pas dans tes progrès.</p>}</div>
+  )
+}
+
 /** Le bilan d'une partie : le film, trois moments, ce que ton double apprend. Tout le reste est replié. */
-export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, children }: {
+export function Film({ all, lines, me, names, news, helped, at, scene, onScene, onGo, learns, snares, children }: {
   all: Judged[]; lines: (Line[] | undefined)[]; me?: 'w' | 'b'; names: [string, string]; news: string[]; helped: boolean; at: number
-  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; children?: ReactNode
+  scene?: ReactNode; onScene: (i: number, x: Explanation) => void; onGo: (ply: number) => void; learns?: ReactNode; snares?: ReactNode; children?: ReactNode
 }) {
   const ready = all.filter((x) => x.verdict).length, done = ready === all.length, keys = useMemo(() => (done ? three(all, lines, me) : []), [done, all, me]) // eslint-disable-line
   const learned = useMemo(() => (done && learns && me ? lesson(causesOf(all, lines, me), all.length) : ''), [done]) // eslint-disable-line
@@ -140,6 +155,7 @@ export function Film({ all, lines, me, names, news, helped, at, scene, onScene, 
       {done && !scene && <>
         <ul className="keys">{keys.map((k) => <li key={k.name}><button onClick={() => (k.x ? onScene(k.i, k.x) : onGo(k.i + 1))}>
           <Mini fen={k.x ? k.move.before : k.move.after} flipped={(me ?? k.move.color) === 'b'} /><span><strong>{k.name}</strong><span><Badge cat={k.verdict.cat} />{Math.floor(k.i / 2) + 1}. {french(k.move.san)}</span><small>{k.x ? 'Revois-le, puis trouve mieux' : CATS[k.verdict.cat].name}</small></span></button></li>)}</ul>
+        {snares}
         {learned && <div className="learned"><h3>Ton double apprend</h3><p>{learned}</p>{learns !== true && learns}</div>}
         <details className="all-of"><summary>Tout le détail</summary><Summary all={all} lines={lines} me={me} names={names} news={news} helped={helped} onGo={onGo} /></details>
       </>}

@@ -1646,3 +1646,6 @@ nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .f
 @media (min-width: 1101px) { .board-home.board-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px) } .start.start { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr) } }
 .ideas .head .switch { width: auto; flex: none; margin-left: auto }
 @media (min-width: 1101px) { .board-home.board-home { grid-template-columns: minmax(0, 1fr) 300px } .start.start { grid-template-columns: minmax(0, 1fr) 230px } }
+.snares { display: grid; gap: 8px; justify-items: start } .snares h3 { margin: 0 }
+.stage.twin dd small { font-size: 15px; font-weight: 400; color: #c0c9cd; line-height: 1.4 }
+.snares.snares > button { background: #0b7d78; color: #fff; border: 0 }

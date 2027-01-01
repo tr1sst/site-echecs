@@ -22,7 +22,7 @@ export function Landing({ s, onStart }: { s: Settings; onStart: () => void }) {
       <div className="pitch">
         <div className="words">
           <h1>Joue. Comprends. Progresse.</h1>
-          <p>Aux échecs, on progresse quand on comprend ses coups. Sur InCheck, ton adversaire, c’est toi : ton double a ton niveau, joue tes ouvertures et refait tes erreurs. Bats-le, et vous montez tous les deux.</p>
+          <p>Aux échecs, on progresse quand on comprend ses coups. Sur InCheck, ton adversaire, c’est toi : ton double a ton niveau, joue tes ouvertures et te tend des pièges là où tu te trompes. Bats-le, et vous montez tous les deux.</p>
           <div className="row"><button className="main big" onClick={onStart}>Commencer gratuitement</button>{hasServer && <a href="#en-ligne">J’ai déjà un compte</a>}</div>
           <p className="soft">Sans publicité. Aucun compte nécessaire pour jouer contre ton double.</p>
         </div>
@@ -32,7 +32,7 @@ export function Landing({ s, onStart }: { s: Settings; onStart: () => void }) {
         </div>
       </div>
       <section className="points">
-        <div><Icon name="twin" /><h2>Ton double</h2><p>Un adversaire fabriqué avec tes parties. Tu oublies les fourchettes ? Lui aussi. Corrige ce défaut, et il le perd avec toi. Il te ressemble vraiment après une vingtaine de parties.</p></div>
+        <div><Icon name="twin" /><h2>Ton double</h2><p>Un adversaire fabriqué avec tes parties. Tu oublies les fourchettes ? Il t’en tend. Évite-les, et il passe à ton défaut suivant. Il te ressemble vraiment après une vingtaine de parties.</p></div>
         <div><Icon name="board" /><h2>L’échiquier vivant</h2><p>Ton roi tremble quand il est en échec, une case risquée chauffe, un bon coup s’allume. Tu vois, sans lire de longues phrases.</p></div>
         <div><Icon name="play" /><h2>Le film de ta partie</h2><p>Trois moments à revoir, pas plus. L’échiquier rejoue l’erreur, puis c’est à toi de trouver mieux.</p></div>
       </section>

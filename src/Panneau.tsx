@@ -98,10 +98,10 @@ export function Explain({ shown, set, onReplay, onTry, onClose }: { shown: Shown
 /** Avant le premier coup contre l'ordinateur. */
 export const Ready = ({ elo }: { elo: number }) => <section className="coach"><p className="phrase">L’ordinateur joue à {elo} Elo.</p><p className="fine">Ici, l’échiquier ne te montre aucun danger. Cette partie ne change pas le niveau de ton double.</p></section>
 /** Avant le premier coup contre ton double : à quoi s'attendre, et comment lire l'échiquier. */
-export function Meeting({ known, enough, living, when }: { known: number; enough: number; living: boolean; when?: When }) {
+export function Meeting({ known, enough, living, when, traps }: { traps: boolean; known: number; enough: number; living: boolean; when?: When }) {
   return (
     <section className="coach">
-      <p className="phrase">{when === 'mois' ? 'Voici toi, il y a un mois.' : when === 'demain' ? 'Voici toi en mieux.' : 'Il a ton niveau et tes habitudes.'} À toi de punir ses fautes.</p>
+      <p className="phrase">{when === 'mois' ? 'Voici toi, il y a un mois.' : when === 'demain' ? 'Voici toi en mieux.' : 'Il a ton niveau et tes habitudes.'} {traps ? 'Il va te tendre des pièges : méfie-toi.' : 'À toi de jouer.'}</p>
       {known < enough && <p className="fine">{known ? `Il ne connaît que ${known} de tes parties` : 'Il ne connaît encore aucune de tes parties'} : il te ressemblera vraiment à partir d’une vingtaine.</p>}
       {living && <ul className="signs"><li><i className="hot" />Une case qui chauffe est risquée</li><li><i className="good" />Un bon coup s’allume</li></ul>}
     </section>

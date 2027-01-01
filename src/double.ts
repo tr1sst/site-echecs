@@ -88,7 +88,8 @@ export function flawed(fen: string, lines: Line[], flaws: [Cause, number][], ran
 export function lesson(causes: Cause[], plies: number, t = twin()): string {
   const real: Cause[] = causes.filter((c) => c !== 'unclear'), often = real.sort((a, b) => real.filter((x) => x === b).length - real.filter((x) => x === a).length)[0]
   if (t.top && plies >= 30 && !real.includes(t.top)) return `${cap(MECH[t.top].weak)} : ta faute habituelle n’est pas revenue. Ton double y fait maintenant plus attention.`
-  if (often) return `Il a noté ${MECH[often].weak}. Il fera plus souvent cette faute, lui aussi : à toi de le punir.`
+  if (often) return `Il a noté ${MECH[often].weak}. ${LAID.includes(often) ? 'Il essaiera de t’y reprendre : à toi de le voir venir.' : 'Il laissera passer les mêmes occasions : à toi de ne plus le faire.'}`
   return 'Il a retenu tes coups. Il jouera tes ouvertures encore plus comme toi.'
 }
+const LAID: Cause[] = ['fork', 'pin', 'skewer', 'hanging', 'unsafe', 'tactic', 'mate']
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1)

@@ -1,7 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { ended, explain, isError, judge, MECH, type Verdict } from './coach'
+import { ended, explain, isError, judge, MECH, type Cause, type Verdict } from './coach'
 import { Badge, Note, Explain, Goal, Meeting, Ready, trackOf, type Shown } from './Panneau'
 import { Engine } from './engine'
 import { keep } from './history'
@@ -13,7 +13,7 @@ import { EvalBar, Factors, type Eval } from './EvalBar'
 import { useClocks, type Pace } from './Clocks'
 import { End } from './End'
 import { ENOUGH, flawed, monthAgo, opening, slips, twin, type When } from './double'
-import { Film, short, three, Stage, useScene, type Scene } from './Film'
+import { Film, short, Snares, three, Stage, useScene, type Scene } from './Film'
 import { habit, meet, wished } from './repertoire'
 import { LOST, understand } from './demande'
 import { Ask } from './Ask'
@@ -33,6 +33,7 @@ import type { Slip } from './puzzles'
 import { record, type Judged } from './progress'
 import { favourites } from './preferees'
 import { french, replay, status } from './rules'
+import { aims, fates, offers, pickSnare, ready, scores, settle, snares, type Snare, type Trap } from './pieges'
 import { load, save, type Settings } from './settings'
 import { play } from './sound'
 
@@ -44,6 +45,8 @@ type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id
   rated?: boolean
   /** Ce qu'on a demandé à ton double : une ouverture (repertoire.ts), une façon de jouer. */
   want?: string; taste?: Taste
+  /** Les fautes qu'il cherche à me faire commettre, et les pièges déjà tendus. */
+  aim?: Cause[]; traps?: Trap[]
   /** Quel toi en face : il y a un mois, ou en mieux. Absent : aujourd'hui. */
   when?: When
   /** Contre l'ordinateur, à un Elo choisi. Absent : contre ton double. */
@@ -72,7 +75,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const [hint, setHint] = useState({ key: '', n: 0 })
   const [news, setNews] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
-  const [reply, setReply] = useState<{ n: number; move: string }>()
+  const [reply, setReply] = useState<{ n: number; move: string; trap?: Trap }>()
   const engines = useRef<{ judge?: Engine; rival?: Engine }>({})
   const g = useMemo(() => replay(sans), [sans])
   const moves = useMemo(() => g.history({ verbose: true }) as Move[], [g])
@@ -214,17 +217,31 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
     if (t.games.length < 3 || game!.want) { const k = habit(sans, eloOf(game!.level!), game!.want); if (k) { setReply({ n, move: new Chess(moves.at(-1)?.after ?? START).move(k).lan }); return } }
     // Ses fautes sont les tiennes : elles remplacent une partie des étourderies ordinaires de ce niveau.
     const slip = slips(t, n), at = moves.at(-1)?.after ?? START, soft = { ...rival, slip: (rival.slip ?? 0) * 0.5 }
-    return engine('rival').ask({
+    const wide = options({ go: '', fuzz: 1 }), traps = game!.traps ?? []
+    let off = () => {}
+    const plain = () => { off = engine('rival').ask({
       moves: moves.map((m) => m.lan), go: slip ? 'depth 8 movetime 600' : rival.go, options: options(slip ? { go: '', fuzz: 1 } : rival),
       done: (best, lines) => setReply({ n, move: (slip && flawed(at, lines, t.flaws)) || answer(soft, best, lines, moves, game!.taste) }),
-    })
+    }) }
+    // Un piège : parmi ses bons coups, il cherche celui qui rend ta faute habituelle tentante.
+    if (slip || !game!.aim?.length || !ready(traps, n)) plain()
+    else off = engine('rival').ask({ moves: moves.map((m) => m.lan), go: 'depth 8 movetime 400', options: wide, done: (_, lines) => {
+      const list = offers(lines).map((m) => new Chess(at).move(m)).filter((m) => !new Chess(m.after).isGameOver()), found: Snare[] = []
+      const look = (i: number) => {
+        if (i < list.length) { off = engine('rival').ask({ fen: list[i].after, moves: [], go: 'depth 8 movetime 200', options: wide, done: (_, l) => { found.push(...snares(list[i], l, moves)); look(i + 1) } }); return }
+        const x = pickSnare(found, game!.aim!, traps, n)
+        if (x) setReply({ n, move: x.move, trap: { n: n + 1, cause: x.cause, bad: x.bad } }); else plain()
+      }
+      look(0)
+    } })
+    return () => off()
   }, [thinking, sans]) // eslint-disable-line
   // Il attend que la note de notre coup soit affichée.
   const noteReady = !s.coach || !sans.length || !!judged.at(-1)?.verdict
   useEffect(() => {
     if (!thinking || reply?.n !== sans.length) return
-    const t0 = performance.now(), move = reply.move; let id = 0
-    const go = () => { const w = performance.now() - t0; if (noteReady || w > 2500) addRef.current(move); else id = window.setTimeout(go, 60) }
+    const t0 = performance.now(), { move, trap } = reply; let id = 0
+    const go = () => { const w = performance.now() - t0; if (noteReady || w > 2500) { addRef.current(move); if (trap) setGame((o) => o && { ...o, traps: [...(o.traps ?? []), trap] }) } else id = window.setTimeout(go, 60) }
     id = window.setTimeout(go, 350)
     return () => clearTimeout(id)
   }, [reply, noteReady, thinking]) // eslint-disable-line
@@ -245,6 +262,15 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
     setMoved(settleMirror(game.id, eloOf(game.level), bare ? 0.5 : game.lost ? (game.lost === game.me ? 0 : 1) : g.isCheckmate() ? (g.turn() === game.me ? 0 : 1) : 0.5))
   }, [st.over]) // eslint-disable-line
 
+  const fate = useMemo(() => fates(game?.traps ?? [], moves, (i) => !judged[i]?.verdict || isError(judged[i].verdict!.cat)), [game?.traps, moves, judged])
+  // Les pièges évités comptent une fois par partie, sans aide, quand l'analyse est finie.
+  const allSeen = judged.length > 0 && judged.every((x) => x.verdict)
+  useEffect(() => {
+    if (review || !game?.id || !st.over || !s.coach || game.helped || !allSeen || !fate.length || load('pieges-vu', 0) === game.id) return
+    save('pieges-vu', game.id)
+    for (const c of new Set(fate.map((t) => t.cause))) settle(c, fate.filter((t) => t.cause === c).map((t) => t.fell))
+  }, [st.over, allSeen]) // eslint-disable-line
+
   // Garde les parties finies, et la précision une fois l'analyse complète.
   useEffect(() => {
     if (!game || !sans.length || !st.over) return
@@ -252,7 +278,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
     if (!review) keep({ id: game.id ?? 0, sans, me: game.level === undefined ? undefined : game.me, level: game.level, result: st.text, helped: !!game.helped, who: vs ? (game.bot ? 'ordinateur' : 'double') : undefined })
   }, [st.over, sans]) // eslint-disable-line
 
-  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setShown(undefined); setNews([]); setClosed(undefined); setGame(game && { ...game, helped: true, lost: undefined, quit: undefined, drawn: undefined }) }
+  const cut = (n: number) => { setSans(sans.slice(0, n)); setPly(n); setShown(undefined); setNews([]); setClosed(undefined); setGame(game && { ...game, helped: true, traps: game.traps?.filter((t) => t.n <= n), lost: undefined, quit: undefined, drawn: undefined }) }
   /** Rejouer depuis un coup passé : la suite d'avant est remplacée. */
   const branch = (m: Parameters<typeof g.move>[0], kept = sans.slice(0, ply)) => {
     const at = replay(kept), done = at.move(m)
@@ -367,7 +393,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
           all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
-          <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, id: Date.now(), level: vs && !game.bot ? near(twin(game.when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
+          <button onClick={() => { cut(0); setNotes({}); setGame({ ...game, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, traps: undefined, aim: vs && !game.bot && !(game.time && game.time.base < 300) ? aims(twin(game.when), s.living) : undefined, id: Date.now(), level: vs && !game.bot ? near(twin(game.when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>
       )
@@ -414,6 +440,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
             {st.over && s.coach && sans.length > 0 ? (
               <Film all={judged} lines={lines} me={vs ? game.me : undefined} helped={!!game.helped} news={news} at={scene ? scene.i + 1 : ply} onGo={jump} onScene={watch}
                 learns={vs && !review && (moved && moved[0] !== moved[1] ? <p className="soft">Son niveau suit le tien : {moved[0]} → <b>{moved[1]}</b></p> : true)}
+                snares={vs && !review && !!game.aim?.length && <Snares aim={game.aim[0]} list={fate} lines={lines} all={judged} helped={!!game.helped} onScene={watch} />}
                 names={review ? review.names : vs ? (game.me === 'w' ? ['Toi', who] : [who, 'Toi']) : ['Blancs', 'Noirs']}
                 scene={scene && <Stage scene={scene} move={moves[scene.i]} me={moves[scene.i].color} onNext={(() => { const k = three(judged, lines, vs ? game.me : undefined).find((k) => k.x && k.i !== scene.i); return k && (() => watch(k.i, k.x!)) })()} set={(x) => { setScene(x); if (!x) setPly(sans.length) }}
                   onExplain={() => { setPly(scene.i + 1); setScene(undefined); setShown({ x: scene.x, track: 'punish', step: 0 }) }} />}>
@@ -426,7 +453,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
               <section className="coach" aria-live="polite"><Says key={offer.no} mood="calm" quiet><Talk>{offer.no ?? 'Une nulle ? Laisse-moi regarder la position.'}</Talk></Says></section>
             ) : tip ? (
               <section className="coach" aria-live="polite"><Says key={hints} mood="calm"><Talk keep={3} small={hints < 3 ? line('hint', hints - 1) : undefined}>{hints < 3 ? clue(new Chess(fen).move(tip), hints) : reason(new Chess(fen).move(tip), undefined, game.me).replace('Tu joues', 'Je jouerais')}</Talk></Says></section>
-            ) : !seen ? facing && (game.bot ? <Ready elo={game.level!} /> : <Meeting known={twin().known} enough={ENOUGH} living={living} when={game.when} />) : (
+            ) : !seen ? facing && (game.bot ? <Ready elo={game.level!} /> : <Meeting known={twin().known} enough={ENOUGH} living={living} when={game.when} traps={!!game.aim?.length} />) : (
               <Note onBest={better} move={seen.move} verdict={seen.verdict} x={why} n={mineAt} news={news} one={why && short(why, game.me)}
                 onExplain={() => { if (why) { setShown({ x: why, track: 'punish', step: 0 }); scrollTo({ top: 0, behavior: 'smooth' }) } }} />
             )}
@@ -504,19 +531,20 @@ function Setup({ bot, coach, set, two, resume, onStart }: { bot?: boolean; coach
     save('couleur', me); save('cadence', time ?? null); save('ordinateur', elo)
     onStart({ time, rated: false, level: elo, bot: true, me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
   }} />
-  return <Mirror resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} goal={coach} onStart={(elo, when) => {
+  return <Mirror living={load<Partial<Settings>>('reglages', {}).living ?? true} resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} goal={coach} onStart={(elo, when, aim) => {
     // Une ouverture demandée pendant la partie d'avant est gardée pour celle-ci.
     const wish = understand(load('souhait', '')), c = wish?.color ?? me
     save('souhait', ''); save('couleur', me); save('cadence', time ?? null)
-    onStart({ time, rated: false, level: elo, when, want: wish?.open, me: c === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c, flip: false, id: Date.now() })
+    onStart({ time, rated: false, level: elo, when, aim: time && time.base < 300 ? undefined : aim, want: wish?.open, me: c === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c, flip: false, id: Date.now() })
   }} />
 }
 
 /** Avant une partie contre ton double : ce qu'il sait déjà de toi, et à quel point il te ressemble. */
-function Mirror({ resume, me, setMe, time, setTime, goal, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; time?: Pace; setTime: (p?: Pace) => void; goal: boolean; onStart: (elo: number, when?: When) => void }) {
+function Mirror({ living, resume, me, setMe, time, setTime, goal, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; time?: Pace; setTime: (p?: Pace) => void; goal: boolean; onStart: (elo: number, when?: When, aim?: Cause[]) => void; living: boolean }) {
   const ago = useMemo(monthAgo, []), [when, setWhen] = useState<When>(), t = useMemo(() => twin(when), [when]), [book, setBook] = useState<Book>()
   useEffect(() => { let on = true; void openings().then((b) => on && setBook(b)); return () => { on = false } }, [])
   const list = book ? (['w', 'b'] as const).flatMap((c) => favourites(book, t.games.map((g) => ({ review: g })), c).slice(0, 1).map(([name]) => ({ c, name }))) : []
+  const aim = aims(t, living), cured = (Object.keys(scores()) as Cause[]).filter((c) => scores()[c]!.done && !aim.includes(c))
   const day = new Date(ago.from * 864e5).toLocaleDateString('fr', { timeZone: 'UTC', day: 'numeric', month: 'long' })
   return (
     <div className="setup wide">
@@ -524,7 +552,9 @@ function Mirror({ resume, me, setMe, time, setTime, goal, onStart }: { resume?: 
         <header><Face live /><div><h1>Ton double</h1><p>{near(t.elo)} Elo{when === 'mois' ? ', toi il y a un mois' : when ? ', toi en mieux' : ', comme toi'}</p></div></header>
         <dl>
           <div><dt>Ses ouvertures</dt><dd>{list.length ? list.map((x) => <span key={x.c}><i className={'camp ' + x.c} aria-hidden />{x.name}</span>) : 'Il les apprendra dans tes parties.'}</dd></div>
-          <div><dt>Son point faible</dt><dd>{when === 'demain' && t.top ? 'Corrigé. À toi d’en faire autant.' : t.top ? MECH[t.top].weak[0].toUpperCase() + MECH[t.top].weak.slice(1) : 'Pas encore assez d’erreurs relevées pour le dire.'}</dd></div>
+          {!aim[0] && <div><dt>Son point faible</dt><dd>{when === 'demain' && t.top ? 'Corrigé. À toi d’en faire autant.' : t.top ? MECH[t.top].weak[0].toUpperCase() + MECH[t.top].weak.slice(1) : 'Pas encore assez d’erreurs relevées pour le dire.'}</dd></div>}
+          {aim[0] && <div><dt>Ce qu’il vise chez toi</dt><dd>{MECH[aim[0]].weak[0].toUpperCase() + MECH[aim[0]].weak.slice(1)}<small>{t.known < 3 ? 'L’erreur la plus courante : il ne te connaît pas encore.' : 'Il te tendra des pièges, sans te dire quand.'}</small></dd></div>}
+          {cured.length > 0 && <div><dt>Corrigé</dt><dd>{cured.map((c) => <span key={c}>{MECH[c].name}</span>)}</dd></div>}
         </dl>
         <div className="known"><p><b>{t.known}</b> partie{t.known > 1 ? 's' : ''} étudiée{t.known > 1 ? 's' : ''}</p><progress max={ENOUGH} value={Math.min(ENOUGH, t.known)} aria-label={`${t.known} parties sur ${ENOUGH}`} /><p>{t.known < ENOUGH ? `Encore approximatif : il te ressemblera vraiment à partir d’une vingtaine.` : 'Il te connaît bien. Corrige un défaut, et il le perd aussi.'}</p></div>
       </section>
@@ -541,7 +571,7 @@ function Mirror({ resume, me, setMe, time, setTime, goal, onStart }: { resume?: 
           <div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}</div>
         </fieldset>
         <TimePick free value={time} onPick={setTime} />
-        <button className="main big" onClick={() => onStart(near(t.elo), when)}>{resume ? 'Nouvelle partie' : 'Jouer contre ton double'}</button>
+        <button className="main big" onClick={() => onStart(near(t.elo), when, aim)}>{resume ? 'Nouvelle partie' : 'Jouer contre ton double'}</button>
         {goal && <Goal />}
       </section>
     </div>

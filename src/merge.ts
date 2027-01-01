@@ -35,6 +35,7 @@ export const RULES: Record<string, (a: any, b: any) => any> = {
   historique: (a, b) => recent(a, b, (x) => Number(x.id)), favoris: (a, b) => recent(a, b, (x) => x.at ?? 0),
   revisions: (a, b) => { const o = { ...b }; for (const k in a) if (!b[k] || a[k].due >= b[k].due) o[k] = a[k]; return o },
   faiblesses: tops, croisees: tops, jeux: tops, defi: top, jour: top, joue: top, appris: top,
+  pieges: (a, b) => { const o = { ...b }; for (const k in a) if (!b[k] || a[k].n >= b[k].n) o[k] = a[k]; return o },
   trophees: (a: Obj, b: Obj) => { const o = { ...b }; for (const k in a) o[k] = Math.min(a[k], b[k] ?? Infinity); return o },
   seance: (a, b) => (a && b ? (a.day > b.day || (a.day === b.day && a.at >= b.at) ? a : b) : a ?? b),
   reglages: same, filtre: same, couleur: same, cadence: same, rythme: same, camp: same, habitude: same, photo: same,

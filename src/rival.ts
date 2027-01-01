@@ -7,7 +7,7 @@ export type Taste = 'attack' | 'solid' | 'trade' | 'pawns' | 'none'
 const FILES = 'abcdefgh'
 
 /** Attrait « humain » d'un coup, avant tout calcul : on reprend, on prend ce qui est offert, on ne promène pas son roi. */
-function natural(m: Move, g: Chess, past: Move[], taste: Taste, blind: boolean) {
+export function natural(m: Move, g: Chess, past: Move[], taste: Taste, blind: boolean) {
   const last = past.at(-1), own = past.at(-2), early = g.moveNumber() <= 12, king = m.piece === 'k', castle = /^O/.test(m.san)
   const after = new Chess(m.after), taken = m.captured ? VALUE[m.captured] : 0
   const net = taken - (king || !after.attackers(m.to, after.turn()).length ? 0 : exchange(after, m.to))
