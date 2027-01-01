@@ -144,7 +144,7 @@ function paris(day: Date, hour: number) {
   const shown = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(guess)
   return guess - ((shown - hour + 24) % 24) * 3_600_000
 }
-const EVENING = [['Bullet du soir', 60, 0, 19], ['Blitz du soir', 180, 2, 20], ['Rapide du soir', 600, 0, 21]] as const
+const EVENING = [['Rapide du soir', 600, 0, 18], ['Blitz du soir', 180, 2, 21]] as const
 async function evenings() {
   const now = Date.now(), rows = [0, 1].flatMap((d) => EVENING.map(([name, base, inc, hour]) => {
     const at = paris(new Date(now + d * 86_400_000), hour)

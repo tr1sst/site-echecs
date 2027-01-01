@@ -557,8 +557,7 @@ p.clocks time { margin: 0; justify-self: start }
   .foot { position: static }
   .way.again .mini { width: 96px }
   .big-ask { font-size: 32px }
-  .cup { grid-template-columns: 70px 1fr }
-  .cup em { grid-column: 2 }
+  .cup { grid-template-columns: 70px 1fr auto }
   .face { width: 66px; height: 66px }
 }
 @media (min-width: 821px) and (max-width: 1180px) {
