@@ -19,7 +19,9 @@ import { Line } from './Line'
 import { lean, playedToday } from './player'
 import { Arena } from './Arene'
 import { Salon } from './Salon'
-import { act as perform, fresh, type State } from './pouvoirs'
+import { act as perform, fresh, type Action, type State } from './pouvoirs'
+import { act as blow, calm, type Play, type Storm } from './tempete'
+import { StormArena } from './Orage'
 import { Slows, span } from './Slow'
 import { Clubs } from './Clubs'
 import { Blocked, Flagging, Name, SAYS, Sayings } from './Vie'
@@ -37,8 +39,8 @@ const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.s
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Un problème est survenu.')
 
 const Review = lazy(() => import('./Review').then((m) => ({ default: m.Review })))
-export type View = 'tele' | 'pouvoirs' | 'slow' | 'clubs' | 'clash'
-const TITLE: Record<View, string> = { tele: 'Télépathie', pouvoirs: 'Pouvoirs', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
+export type View = 'tele' | 'pouvoirs' | 'tempete' | 'slow' | 'clubs' | 'clash'
+const TITLE: Record<View, string> = { tele: 'Télépathie', pouvoirs: 'Pouvoirs', tempete: 'Tempête', slow: 'Parties lentes', clubs: 'Clubs', clash: 'Tournoi de clubs' }
 /** Un mot de passe, avec l'œil pour relire ce qu'on a tapé. */
 function Secret({ label, fresh }: { label: string; fresh?: boolean }) {
   const [seen, setSeen] = useState(false), id = useId()
@@ -92,7 +94,7 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
       <h1>{view ? TITLE[view] : admin ? 'Administration' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' || view === 'pouvoirs' ? <Salon kind={view} quick={fast} onQuick={() => setFast(false)} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' || view === 'pouvoirs' || view === 'tempete' ? <Salon kind={view} quick={fast} onQuick={() => setFast(false)} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -280,10 +282,13 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
 
   // Le coup joué s'affiche tout de suite, puis le serveur confirme.
   // La même liste tant qu'aucun coup ne change : sinon, chaque vérification du serveur relancerait l'analyse de fin de partie.
-  const played = (g?.mode === 'pouvoirs' ? [] : g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []).join(' ')
+  const played = (g?.mode === 'pouvoirs' || g?.mode === 'tempete' ? [] : g && sent && sent.n === g.moves.length && g.status === 'active' ? [...g.moves, sent.san] : g?.moves ?? []).join(' ')
   const sans = useMemo(() => (played ? played.split(' ') : []), [played])
   const chess = useMemo(() => replay(sans), [sans])
-  const power = g?.mode === 'pouvoirs', [ahead, setAhead] = useState<{ v: number; state: State }>(), arena = useMemo(() => (power ? ({ ...fresh(g!.power?.seed ?? 0), ...g!.power }) as State : undefined), [g?.version, power]) // eslint-disable-line
+  const storm = g?.mode === 'tempete', power = g?.mode === 'pouvoirs' || storm, seed = g?.power?.seed ?? 0
+  const arena = useMemo(() => (power ? ({ ...(storm ? calm(seed) : fresh(seed)), ...g!.power }) as State | Storm : undefined), [g?.version, power]) // eslint-disable-line
+  // Ce que je viens de jouer et que le serveur n'a pas encore confirmé, dans l'ordre. Chaque action n'est rejouée que sur l'état où je l'ai faite.
+  const [queue, setQueue] = useState<{ id: number; at: string; a: Action }[]>([]), count = useRef(0)
   const moves = useMemo(() => chess.history({ verbose: true }) as Move[], [chess])
   const heard = useRef<number>(undefined)
   useEffect(() => {
@@ -304,7 +309,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     const ms = c === 'w' ? g!.white_ms : g!.black_ms
     return active && c === (g!.moves.length % 2 ? 'b' : 'w') && g!.moves.length >= 2 && !(sent && sent.n === g!.moves.length) ? Math.max(0, ms - (serverNow() - Date.parse(g!.last_at))) : ms
   }
-  const wait = power ? 60_000 : 30_000, opening = active && !g!.days && g!.moves.length < 2 ? Math.max(0, wait - (serverNow() - Date.parse(g!.last_at))) : undefined
+  const wait = power && !storm ? 60_000 : 30_000, opening = active && !g!.days && g!.moves.length < 2 ? Math.max(0, wait - (serverNow() - Date.parse(g!.last_at))) : undefined
   const flagged = useRef(0)
   useEffect(() => {
     if (!active) return
@@ -353,7 +358,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
-        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : power ? 'Pouvoirs' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${tele ? 'Télépathie' : storm ? 'Tempête' : power ? 'Pouvoirs' : cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
         <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
       </main>
     )
@@ -363,7 +368,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>Invite un ami</h1>
-        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : power ? 'Pouvoirs, 10 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
+        <p>Envoie-lui ce lien. La partie ({tele ? 'Télépathie, 5 minutes chacun' : storm ? 'Tempête, 10 minutes chacun' : power ? 'Pouvoirs, 10 minutes chacun' : cadence(g.base, g.inc)}) commence dès qu’il l’ouvre. Garde cette page ouverte.</p>
         <input className="share" readOnly value={link} aria-label="Lien d’invitation" onFocus={(e) => e.target.select()} />
         <div className="row">
           <button className="main" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>
@@ -391,22 +396,30 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
   }
   const rival = people[(mine === 'w' ? g.black : g.white) ?? '']
   if (power && arena) {
-    const now = ahead && ahead.v === g.version && active ? ahead.state : arena
+    const key = (x: State | Storm, a: Action) => (a.t === 'pick' ? 'choix' + (x as State).picks[mine].length : 'coup' + x.log.length)
+    const next = (x: State | Storm, a: Action): State | Storm => (storm ? blow(x as Storm, mine, a as Play) : perform(x as State, mine, a))
+    const now = !active ? arena : queue.reduce((x, q) => { try { return key(x, q.a) === q.at ? next(x, q.a) : x } catch { return x } }, arena)
+    const onAct = (a: Action) => {
+      try { next(now, a) } catch (e) { return setNote(message(e)) }
+      const id = ++count.current
+      setQueue((l) => [...l, { id, at: key(now, a), a }])
+      sending.current = sending.current.then(() => act('power', { a })).then(() => setQueue((l) => l.filter((x) => x.id !== id)))
+    }
+    const table = { s, me: mine, active, flipped, top: player(flipped ? 'w' : 'b'), bottom: player(flipped ? 'b' : 'w'), onAct, status: active ? undefined : outcome(g, mine) }
+    const below = <>
+      {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour commencer.</p>}
+      {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
+      {note && <p role="alert">{note}</p>}
+      {active && g.draw_by === foe && <div className="coach"><p>Ton adversaire propose la nulle.</p><div className="row"><button className="main" onClick={() => act('draw')}>Accepter</button><button onClick={() => act('refuse')}>Refuser</button></div></div>}
+      {active && g.draw_by === mine && <p className="soft">Nulle proposée. Ton adversaire peut l’accepter.</p>}
+      {active && <Tools key={g.moves.length < 2 ? 0 : 1} start={g.moves.length < 2} onQuit={() => void act('resign')} onDraw={g.moves.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
+      <div className="tools"><button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button><Sayings id={id} muted={muted} onMute={() => setMuted(!muted)} />{(g.moves.length > 1 || !active) && rival && <Flagging game={id} foe={rival} />}</div>
+      {!active && <div className="row">{g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button className="main" onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}<button onClick={() => onNew()}>Nouvelle partie</button></div>}
+    </>
     return (
-      <main className="play nobar online game seats arene">
-        <Bar title="Pouvoirs" sub="En ligne" />
-        <Arena s={s} game={now} me={mine} active={active} flipped={flipped} top={player(flipped ? 'w' : 'b')} bottom={player(flipped ? 'b' : 'w')}
-          onAct={(a) => { try { setAhead({ v: g.version, state: perform(now, mine, a) }) } catch (e) { return setNote(message(e)) } sending.current = sending.current.then(() => act('power', { a })).then(() => setAhead(undefined)) }}
-          status={active ? undefined : outcome(g, mine)}>
-          {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour commencer.</p>}
-          {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
-          {note && <p role="alert">{note}</p>}
-          {active && g.draw_by === foe && <div className="coach"><p>Ton adversaire propose la nulle.</p><div className="row"><button className="main" onClick={() => act('draw')}>Accepter</button><button onClick={() => act('refuse')}>Refuser</button></div></div>}
-          {active && g.draw_by === mine && <p className="soft">Nulle proposée. Ton adversaire peut l’accepter.</p>}
-          {active && <Tools key={g.moves.length < 2 ? 0 : 1} start={g.moves.length < 2} onQuit={() => void act('resign')} onDraw={g.moves.length >= 2 && !g.draw_by ? () => void act('draw') : undefined} />}
-          <div className="tools"><button onClick={() => setFlip(!flip)}><Icon name="flip" />Tourner</button><Sayings id={id} muted={muted} onMute={() => setMuted(!muted)} />{(g.moves.length > 1 || !active) && rival && <Flagging game={id} foe={rival} />}</div>
-          {!active && <div className="row">{g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button className="main" onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}<button onClick={() => onNew()}>Nouvelle partie</button></div>}
-        </Arena>
+      <main className={'play nobar online game seats arene' + (storm ? ' tempete' : '')}>
+        <Bar title={storm ? 'Tempête' : 'Pouvoirs'} sub="En ligne" />
+        {storm ? <StormArena {...table} game={now as Storm}>{below}</StormArena> : <Arena {...table} game={now as State}>{below}</Arena>}
         {ended && !closed && <End title={!g.winner ? 'Partie nulle' : g.winner === mine ? 'Tu as gagné !' : `${rival?.pseudo ?? 'Ton adversaire'} a gagné`} why={outcome(g, mine)} won={g.winner ? g.winner === mine : undefined} all={[]} total={0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)}>
           <button className="main" disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button><button onClick={() => onNew()}>Nouvelle partie</button></End>}
       </main>

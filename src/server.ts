@@ -1,4 +1,5 @@
 import type { State } from './pouvoirs'
+import type { Storm } from './tempete'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cadence, speed, type Entry } from './games'
 import { guard } from './lock'
@@ -28,7 +29,7 @@ export type OnlineGame = {
   draw_by: 'w' | 'b' | null; rematch_by: 'w' | 'b' | null; rematch_id: string | null
   white_elo: number | null; black_elo: number | null; white_delta: number | null; black_delta: number | null; version: number; created_at: string; invited: string | null; rated?: boolean; cup?: string | null; round?: number | null
   /** Télépathie : `reads` donne les numéros des coups devinés. `days` : partie lente. */
-  mode?: 'classic' | 'tele' | 'pouvoirs'; power?: Partial<State> | null; days?: number | null; war?: string | null; reads?: number[]; say?: number | null; say_at?: string | null
+  mode?: 'classic' | 'tele' | 'pouvoirs' | 'tempete'; power?: Partial<State> | Partial<Storm> | null; days?: number | null; war?: string | null; reads?: number[]; say?: number | null; say_at?: string | null
 }
 
 /** Écart entre l'horloge du serveur et celle de l'appareil. */
@@ -126,7 +127,7 @@ export async function challenge(): Promise<Challenge | undefined> {
 export async function played(): Promise<Entry[]> {
   const me = await account()
   if (!me) return []
-  const { data, error } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').neq('mode', 'pouvoirs').not('reason', 'in', '(cancelled,declined)').order('created_at', { ascending: false }).limit(200)
+  const { data, error } = await server!.from('games').select('*, w:profiles!games_white_fkey(pseudo), b:profiles!games_black_fkey(pseudo)').eq('status', 'over').not('mode', 'in', '(pouvoirs,tempete)').not('reason', 'in', '(cancelled,declined)').order('created_at', { ascending: false }).limit(200)
   if (error) throw error
   return (data as (OnlineGame & { w: { pseudo: string } | null; b: { pseudo: string } | null })[]).map((r) => {
     const side = r.white === me ? 'w' : 'b', elo = side === 'w' ? r.white_elo : r.black_elo, names: [string, string] = [r.w?.pseudo ?? 'Compte supprimé', r.b?.pseudo ?? 'Compte supprimé']

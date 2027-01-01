@@ -15,6 +15,12 @@ export const POWERS = {
   turn: { name: 'Trahison', text: 'Un pion adverse passe dans ton camp. Il faut avoir déjà perdu un pion.', steps: ['Le pion qui trahit'] },
   charge: { name: 'Sprint', text: 'Un de tes pions avance jusqu’à trois cases, sans aller au bout.', steps: ['Le pion qui court', 'Où s’arrête-t-il ?'] },
   recall: { name: 'Renvoi', text: 'Un cavalier, un fou ou une tour adverse rentre à sa case de départ. Tu joues juste après.', steps: ['La pièce à renvoyer'] },
+  mirror: { name: 'Miroir', text: 'Une de tes pièces passe de l’autre côté de l’échiquier, sur la même rangée.', steps: ['La pièce à faire passer'] },
+  push: { name: 'Bourrasque', text: 'Une pièce adverse, sauf le roi et la dame, recule d’une case. Tu joues juste après.', steps: ['La pièce à repousser'] },
+  morph: { name: 'Métamorphose', text: 'Ton cavalier devient un fou, ou ton fou un cavalier. Il faut avoir déjà perdu un pion. Tu joues juste après.', steps: ['La pièce à transformer'] },
+  lure: { name: 'Appât', text: 'Un pion adverse avance d’une case. Tu joues juste après.', steps: ['Le pion à attirer'] },
+  stride: { name: 'Évasion', text: 'Ton roi saute sur une case vide, à deux cases de lui au plus.', steps: ['Où va ton roi ?'] },
+  pawn: { name: 'Renfort', text: 'Un pion perdu revient sur sa rangée de départ.', steps: ['Où revient-il ?'] },
 } satisfies Record<string, { name: string; text: string; steps: string[] }>
 export type Power = keyof typeof POWERS
 type Two<T> = Record<Color, T>
@@ -45,10 +51,14 @@ export const offer = (s: State, c: Color) => { const i = s.picks[c].length; retu
 export const ready = (s: State) => s.picks.w.length > 0 && s.picks.b.length > 0
 
 const iced = (s: State, by: Color, q?: Square) => !!s.ice && s.ice.by !== by && s.ice.sq === q
+/** La pièce prise : en passant, elle n'est pas sur la case d'arrivée. */
+const prey = (m: Move) => (m.flags.includes('e') ? m.to[0] + m.from[1] : m.to) as Square
+/** La tour qui bouge dans un roque : d'où, et vers où. */
+const rook = (m: Move): [Square, Square] | undefined => (/[kq]/.test(m.flags) ? [(m.flags.includes('k') ? 'h' : 'a') + m.from[1], (m.flags.includes('k') ? 'f' : 'd') + m.from[1]] as [Square, Square] : undefined)
 const held = (s: State, by: Color, q: Square) => !!s.guard && s.guard.by !== by && s.guard.sq === q
 /** Les coups permis : ceux des échecs, moins le gel et le bouclier. S'il n'en reste aucun, le gel et le bouclier cèdent. */
 export function moves(s: State): Move[] {
-  const all = load(s.fen).moves({ verbose: true }), by = turnOf(s), fine = all.filter((m) => !iced(s, by, m.from) && !(m.captured && held(s, by, m.to)))
+  const all = load(s.fen).moves({ verbose: true }), by = turnOf(s), fine = all.filter((m) => !iced(s, by, m.from) && !iced(s, by, rook(m)?.[0]) && !(m.captured && held(s, by, prey(m))))
   return fine.length ? fine : all
 }
 
@@ -74,6 +84,13 @@ export function cast(s: State, k: Power, at: Square[]): Cast | undefined {
   if (at.length !== POWERS[k].steps.length || at.some((q) => !SQUARES.includes(q))) return
   const by = turnOf(s), foe = other(by), g = load(s.fen), [a, b] = at, p = a && g.get(a), q = b && g.get(b), mine = p?.color === by, half = (x: Square) => (by === 'w' ? rank(x) < 5 : rank(x) > 4)
   const end = (x: Omit<Cast, 'fen'> = {}): Cast | undefined => { const fen = seal(g, by); return fen ? { fen, ...x } : undefined }
+  /** La main ne change pas de camp : il joue juste après. */
+  const again = (from: Square, to: Square): Cast | undefined => {
+    const f = seal(g, by)?.split(' '); if (!f) return
+    const fen = [f[0], by, f[2], '-', '0', s.fen.split(' ')[5]].join(' ')
+    return load(fen).moves().length ? { fen, free: 'again', from, to } : undefined
+  }
+  const shift = (t?: Square) => { if (!t || g.get(t)) return; g.remove(a); g.put(p!, t); return t }
   const slide = (): Cast | undefined => { if (q && (q.color === by || 'kqr'.includes(q.type) || held(s, by, b))) return; g.remove(a); g.remove(b); g.put(p!, b); return end({ from: a, to: b, took: q?.type }) }
   if (iced(s, by, a) || (k === 'swap' && iced(s, by, b))) return
   switch (k) {
@@ -83,7 +100,7 @@ export function cast(s: State, k: Power, at: Square[]): Cast | undefined {
       const quiet = (l: Move[], f: Square, t: Square) => l.find((m) => m.from === f && m.to === t && !m.captured && !m.promotion && !/[kq]/.test(m.flags))
       const one = quiet(moves(s), a, b); if (!one || load(one.after).isCheck()) return
       const f = one.after.split(' '), two = quiet(load([f[0], by, f[2], '-', f[4], f[5]].join(' ')).moves({ verbose: true }), at[2], at[3])
-      if (!two || (two.from === one.to && two.to === one.from)) return
+      if (!two || iced(s, by, two.from) || (two.from === one.to && two.to === one.from)) return
       g.load(two.after, { skipValidation: true }); return end({ from: at[2], to: at[3] })
     }
     case 'swap': if (!mine || q?.color !== by || SQUARES.indexOf(a) >= SQUARES.indexOf(b) || p!.type === q.type) return; g.remove(a); g.remove(b); g.put(p!, b); g.put(q, a); return end({ from: a, to: b })
@@ -99,7 +116,7 @@ export function cast(s: State, k: Power, at: Square[]): Cast | undefined {
     }
     case 'hop': return mine && p!.type !== 'n' && p!.type !== 'k' && HOP.some(([x, y]) => name(file(a) + x, rank(a) + y) === b) ? slide() : undefined
     case 'knight': if (!mine || p!.type !== 'p') return; g.remove(a); g.put({ type: 'n', color: by }, a); return end({ from: a, to: a })
-    case 'turn': if (p?.color !== foe || p.type !== 'p' || (by === 'w' ? rank(a) > 6 : rank(a) < 3)) return; g.remove(a); g.put({ type: 'p', color: by }, a); return end({ from: a, to: a })
+    case 'turn': if (p?.color !== foe || p.type !== 'p' || held(s, by, a) || (by === 'w' ? rank(a) > 6 : rank(a) < 3)) return; g.remove(a); g.put({ type: 'p', color: by }, a); return end({ from: a, to: a })
     case 'charge': {
       const d = by === 'w' ? 1 : -1, n = (rank(b) - rank(a)) * d
       if (!mine || p!.type !== 'p' || file(a) !== file(b) || n < 1 || n > 3 || rank(b) < 2 || rank(b) > 7) return
@@ -109,12 +126,14 @@ export function cast(s: State, k: Power, at: Square[]): Cast | undefined {
     case 'recall': {
       if (p?.color !== foe || !HOMES[p.type]) return
       const h = home(p.type, foe), t = h.includes(a) ? undefined : h.find((x) => !g.get(x)); if (!t) return
-      g.remove(a); g.put(p, t)
-      // Il joue encore : la main ne change pas de camp.
-      const f = seal(g, by)?.split(' '); if (!f) return
-      const fen = [f[0], by, f[2], '-', '0', s.fen.split(' ')[5]].join(' ')
-      return load(fen).moves().length ? { fen, free: 'again', from: a, to: t } : undefined
+      g.remove(a); g.put(p, t); return again(a, t)
     }
+    case 'mirror': { const t = mine && p!.type !== 'k' ? shift(name(7 - file(a), rank(a))) : undefined; return t && end({ from: a, to: t }) }
+    case 'push': { const t = p?.color === foe && !'kq'.includes(p.type) ? shift(name(file(a), rank(a) + (foe === 'w' ? -1 : 1))) : undefined; return t && again(a, t) }
+    case 'lure': { const t = p?.color === foe && p.type === 'p' ? shift(name(file(a), rank(a) + (foe === 'w' ? 1 : -1))) : undefined; return t && again(a, t) }
+    case 'morph': if (!mine || !'nb'.includes(p!.type)) return; g.remove(a); g.put({ type: p!.type === 'n' ? 'b' : 'n', color: by }, a); return again(a, a)
+    case 'stride': { const k = g.findPiece({ type: 'k', color: by })[0]; if (p || iced(s, by, k) || Math.max(Math.abs(file(k) - file(a)), Math.abs(rank(k) - rank(a))) > 2) return; g.remove(k); g.put({ type: 'k', color: by }, a); return end({ from: k, to: a }) }
+    case 'pawn': if (p || rank(a) !== (by === 'w' ? 2 : 7) || !s.lost[by].includes('p')) return; g.put({ type: 'p', color: by }, a); return end({ from: a, to: a, back: 'p' })
   }
 }
 /** Toutes les façons de se servir d'un pouvoir maintenant. */
@@ -125,12 +144,12 @@ export function ways(s: State, k: Power): Square[][] {
   if (k === 'double') return quiet(moves(s)).flatMap((m) => {
     const f = m.after.split(' '); if (load(m.after).isCheck()) return []
     return quiet(load([f[0], by, f[2], '-', f[4], f[5]].join(' ')).moves({ verbose: true })).flatMap((x) => {
-      if (x.from === m.to && x.to === m.from) return []
+      if ((x.from === m.to && x.to === m.from) || iced(s, by, x.from)) return []
       const g = load(x.after); return g.isCheck() ? [] : [[m.from, m.to, x.from, x.to]]
     })
   })
   const list: Square[][] = k === 'swap' ? pairs(own, own) : k === 'warp' || k === 'charge' ? pairs(own, free) : k === 'ghost' || k === 'hop' ? pairs(own, [...free, ...foe])
-    : k === 'back' ? [...home('n', by), ...home('b', by)].map((q) => [q]) : k === 'shield' || k === 'knight' ? own.map((q) => [q]) : foe.map((q) => [q])
+    : k === 'back' ? [...home('n', by), ...home('b', by)].map((q) => [q]) : ['shield', 'knight', 'mirror', 'morph'].includes(k) ? own.map((q) => [q]) : k === 'stride' || k === 'pawn' ? free.map((q) => [q]) : foe.map((q) => [q])
   return list.filter((at) => cast(s, k, at))
 }
 export const mayCast = (s: State, c: Color) => !s.over && ready(s) && turnOf(s) === c && s.n[c] >= CALM[c] && !offer(s, c) && !(s.log.at(-1)?.by === c && s.log.at(-1)?.k)
@@ -144,22 +163,22 @@ export function act(before: State, by: Color, a: Action): State {
   if (!ready(s)) no('Ton adversaire choisit son pouvoir.')
   if (offer(s, by)) no('Choisis d’abord ton pouvoir.')
   const foe = other(by), take = (t?: PieceSymbol) => { if (t) s.lost[foe].push(t) }
-  let from: Square | undefined, to: Square | undefined
+  let from: Square | undefined, to: Square | undefined, tower: [Square, Square] | undefined
   if (a.t === 'move') {
     const m = moves(s).find((x) => x.from === a.from && x.to === a.to && (x.promotion ?? '') === (x.promotion ? a.promotion ?? '' : '')) ?? no('Ce coup n’est pas permis.')
-    take(m.captured); s.fen = m.after; ({ from, to } = m); s.log.push({ by, san: m.san, from, to })
+    take(m.captured); s.fen = m.after; ({ from, to } = m); tower = rook(m); s.log.push({ by, san: m.san, from, to })
   } else {
     if (!hand(s, by).includes(a.k)) no('Tu n’as pas ce pouvoir.')
     if (s.n[by] < CALM[by]) no('Les pouvoirs s’ouvrent après 3 coups.')
     if (s.log.at(-1)?.by === by && s.log.at(-1)?.k) no('Un seul pouvoir par tour.')
     const c = cast(s, a.k, a.at) ?? no('Ce pouvoir ne peut pas servir là.')
     s.used[by].push(a.k); s.log.push({ by, k: a.k, from: c.from, to: c.to })
-    if (c.free) { if (c.free === 'again') s.fen = c.fen; else s[c.free] = { sq: a.at[0], by }; return s }
+    if (c.free) { if (c.free === 'again') { s.fen = c.fen; if (s.guard && s.guard.sq === c.from && c.to) s.guard.sq = c.to } else s[c.free] = { sq: a.at[0], by }; return s }
     take(c.took); if (c.back) s.lost[by].splice(s.lost[by].indexOf(c.back), 1)
     s.fen = c.fen; ({ from, to } = c)
   }
   s.n[by]++
-  if (s.guard?.by === by) { if (s.guard.sq === from && to) s.guard.sq = to } else delete s.guard
+  if (s.guard?.by === by) { if (s.guard.sq === from && to) s.guard.sq = to; else if (s.guard.sq === tower?.[0]) s.guard.sq = tower[1] } else delete s.guard
   if (s.ice?.by !== by) delete s.ice
   const g = load(s.fen), key = s.fen.split(' ').slice(0, 4).join(' ') + s.used.w.length + s.used.b.length
   s.seen[key] = (s.seen[key] ?? 0) + 1

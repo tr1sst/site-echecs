@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AllPowers, GAMES, How, type Kind } from './Jeux'
 import { ask } from './server'
+import { AllStorms } from './Orage'
 
-/** Trouver un adversaire pour l'un des deux jeux. `quick` : la recherche démarre tout de suite, une fois. */
+/** Trouver un adversaire pour l'un des jeux. `quick` : la recherche démarre tout de suite, une fois. */
 export function Salon({ kind, quick, onQuick, onGame }: { kind: Kind; quick?: boolean; onQuick: () => void; onGame: (id: string) => void }) {
   const [seeking, setSeeking] = useState(!!quick), [note, setNote] = useState(''), G = GAMES[kind], go = useRef(onGame); go.current = onGame
   useEffect(onQuick, []) // eslint-disable-line
@@ -29,7 +30,7 @@ export function Salon({ kind, quick, onQuick, onGame }: { kind: Kind; quick?: bo
   return (
     <section>
       <How kind={kind} />
-      {kind === 'pouvoirs' && <AllPowers />}
+      {kind === 'pouvoirs' && <AllPowers />}{kind === 'tempete' && <AllStorms />}
       <p className="soft">{G.pace}. Rien n’est classé, ton Elo ne bouge pas.</p>
       <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>
       <div className="row"><button onClick={() => ask('invite', { mode: kind }).then((r) => onGame(r.id!), (e) => setNote(e.message))}>Inviter un ami</button>{alone}</div>

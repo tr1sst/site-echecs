@@ -17,7 +17,7 @@ const MENU: Top[] = [
     { href: '#en-ligne', name: 'En ligne', sub: 'Un adversaire de ton niveau', icon: 'globe' },
     { href: '#double', name: 'Contre ton double', sub: 'Toi d’hier, d’aujourd’hui ou de demain', icon: 'twin' },
     { href: '#ordinateur', name: 'Contre l’ordinateur', sub: 'Règle sa force, de 100 à 3000 Elo', icon: 'bot' },
-    { href: '#jeux', name: 'Jeux', sub: 'Télépathie et Pouvoirs', icon: 'play' },
+    { href: '#jeux', name: 'Jeux', sub: 'Pouvoirs, Tempête, Télépathie', icon: 'play' },
     { href: '#amis', name: 'Avec un ami', sub: 'Par pseudo ou par lien', icon: 'friend' },
     { href: '#tournois', name: 'Tournois', sub: '', icon: 'cup', less: true },
     { href: '#lentes', name: 'Parties lentes', sub: '', icon: 'letter', less: true },
@@ -52,7 +52,7 @@ const MENU: Top[] = [
     { href: '#parametres', name: 'Paramètres', sub: 'Compte, échiquier, rappels', icon: 'gear' }] },
   { id: 'parametres', name: 'Paramètres', icon: 'gear', color: '#7a81a3', href: '#parametres', wide: true },
 ]
-const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#telepathie': 'jouer', '#pouvoirs': 'jouer', '#lentes': 'jouer', '#clubs': 'amis', '#clash': 'amis', '#seance': 'exercices', '#reglement': 'amis', '#plus': 'amis', '#mentions': 'parametres', '#confidentialite': 'parametres', '#problemes': 'exercices', '#jeux': 'jouer', '#jeu': 'jouer', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
+const OWN: Record<string, string> = { '#jouer': 'jouer', '#double': 'jouer', '#ordinateur': 'jouer', '#en-ligne': 'jouer', '#invitation': 'jouer', '#photos': 'jouer', '#amis': 'amis', '#tournois': 'jouer', '#telepathie': 'jouer', '#pouvoirs': 'jouer', '#tempete': 'jouer', '#lentes': 'jouer', '#clubs': 'amis', '#clash': 'amis', '#seance': 'exercices', '#reglement': 'amis', '#plus': 'amis', '#mentions': 'parametres', '#confidentialite': 'parametres', '#problemes': 'exercices', '#jeux': 'jouer', '#jeu': 'jouer', '#apprendre': 'apprendre', '#regles': 'apprendre', '#regarder': 'regarder', '#analyse': 'analyse', '#libre': 'analyse', '#charger': 'analyse', '#editeur': 'analyse', '#ouvertures': 'analyse', '#parametres': 'parametres', '#profil': 'profil', '#trophees': 'profil' }
 
 /** Sur téléphone, ces onglets sont rangés dans « Plus ». */
 const HIDDEN = ['regarder', 'amis', 'analyse', 'profil', 'parametres']

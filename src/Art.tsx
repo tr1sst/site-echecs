@@ -87,6 +87,7 @@ const ALIAS: Record<string, string> = { 'regles-but': 'but', 'regles-pion': 'rpi
   'finale-deux-tours': 'deux-tours', 'finale-dame': 'mat-dame', 'finale-tour': 'tourmat', 'finale-pion': 'pion', 'finale-lucena': 'lucena', 'finale-fous': 'fous', 'finale-philidor': 'philidor', 'lecon-pions': 'lpions' }
 ART.tele = [C.violet, 'bN 52 62 56,wQ 116 62 54', <><Say x={84} y={27} t="?" w={30} /><Go d="M68 52h30" /></>]
 ART.pouvoirs = [C.teal, 'wN 56 58 60,bR 120 64 48', <><Star x={92} y={26} r={13} /><Star x={22} y={28} r={8} /><Star x={142} y={24} r={6} /><Bar d="M78 62h16l-7-7M94 62l-7 7" /></>]
+ART.tempete = [C.blue, 'wP 36 70 46,bB 122 66 50', <><path fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" d="M52 43c-14 0-16-18-2-20 2-14 26-16 32-4 12-6 26 4 22 14 8 2 6 10-2 10z" /><path fill="currentColor" d="M82 50 66 72h12l-4 19 21-27H82l7-14z" /></>]
 ART.lpions = [C.pink, 'wP 28 70 48,wP 62 54 48,wP 98 54 48,wP 132 70 48']
 export const drawn = (name: string) => (ALIAS[name] ?? name) in ART
 

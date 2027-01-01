@@ -1098,18 +1098,18 @@ end $$;
 revoke all on function public.plus_give, public.plus_list from public, anon;
 grant execute on function public.plus_give, public.plus_list to authenticated;
 
--- ── Le jeu des pouvoirs : en ligne, jamais classé ───────────────────────────
+-- ── Pouvoirs et Tempête : en ligne, jamais classé ───────────────────────────
 -- `power` garde tout l'état du jeu. Seul l'arbitre l'écrit, avec save_game.
 alter table public.games add column if not exists power jsonb;
 alter table public.games drop constraint if exists games_mode_check;
-alter table public.games add constraint games_mode_check check (mode in ('classic', 'tele', 'pouvoirs'));
+alter table public.games add constraint games_mode_check check (mode in ('classic', 'tele', 'pouvoirs', 'tempete'));
 create or replace function public.new_game(a uuid, b uuid, p_base int, p_inc int, shuffle boolean, p_rated boolean default true, p_mode text default 'classic', p_days int default null) returns uuid
 language plpgsql set search_path = '' as $$
 declare g uuid; w uuid := a; n uuid := b;
 begin
   if shuffle and random() < 0.5 then w := b; n := a; end if;
   insert into public.games (white, black, base, inc, rated, mode, power, days, white_ms, black_ms, status, white_elo, black_elo)
-  values (w, n, p_base, p_inc, p_rated, p_mode, case when p_mode = 'pouvoirs' then jsonb_build_object('seed', floor(random() * 2147483647)::int) end, p_days, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
+  values (w, n, p_base, p_inc, p_rated, p_mode, case when p_mode in ('pouvoirs', 'tempete') then jsonb_build_object('seed', floor(random() * 2147483647)::int) end, p_days, p_base * 1000, p_base * 1000, case when a is null or b is null then 'waiting' else 'active' end,
     (select case when p_mode = 'tele' then tele_elo else elo end from public.profiles where id = w), (select case when p_mode = 'tele' then tele_elo else elo end from public.profiles where id = n))
   returning id into g;
   return g;
@@ -1154,7 +1154,7 @@ end $$;
 -- L'arbitre anti-triche ne sait lire que les échecs normaux.
 create or replace function public.check_report() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.checks (game, urgent) select g.id, true from public.games g where g.id = new.game and g.status = 'over' and g.mode <> 'pouvoirs' and cardinality(g.moves) >= 24 on conflict (game) do update set urgent = true;
+  insert into public.checks (game, urgent) select g.id, true from public.games g where g.id = new.game and g.status = 'over' and g.mode not in ('pouvoirs', 'tempete') and cardinality(g.moves) >= 24 on conflict (game) do update set urgent = true;
   perform public.check_send();
   return new;
 exception when others then return new;

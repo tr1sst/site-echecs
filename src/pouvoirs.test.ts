@@ -34,9 +34,26 @@ test('gel et bouclier tiennent un coup, puis cèdent', () => {
   // Le seul coup possible est une prise : le bouclier cède, il n'y a pas de faux mat.
   const one = { ...at('k7/1Q6/8/8/8/8/8/K7 b - - 0 1', 'swap'), guard: { sq: 'b7' as Square, by: 'w' as Color } }; expect(moves(one).map((m) => m.to)).toEqual(['b7'])
 })
-test('jamais d’échec, de dame prise ni de position cassée : 12 parties au hasard', () => {
+test('les six nouveaux pouvoirs', () => {
+  const get = (s: State, q: string) => { const p = new Chess(s.fen, { skipValidation: true }).get(q as Square); return p && p.color + p.type }
+  let s = use(at(mid, 'mirror'), 'mirror', 'c4'); expect([get(s, 'f4'), turnOf(s)]).toEqual(['wb', 'b'])
+  expect(cast(at(mid, 'push'), 'push', ['c5'])).toBeUndefined(); s = use(at(mid, 'push'), 'push', 'e5'); expect([get(s, 'e6'), turnOf(s)]).toEqual(['bp', 'w'])
+  s = use(at(mid.replace('PPPP1PPP', '1PPP1PPP'), 'morph'), 'morph', 'c3'); expect([get(s, 'c3'), turnOf(s)]).toEqual(['wb', 'w'])
+  s = use(at(mid, 'lure'), 'lure', 'd7'); expect([get(s, 'd6'), turnOf(s)]).toEqual(['bp', 'w'])
+  s = use(at(mid, 'stride'), 'stride', 'g1'); expect([get(s, 'g1'), s.fen.split(' ')[2]]).toEqual(['wk', 'kq']); expect(cast(at(mid, 'stride'), 'stride', ['h3'])).toBeUndefined()
+  const short = mid.replace('PPPP1PPP', '1PPP1PPP'); expect(ways(at(short, 'pawn'), 'pawn')).toEqual([]); s = use(at(short, 'pawn', { lost: { w: ['p'], b: [] } }), 'pawn', 'a2'); expect([get(s, 'a2'), s.lost.w]).toEqual(['wp', []])
+})
+test('gel et bouclier : ni roque, ni double pas, ni prise en passant pour passer à côté', () => {
+  const ice = (sq: string, k: Power) => at(mid, k, { ice: { sq: sq as Square, by: 'b' } })
+  expect(moves(ice('h1', 'swap')).some((m) => m.san === 'O-O')).toBe(false); expect(moves(at(mid, 'swap')).some((m) => m.san === 'O-O')).toBe(true)
+  expect(cast(ice('a2', 'double'), 'double', ['d2', 'd3', 'a2', 'a3'])).toBeUndefined(); expect(ways(ice('a2', 'double'), 'double').some((w) => w.includes('a2'))).toBe(false)
+  const ep = at('4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1', 'swap', { guard: { sq: 'e4', by: 'w' } }); expect(moves(ep).some((m) => m.flags.includes('e'))).toBe(false)
+  let s = use(at(mid, 'shield'), 'shield', 'h1'); s = act(s, 'w', { t: 'move', from: 'e1', to: 'g1' }); expect(s.guard?.sq).toBe('f1')
+  s = use(at(mid, 'recall', { guard: { sq: 'c6', by: 'b' } }), 'recall', 'c6'); expect(s.guard?.sq).toBe('b8')
+})
+test('jamais d’échec, de dame prise ni de position cassée : 24 parties au hasard', () => {
   let r = 5; const rnd = (n: number) => (r = (r * 48271) % 2147483647) % n, used = new Set<Power>()
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     let s = fresh(i)
     for (let p = 0; p < 70 && !s.over; p++) {
       for (const c of ['w', 'b'] as const) { const o = offer(s, c); if (o) s = act(s, c, { t: 'pick', k: o[rnd(3)] }) }

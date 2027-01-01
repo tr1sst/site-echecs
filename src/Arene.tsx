@@ -11,6 +11,8 @@ const SIGNS: Record<Power, string> = {
   ghost: 'M5 21V11a7 7 0 0 1 14 0v10l-3.500-3-3.500 3-3.500-3zM9.500 11v.5M14.500 11v.5', hop: 'M6 20v-9h10M12 6l5 5-5 5', shield: 'M12 3l8 3v6c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V6z',
   freeze: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3', knight: 'M7 20h11M8 20c0-5 5-6 4-10l-4 3-3-2 5-6V3l3 2c4 1 5 5 5 9v6', turn: 'M6 21V4M6 4.500c4-2.500 7 2.500 12 0v9c-5 2.500-8-2.500-12 0',
   charge: 'M12 21V4M5 11l7-7 7 7M5 18l7-7 7 7', recall: 'M4 4v16M20 12H8M13 6l-6 6 6 6',
+  mirror: 'M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z', push: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.500 2.500 0 1 1-2.500 2.500', morph: 'M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4',
+  lure: 'M16 4v10a5 5 0 0 1-10 0v-3l3 3M16 4h.5', stride: 'M12 3v4M10 5h4M7 20h10M8 20c-3-5-4-11 4-11s7 6 4 11', pawn: 'M9 20h10M10 20c2-3 2-5 2-7h4c0 2 0 4 2 7M14 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M5 5v6M2 8h6',
 }
 export const Sign = ({ k }: { k: Power }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={SIGNS[k]} /></svg>
 
@@ -19,6 +21,7 @@ const DONE: Record<Power, string> = {
   double: 'Deux coups d’affilée, sans prendre.', swap: 'Deux pièces du même camp changent de place.', warp: 'Une pièce saute sur une case vide de sa moitié.', back: 'Un cavalier ou un fou perdu revient chez lui.',
   ghost: 'Une pièce en traverse une autre de son camp.', hop: 'Une pièce bouge comme un cavalier.', shield: 'Une pièce ne peut pas être prise au prochain coup.', freeze: 'Une pièce ne peut pas bouger au prochain coup.',
   knight: 'Un pion devient un cavalier.', turn: 'Un pion change de camp.', charge: 'Un pion avance jusqu’à trois cases d’un coup.', recall: 'Une pièce est renvoyée à sa case de départ.',
+  mirror: 'Une pièce passe de l’autre côté de l’échiquier.', push: 'Une pièce adverse recule d’une case.', morph: 'Un cavalier devient un fou, ou un fou un cavalier.', lure: 'Un pion adverse avance d’une case.', stride: 'Le roi saute jusqu’à deux cases plus loin.', pawn: 'Un pion perdu revient sur sa rangée de départ.',
 }
 
 /** Les pouvoirs d'un joueur : prêts, déjà servis, ou encore à venir. */
@@ -31,7 +34,7 @@ function Row({ s, c, on, busy, onPick }: { s: State; c: 'w' | 'b'; on?: Power; b
         const k = s.picks[c][i]
         if (!k) return <span key={i} className="slot">{n ? <>{onPick ? 'Après ' : ''}{n} coups</> : 'Au choix'}</span>
         const used = s.used[c].includes(k)
-        return <button key={i} className={'slot' + (used ? ' used' : '')} aria-pressed={on === k} disabled={onPick && (used || busy)} title={POWERS[k].text} aria-label={`${POWERS[k].name}${used ? ', déjà utilisé' : ''}. ${POWERS[k].text}`} onClick={() => (onPick ? onPick(k) : setLook(look === k ? undefined : k))}><Sign k={k} /><span>{POWERS[k].name}</span></button>
+        return <button key={i} className={'slot' + (used ? ' used' : '')} aria-pressed={on === k} disabled={!!onPick && !!busy && !used} title={POWERS[k].text} aria-label={`${POWERS[k].name}${used ? ', déjà utilisé' : ''}. ${POWERS[k].text}`} onClick={() => (onPick && !used ? onPick(k) : setLook(look === k ? undefined : k))}><Sign k={k} /><span>{POWERS[k].name}</span></button>
       })}
       {look && <p className="look" role="status"><strong>{POWERS[look].name}</strong> {POWERS[look].text}</p>}
     </div>
@@ -72,7 +75,7 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
     if (s.sound) play(game.over || /#/.test(x.san ?? '') ? 'end' : /\+/.test(x.san ?? '') ? 'check' : x.k || /x/.test(x.san ?? '') ? 'capture' : 'move')
     if (p && p.by !== me && s.buzz) buzz('capture')
   }, [n]) // eslint-disable-line
-  useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(undefined), 2800); return () => clearTimeout(t) } }, [flash])
+  useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(undefined), flash.mine ? 1400 : 2800); return () => clearTimeout(t) } }, [flash])
   const moved = last?.from && last.to ? { from: last.from, to: last.to } : undefined, step = cast && POWERS[cast.k].steps[cast.at.length], check = new Chess(game.fen, { skipValidation: true }).isCheck()
   const wards = [...(game.guard ? [{ sq: game.guard.sq, kind: 'garde' as const }] : []), ...(game.ice ? [{ sq: game.ice.sq, kind: 'gel' as const }] : [])]
   // Un tour par case : un gel, un bouclier ou un renvoi se lit avec le coup qui le suit.
@@ -81,9 +84,9 @@ export function Arena({ s, game, me, active, top, bottom, onAct, flipped, status
   return <>
     <div className="table">
       {top}<Row s={game} c={flipped === (me === 'b') ? foe : me} />
-      <Board fen={game.fen} last={moved} flipped={flipped} s={s} only={legal} own={active ? me : undefined} wards={wards} peek={active ? 'all' : undefined}
+      <Board fen={game.fen} last={moved} flipped={flipped} s={s} only={legal} own={active && !(mine && choose) ? me : undefined} wards={wards} peek={active ? 'all' : undefined}
         aim={cast && { at: [...new Set(next!.map((w) => w[cast.at.length]))], done: cast.at, onPick: aim }} onMove={mine && !choose && !cast ? (m) => onAct({ t: 'move', from: m.from, to: m.to, promotion: m.promotion }) : undefined} />
-      {flash && <div key={flash.n} className={'lecture pouvoir' + (flash.mine ? '' : ' subi')} role="status"><b>{POWERS[flash.k].name}</b><span>{DONE[flash.k]}</span></div>}
+      {flash && <div key={flash.n} className={'lecture pouvoir' + (flash.mine ? ' bref' : ' subi')} role="status"><b>{POWERS[flash.k].name}</b><span>{DONE[flash.k]}</span></div>}
       {bottom}<Row s={game} c={flipped === (me === 'b') ? me : foe} on={cast?.k} busy={!active} onPick={flipped === (me === 'b') ? start : undefined} />
     </div>
     <aside>

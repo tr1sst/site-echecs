@@ -4,7 +4,7 @@ import { Arena } from './Arene'
 import { Engine } from './engine'
 import { AllPowers, How } from './Jeux'
 import { mirror, playedToday } from './player'
-import { act, fresh, offer, ready, turnOf, type Action, type State } from './pouvoirs'
+import { act, fresh, moves, offer, ready, turnOf, type Action, type State } from './pouvoirs'
 import { DOUBLE, Face } from './Reflet'
 import { Seat, useMe } from './Seat'
 import { load, save, type Settings } from './settings'
@@ -31,7 +31,8 @@ export function PouvoirsSolo({ s }: { s: Settings }) {
     const think: Ask = (fen, line, options) => new Promise((ok) => { if (on) stop = (engine.current ??= new Engine(() => setFailed(true))).ask({ fen, moves: [], go: line, options, done: (_, lines) => on && ok(lines) }) })
     const from = Date.now()
     let t = 0
-    void decide(state, mirror(), think).then((a) => { if (on) t = window.setTimeout(() => go(a, bot), Math.max(0, 900 - (Date.now() - from))) })
+    // S'il se trompe de chemin, il joue un coup permis : la partie ne reste jamais bloquée.
+    void decide(state, mirror(), think).catch((): Action => { const m = moves(state)[0]; return { t: 'move', from: m.from, to: m.to, promotion: m.promotion } }).then((a) => { if (on) t = window.setTimeout(() => go(a, bot), Math.max(0, 900 - (Date.now() - from))) })
     return () => { on = false; clearTimeout(t); stop() }
   }, [state, over]) // eslint-disable-line
   const start = () => { setFlip(false); setGame({ state: fresh(Math.floor(Math.random() * 2 ** 31)), me: Math.random() < 0.5 ? 'w' : 'b' }) }
