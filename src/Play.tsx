@@ -561,7 +561,7 @@ function Mirror({ living, resume, me, setMe, time, setTime, goal, onStart }: { r
   return (
     <div className="setup wide">
       <section className="stage twin">
-        <header><Face live /><div><h1>Ton double</h1><p>{near(t.elo)} Elo{when === 'mois' ? ', toi il y a un mois' : when ? ', toi en mieux' : ', comme toi'}</p></div></header>
+        <header><Face live /><div><h1>Ton double</h1><p>{near(t.elo)} Elo{when === 'mois' ? ', toi il y a un mois' : when ? ', toi en mieux' : ', comme toi'}</p>{!load('photo', '') && <a className="small" href="#parametres">Lui donner ton visage</a>}</div></header>
         <dl>
           <div><dt>Ses ouvertures</dt><dd>{list.length ? list.map((x) => <span key={x.c}><i className={'camp ' + x.c} aria-hidden />{x.name}</span>) : 'Il les apprendra dans tes parties.'}</dd></div>
           {!aim[0] && <div><dt>Son point faible</dt><dd>{when === 'demain' && t.top ? 'Corrigé. À toi d’en faire autant.' : t.top ? MECH[t.top].weak[0].toUpperCase() + MECH[t.top].weak.slice(1) : 'Pas encore assez d’erreurs relevées pour le dire.'}</dd></div>}

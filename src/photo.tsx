@@ -1,3 +1,4 @@
+import { Face } from './Reflet'
 import { useState } from 'react'
 import { signedIn } from './games'
 import { load, save } from './settings'
@@ -29,9 +30,11 @@ export function Portrait() {
       <legend>Photo de profil</legend>
       <div className="photo">
         <span className="avatar" aria-hidden>{photo ? <img src={photo} alt="" /> : (who[0] ?? '?').toUpperCase()}</span>
+        {photo && <figure className="double-of"><Face key={photo.length + photo.slice(-24)} /><figcaption>Ton double</figcaption></figure>}
         <div>
           <div className="row"><label className="button">{photo ? 'Changer de photo' : 'Choisir une photo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} /></label>
             {photo && <button className="link" onClick={() => { keep(''); setNote(''); online('avatar-remove') }}>Retirer</button>}</div>
+          {!photo && <p className="soft">Ton double prendra la même, retournée comme dans un miroir.</p>}
           {note ? <p role="status" className="soft">{note}</p> : signedIn() && <p className="soft">Elle est vérifiée avant d’être visible en ligne. Une photo choquante entraîne un bannissement.</p>}
         </div>
       </div>
