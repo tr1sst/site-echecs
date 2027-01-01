@@ -151,8 +151,7 @@ export function Film({ all, lines, me, names, news, helped, at, scene, onScene, 
   if (inquiry) return <section className="review">{inquiry}</section>
   return (
     <section className="review">
-      <Curve all={all} lines={lines} me={me} at={at} onGo={onGo} />
-      {!done && <div className="prep"><p className="soft">Ton bilan se prépare…</p><progress max={all.length} value={ready} aria-label="Préparation du bilan" /></div>}
+      {done ? <Curve all={all} lines={lines} me={me} at={at} onGo={onGo} /> : <div className="prep"><p className="soft">Ton bilan se prépare…</p><progress max={all.length} value={ready} aria-label="Préparation du bilan" /></div>}
       {scene ?? children}
       {done && !scene && <>
         {offer && <button className="seek" onClick={offer.go}>Mener l’enquête<small>{offer.n > 1 ? `${offer.n} moments à retrouver` : 'Un moment à retrouver'} par toi-même</small></button>}
