@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { cadence } from './games'
 import { locked } from './lock'
 import { load, save } from './settings'
+import type { CupList } from './Cups'
 import { leaveLine, useGate } from './file'
-import { ask, challenge, friends, readPlus, serverNow, slows, type Challenge, type Friend } from './server'
+import { ask, call, challenge, friends, readPlus, serverNow, slows, type Challenge, type Friend } from './server'
 
 /** Sur toutes les pages : signale qu'on est là, et affiche les défis et demandes d'amis. */
 export default function Alerts({ page }: { page: string }) {
@@ -15,7 +16,7 @@ export default function Alerts({ page }: { page: string }) {
   const [cup, setCup] = useState<{ id: string; name: string }>()
   useEffect(() => {
     let on = true
-    const f = () => { if (!document.hidden && !locked()) ask<{ list: { id: string; name: string; status: string; joined: boolean; starts_at: string }[] }>('cups').then((r) => on && setCup(r.list.find((c) => c.joined && c.status === 'open' && Date.parse(c.starts_at) - serverNow() < 240_000)), () => {}) }
+    const f = () => { if (!document.hidden && !locked()) call<CupList>('cup_list').then((r) => on && setCup(r.next.find((c) => c.joined && Date.parse(c.ends_at) > serverNow() && Date.parse(c.starts_at) - serverNow() < 240_000 && Date.parse(c.starts_at) - serverNow() > -300_000)), () => {}) }
     f()
     const t = setInterval(f, 60_000)
     return () => { on = false; clearInterval(t) }
@@ -55,7 +56,7 @@ export default function Alerts({ page }: { page: string }) {
       <div className="row"><a className="button main" href="#en-ligne">Y aller</a><button onClick={leaveLine}>Laisser ma place</button></div></div>
   )
   if (cup && !page.startsWith('#tournois') && !later.includes(cup.id)) return (
-    <div className="alert" role="status"><p><strong>{cup.name}</strong> commence bientôt. Ouvre-le pour garder ta place.</p>
+    <div className="alert" role="status"><p><strong>{cup.name}</strong> commence. Tu viens jouer ?</p>
       <div className="row"><a className="button main" href={`#tournois=${cup.id}`}>Y aller</a><button onClick={() => setLater([...later, cup.id])}>Plus tard</button></div></div>
   )
   if (turn && !page.startsWith('#lentes') && !load<string[]>('vulent', []).includes(turn.key) && !later.includes(turn.key)) {

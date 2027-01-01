@@ -12,7 +12,7 @@ import { french, replay } from './rules'
 import { load, save, type Settings } from './settings'
 import { lock } from './lock'
 import { Friends } from './Friends'
-import { Cups } from './Cups'
+import { Cups, nextDuel } from './Cups'
 import { Avatar } from './Avatar'
 import { End } from './End'
 import { useJudged } from './judge'
@@ -457,7 +457,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         </p>
         {guessing && g.moves.length < 3 && <p className="soft aide">Joue son coup à sa place, sur l’échiquier. Tu peux changer d’avis tant qu’il n’a pas joué.</p>}
         {!!g.days && active && live && turn !== mine && <p className="soft">Tu peux préparer ton coup. Il part tout seul tant que cette page reste ouverte.</p>}
-        <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? `Télépathie ${cadence(g.base, g.inc)}` : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? `tournoi, tour ${g.round}` : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
+        <p className="soft">{g.days ? `Partie lente, ${g.days} jour${g.days > 1 ? 's' : ''} par coup` : tele ? `Télépathie ${cadence(g.base, g.inc)}` : `${speed(g.base, g.inc)} ${cadence(g.base, g.inc)}`}, {g.war ? 'tournoi de clubs' : g.cup ? 'tournoi' : g.rated === false ? 'non compétitive' : 'compétitive'}</p>
         {opening !== undefined && <p className="soft">{Math.ceil(opening / 1000)} s pour jouer le premier coup.</p>}
         {offline && <p role="alert">Connexion perdue. La partie reprendra dès ton retour, mais ta pendule tourne.</p>}
         {note && <p role="alert">{note}</p>}
@@ -478,7 +478,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
         {!active && (
           <div className="row">
             {sans.length > 1 && <a className="button main" href={`#analyse=${id}`}>Analyser</a>}
-            {meet ? <a className="button" href={'#' + home} onClick={() => onNew()}>Retour au tournoi</a> : g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}
+            {meet ? <a className="button" href={'#' + home} onClick={() => { if (g.cup) nextDuel(g.cup); onNew() }}>{g.cup ? 'Duel suivant' : 'Retour au tournoi'}</a> : g.rematch_by === mine ? <span className="soft">Revanche proposée…</span> : <button onClick={() => act('rematch')}>{g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>}
             {!meet && <button onClick={() => onNew()}>{g.days ? 'Mes parties lentes' : 'Nouvelle partie'}</button>}
           </div>
         )}
@@ -488,7 +488,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
           elo={g.rated === false ? undefined : ((mine === 'w' ? g.white_elo : g.black_elo) ?? 0) + ((mine === 'w' ? g.white_delta : g.black_delta) ?? 0)} delta={(mine === 'w' ? g.white_delta : g.black_delta) ?? undefined}
           share={{ sans, foe: people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo }} all={judged} total={sans.length > 1 ? sans.length : 0} me={mine} s={s} flipped={flipped} onClose={() => setClosed(true)} extra={tele ? <Reading mine={readBy(mine)} theirs={readBy(foe)} foe={people[(mine === 'w' ? g.black : g.white) ?? '']?.pseudo ?? 'Ton adversaire'} all={judged} reads={reads} me={mine} /> : undefined}
           onReview={sans.length > 1 ? () => { location.hash = `analyse=${id}` } : undefined}>
-          {meet ? <button className="main" onClick={() => { location.hash = home; onNew() }}>Retour au tournoi</button> : <>
+          {g.cup ? <><button className="main" onClick={() => { nextDuel(g.cup!); location.hash = home; onNew() }}>Duel suivant</button><button onClick={() => { location.hash = home; onNew() }}>Classement</button></> : meet ? <button className="main" onClick={() => { location.hash = home; onNew() }}>Retour au tournoi</button> : <>
             <button disabled={g.rematch_by === mine} onClick={() => act('rematch')}>{g.rematch_by === mine ? 'Proposée…' : g.rematch_by === foe ? 'Accepter la revanche' : 'Revanche'}</button>
             <button onClick={() => onNew()}>{g.days ? 'Mes parties lentes' : 'Nouvelle partie'}</button></>}
         </End>

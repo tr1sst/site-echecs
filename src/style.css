@@ -1764,3 +1764,7 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
   .start:not(.going) > .board { display: none }
   .start .facons a { min-height: 58px; font-size: 19px } .start .durees button { min-height: 54px; font-size: 18px } .start .lancer .main.big { min-height: 74px; font-size: 24px }
 }
+/* ── Créer un tournoi ─────── */
+.creer { display: grid; gap: 8px; width: 100% } .creer p { margin: 8px 0 0 } .creer .main { margin-top: 14px }
+.cases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px } .cases button { padding-inline: 4px }
+.cases button[aria-pressed=true] { background: #0b7d78; color: #fff }

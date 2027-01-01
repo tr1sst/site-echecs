@@ -35,7 +35,7 @@ export function End({ title, why, share, elo, delta, all, total, me, s, flipped,
   const { best } = done ? moments(all, me) : { best: undefined }
   const last = useMemo(() => (total > 0 && share ? replay(share.sans) : undefined), [total, share?.sans.length])
   const [sharing, setSharing] = useState(false), kinds: Shot[] = !share || (won === undefined && !best) ? [] : [
-    ...(won && me ? [{ name: 'Ma victoire', title: 'Victoire !', text: `${share.sans.at(-1)!.endsWith('#') ? `Échec et mat en ${Math.ceil(share.sans.length / 2)} coups` : why.replace(/^Tu as gagné /, 'Gagné ').replace(/\.$/, '')}${share.foe ? `, contre ${share.foe}` : ''}`, sans: share.sans }] : []),
+    ...(won && me && share.sans.length ? [{ name: 'Ma victoire', title: 'Victoire !', text: `${share.sans.at(-1)!.endsWith('#') ? `Échec et mat en ${Math.ceil(share.sans.length / 2)} coups` : why.replace(/^Tu as gagné /, 'Gagné ').replace(/\.$/, '')}${share.foe ? `, contre ${share.foe}` : ''}`, sans: share.sans }] : []),
     ...(best ? [{ name: me ? 'Mon plus beau coup' : 'Le plus beau coup', title: me ? 'Mon plus beau coup' : 'Le plus beau coup', text: `${french(best.move.san)}${share.foe ? `, contre ${share.foe}` : ''}`, sans: share.sans.slice(0, best.i + 1) }] : [])]
   useEffect(() => { if (won && me && s.buzz) buzz('win') }, []) // eslint-disable-line
   useEffect(() => {

@@ -162,26 +162,32 @@ drop policy if exists "publier la sienne" on public.lessons;
 create policy "publier la sienne" on public.lessons for insert to authenticated
   with check (author = (select auth.uid()) and not (select banned from public.profiles where id = (select auth.uid())));
 
--- Tournois à double élimination : deux défaites et c'est fini. Tout passe par la fonction « partie ».
+-- Tournois en arène : une heure, on entre et on sort quand on veut, on enchaîne les duels. Victoire 3 points, nulle 2, défaite 1.
 create table if not exists public.cups (
   id uuid primary key default gen_random_uuid(),
   key text unique,                      -- tournois du soir : une seule fois par date
   name text not null,
   base int not null, inc int not null,
   starts_at timestamptz not null,
-  status text not null default 'open' check (status in ('open', 'live', 'over', 'off')),
-  round int not null default 0,
+  status text not null default 'open' check (status in ('open', 'live', 'over', 'off')),   -- « open » jusqu'au résultat final
   winner uuid references public.profiles on delete set null,
   creator uuid references public.profiles on delete set null
 );
+alter table public.cups add column if not exists ends_at timestamptz;
+update public.cups set ends_at = starts_at + interval '1 hour' where ends_at is null;
+alter table public.cups alter column ends_at set not null;
+alter table public.cups drop column if exists round;
 create table if not exists public.cup_players (
   cup uuid references public.cups on delete cascade,
   player uuid references public.profiles on delete cascade,
-  losses int not null default 0, byes int not null default 0, place int,
   seen timestamptz not null default now(),
   primary key (cup, player)
 );
+alter table public.cup_players drop column if exists losses, drop column if exists byes, drop column if exists place;
+alter table public.cup_players add column if not exists points int not null default 0, add column if not exists games int not null default 0,
+  add column if not exists waiting boolean not null default false, add column if not exists last_foe uuid;
 create index if not exists cup_players_player on public.cup_players (player);
+create index if not exists cups_open on public.cups (ends_at) where status = 'open';
 alter table public.games add column if not exists cup uuid references public.cups on delete set null;
 alter table public.games add column if not exists round int;
 create index if not exists games_cup on public.games (cup, round) where cup is not null;
@@ -189,35 +195,8 @@ alter table public.cups enable row level security;
 alter table public.cup_players enable row level security;
 revoke all on public.cups, public.cup_players from anon, authenticated;
 grant all on public.cups, public.cup_players to service_role;
-
--- S'inscrire, dans la limite de 128 joueurs.
-create or replace function public.cup_join(c uuid, me uuid) returns text language plpgsql set search_path = '' as $$
-declare x public.cups;
-begin
-  select * into x from public.cups where id = c for update;
-  if x.status is distinct from 'open' or x.starts_at <= now() then return 'Les inscriptions sont fermées.'; end if;
-  if (select count(*) from public.cup_players where cup = c) >= 128 then return 'Ce tournoi est complet.'; end if;
-  insert into public.cup_players (cup, player) values (c, me) on conflict (cup, player) do update set seen = now();
-  return null;
-end $$;
--- Passe au tour suivant en une seule fois. Renvoie faux si quelqu'un l'a déjà fait.
-create or replace function public.cup_step(c uuid, r int, p_players jsonb, p_pairs jsonb, p_status text, p_winner uuid) returns boolean
-language plpgsql set search_path = '' as $$
-declare x public.cups; p jsonb; g uuid;
-begin
-  update public.cups set round = r + 1, status = p_status, winner = p_winner where id = c and round = r and status in ('open', 'live') returning * into x;
-  if not found then return false; end if;
-  delete from public.cup_players where cup = c and not exists (select 1 from jsonb_array_elements(p_players) e where (e ->> 'player')::uuid = player);
-  update public.cup_players q set losses = (e ->> 'losses')::int, byes = (e ->> 'byes')::int, place = (e ->> 'place')::int
-    from jsonb_array_elements(p_players) e where q.cup = c and q.player = (e ->> 'player')::uuid;
-  for p in select * from jsonb_array_elements(p_pairs) loop
-    g := public.new_game((p ->> 0)::uuid, (p ->> 1)::uuid, x.base, x.inc, false, false);
-    update public.games set cup = c, round = r + 1 where id = g;
-  end loop;
-  return true;
-end $$;
-revoke all on function public.cup_join, public.cup_step from public, anon, authenticated;
-grant execute on function public.cup_join, public.cup_step to service_role;
+drop function if exists public.cup_join(uuid, uuid);
+drop function if exists public.cup_step(uuid, int, jsonb, jsonb, text, uuid);
 
 -- Progression sauvegardée : chacun ne lit et n'écrit que la sienne. `version` évite que deux appareils s'effacent l'un l'autre.
 create table if not exists public.saves (
@@ -1144,6 +1123,11 @@ begin
       update public.war_players set points = points + sw, games = games + 1 where war = o.war and player = n.white;
       update public.war_players set points = points + 1 - sw, games = games + 1 where war = o.war and player = n.black;
     end if;
+    -- Arène : 3 points, 2 pour une nulle, 1 pour une défaite. Moins de dix coups chacun : la défaite ne rapporte rien, la nulle un seul point.
+    if o.cup is not null and exists (select 1 from public.cups where id = o.cup and status = 'open') then
+      update public.cup_players set games = games + 1, points = points + case case when player = n.white then sw else 1 - sw end when 1 then 3 when 0 then (cardinality(n.moves) >= 20)::int else 1 + (cardinality(n.moves) >= 20)::int end
+        where cup = o.cup and player in (n.white, n.black);
+    end if;
   end if;
   update public.games set white = n.white, black = n.black, moves = n.moves, white_ms = n.white_ms, black_ms = n.black_ms,
     last_at = n.last_at, status = n.status, winner = n.winner, reason = n.reason, draw_by = n.draw_by, rematch_by = n.rematch_by,
@@ -1159,3 +1143,87 @@ begin
   return new;
 exception when others then return new;
 end $$;
+
+-- ── Tournois en arène ───────────────────────────────────────────────────────
+-- Une partie en direct que quelqu'un joue encore : une partie abandonnée par les deux ne bloque personne.
+create or replace function public.alive(g public.games) returns boolean language sql stable set search_path = '' as $$
+  select g.status = 'active' and g.days is null and g.last_at > now() - (greatest(g.white_ms, g.black_ms) + 40000) * interval '1 millisecond'
+$$;
+-- Chaque jour, à l'heure de Paris : blitz de 19 h à 20 h, rapide de 20 h à 21 h. Et le résultat des tournois finis, une fois leurs derniers duels joués.
+create or replace function public.cup_plan() returns void language plpgsql set search_path = '' as $$
+begin
+  insert into public.cups (key, name, base, inc, starts_at, ends_at)
+  select d::date || ' ' || k.name, k.name, k.base, k.inc, (d + k.h * interval '1 hour') at time zone 'Europe/Paris', (d + (k.h + 1) * interval '1 hour') at time zone 'Europe/Paris'
+  from generate_series(date_trunc('day', now() at time zone 'Europe/Paris'), date_trunc('day', now() at time zone 'Europe/Paris') + interval '1 day', interval '1 day') d,
+    (values ('Blitz du soir', 180, 2, 19), ('Rapide du soir', 600, 0, 20)) k(name, base, inc, h)
+  where (d + (k.h + 1) * interval '1 hour') at time zone 'Europe/Paris' > now() on conflict (key) do nothing;
+  update public.cups c set winner = b.player, status = case when b.player is null then 'off' else 'over' end
+  from public.cups o left join lateral (select player from public.cup_players where cup = o.id and games > 0 order by points desc, games, player limit 1) b on true
+  where c.id = o.id and c.status = 'open' and c.ends_at <= now() and not exists (select 1 from public.games g where g.cup = c.id and public.alive(g));
+end $$;
+create or replace function public.cup_card(c public.cups) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', c.id, 'name', c.name, 'base', c.base, 'inc', c.inc, 'starts_at', c.starts_at, 'ends_at', c.ends_at, 'status', c.status,
+    'champion', (select pseudo from public.profiles where id = c.winner), 'joined', exists (select 1 from public.cup_players where cup = c.id and player = auth.uid()),
+    'players', (select count(*) from public.cup_players where cup = c.id and (games > 0 or c.starts_at > now() or seen > now() - interval '12 seconds')))
+$$;
+create or replace function public.cup_list() returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.cup_plan();
+  return jsonb_build_object('next', (select coalesce(jsonb_agg(public.cup_card(c) order by c.starts_at), '[]') from (select * from public.cups where status = 'open' order by starts_at limit 20) c),
+    'past', (select coalesce(jsonb_agg(public.cup_card(c) order by c.starts_at desc), '[]') from (select * from public.cups where status = 'over' order by starts_at desc limit 5) c));
+end $$;
+create or replace function public.cup_new(p_base int, p_inc int, p_wait int, p_long int) returns uuid language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member(); g uuid;
+begin
+  if (p_base, p_inc) not in ((60, 0), (180, 2), (300, 0), (600, 0)) or p_wait not in (5, 10, 30, 60) or p_long not in (30, 60) then raise exception using errcode = 'P0001', message = 'Réglage impossible.'; end if;
+  perform pg_advisory_xact_lock(hashtext('cup' || me::text));
+  if exists (select 1 from public.cups where creator = me and ends_at > now()) then raise exception using errcode = 'P0001', message = 'Tu as déjà créé un tournoi. Attends qu’il soit fini.'; end if;
+  insert into public.cups (name, base, inc, starts_at, ends_at, creator) values ((select 'Tournoi de ' || pseudo from public.profiles where id = me), p_base, p_inc, now() + p_wait * interval '1 minute', now() + (p_wait + p_long) * interval '1 minute', me) returning id into g;
+  insert into public.cup_players (cup, player) values (g, me);
+  return g;
+end $$;
+-- Être prévenu du départ, ou ne plus l'être. Ce n'est pas une inscription : on peut jouer sans.
+create or replace function public.cup_call(p_cup uuid, p_on boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.member();
+begin
+  if p_on then insert into public.cup_players (cup, player) select id, me from public.cups where id = p_cup and starts_at > now() on conflict do nothing;
+  else delete from public.cup_players where cup = p_cup and player = me and games = 0; end if;
+end $$;
+-- La page d'un tournoi. `p_wait` : je veux jouer, ou je fais une pause. Forme aussi les duels, à score proche.
+create or replace function public.cup_page(p_cup uuid, p_wait boolean default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); c public.cups; a record; b uuid; duel uuid; mine public.cup_players;
+begin
+  select * into c from public.cups where id = p_cup;
+  if c.id is null then return null; end if;
+  if c.status = 'open' and c.ends_at <= now() then perform public.cup_plan(); select * into c from public.cups where id = p_cup; end if;
+  if p_wait is not null and me is not null and now() between c.starts_at and c.ends_at then
+    me := public.member();
+    if p_wait then insert into public.cup_players (cup, player, waiting) values (p_cup, me, not exists (select 1 from public.games g where me in (g.white, g.black) and public.alive(g)))
+      on conflict (cup, player) do update set waiting = excluded.waiting, seen = now();
+    else update public.cup_players set waiting = false where cup = p_cup and player = me; end if;
+  end if;
+  if now() between c.starts_at and c.ends_at and pg_try_advisory_xact_lock(hashtext('cup' || p_cup::text)) then
+    for a in select x.*, p.elo from public.cup_players x join public.profiles p on p.id = x.player where x.cup = p_cup and x.waiting and x.seen > now() - interval '12 seconds' order by x.points desc, x.games loop
+      continue when not (select waiting from public.cup_players where cup = p_cup and player = a.player);
+      continue when exists (select 1 from public.games g where a.player in (g.white, g.black) and public.alive(g));
+      select x.player into b from public.cup_players x join public.profiles p on p.id = x.player where x.cup = p_cup and x.player <> a.player and x.waiting and x.seen > now() - interval '12 seconds' and not public.apart(a.player, x.player)
+        and not exists (select 1 from public.games g where x.player in (g.white, g.black) and public.alive(g))
+        order by (x.player is not distinct from a.last_foe), abs(x.points - a.points), abs(p.elo - a.elo), random() limit 1;
+      continue when b is null;
+      duel := public.new_game(a.player, b, c.base, c.inc, true, false);
+      update public.games set cup = p_cup where id = duel;
+      update public.cup_players set waiting = false, last_foe = case when player = a.player then b else a.player end where cup = p_cup and player in (a.player, b);
+    end loop;
+  end if;
+  select * into mine from public.cup_players where cup = p_cup and player = me;
+  return public.cup_card(c) || jsonb_build_object('points', coalesce(mine.points, 0), 'played', coalesce(mine.games, 0),
+    'game', (select g.id from public.games g where g.cup = p_cup and g.status = 'active' and me in (g.white, g.black) limit 1),
+    'here', (select count(*) from public.cup_players where cup = p_cup and waiting and seen > now() - interval '12 seconds' and player is distinct from me),
+    'duels', (select count(*) from public.games g where g.cup = p_cup and public.alive(g)),
+    'board', (select coalesce(jsonb_agg(to_jsonb(r) - 'player' order by r.rank), '[]') from (
+      select row_number() over (order by q.points desc, q.games, q.player) as rank, q.player, p.pseudo, p.avatar, p.country, p.elo, q.points, q.games, q.player is not distinct from me as me
+      from public.cup_players q join public.profiles p on p.id = q.player where q.cup = p_cup and q.games > 0) r where r.rank <= 50 or r.me));
+end $$;
+revoke all on function public.alive, public.cup_plan, public.cup_card from public, anon, authenticated;
+revoke all on function public.cup_list, public.cup_new, public.cup_call, public.cup_page from public, anon;
+grant execute on function public.cup_list, public.cup_new, public.cup_call, public.cup_page to authenticated;

@@ -88,88 +88,6 @@ async function current(me: string): Promise<string | undefined> {
   }
 }
 
-type Cup = { id: string; key: string | null; name: string; base: number; inc: number; starts_at: string; status: 'open' | 'live' | 'over' | 'off'; round: number; winner: string | null; creator: string | null }
-type Entrant = { player: string; losses: number; byes: number; place: number | null; seen: string; p: { pseudo: string; country: string; elo: number; avatar: string | null } }
-/** Pour être retenu au départ, il faut avoir la page du site ouverte. */
-const HERE_MS = 75_000
-/** Le temps laissé aux joueurs entre deux tournois du soir. */
-const WAIT_MS = 120_000
-const entrants = async (cup: string) => {
-  const { data, error } = await db.from('cup_players').select('player, losses, byes, place, seen, p:profiles(pseudo, country, elo, avatar)').eq('cup', cup)
-  if (error) throw error
-  return data as unknown as Entrant[]
-}
-/** Les duels du tour : sans défaite entre eux, une défaite entre eux. À nombre impair, un joueur est exempté. */
-function pairs(all: Entrant[]) {
-  const alive = all.filter((x) => x.losses < 2), out: [string, string][] = []
-  const duel = (a: Entrant, b: Entrant) => out.push(Math.random() < 0.5 ? [a.player, b.player] : [b.player, a.player])
-  if (alive.length === 2) { duel(alive[0], alive[1]); return out }
-  for (const losses of [0, 1]) {
-    const group = alive.filter((x) => x.losses === losses).sort((a, b) => b.p.elo - a.p.elo)
-    if (group.length % 2) { const free = [...group].sort((a, b) => a.byes - b.byes || b.p.elo - a.p.elo)[0]; free.byes++; group.splice(group.indexOf(free), 1) }
-    while (group.length) duel(group.shift()!, group.pop()!)
-  }
-  return out
-}
-/** Fait avancer un tournoi : départ à l'heure, tours suivants, vainqueur. Sans effet s'il n'y a rien à faire. */
-async function tick(id: unknown): Promise<Cup> {
-  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) no('Tournoi introuvable.')
-  const read = async () => (await db.from('cups').select().eq('id', id).maybeSingle()).data as Cup | null
-  const c = (await read()) ?? no('Tournoi introuvable.'), now = Date.now()
-  const step = async (players: Entrant[], duels: [string, string][], status: Cup['status'], winner: string | null) => {
-    await rpc('cup_step', { c: c.id, r: c.round, p_players: players.map(({ player, losses, byes, place }) => ({ player, losses, byes, place })), p_pairs: duels, p_status: status, p_winner: winner })
-    return (await read())!
-  }
-  if (c.status === 'open' && now >= Date.parse(c.starts_at)) {
-    const all = await entrants(c.id)
-    // Personne ne joue deux tournois à la fois : le rapide du soir attend la fin du blitz, et garde la place de ses joueurs.
-    const { data: on, error } = await db.from('cup_players').select('player, c:cups!inner(key)').in('player', all.map((x) => x.player)).lt('losses', 2).eq('c.status', 'live').neq('cup', c.id)
-    if (error) throw error
-    const held = (on as unknown as { player: string; c: { key: string | null } }[]).filter((x) => c.key && x.c.key).map((x) => x.player)
-    if (held.length) {
-      const at = new Date(now + WAIT_MS).toISOString(), { data: moved } = await db.from('cups').update({ starts_at: at }).eq('id', c.id).eq('status', 'open').eq('starts_at', c.starts_at).select('id')
-      if (moved?.length) await db.from('cup_players').update({ seen: at }).eq('cup', c.id).in('player', held)
-      return (await read())!
-    }
-    const busy = new Set(on.map((x) => x.player)), here = all.filter((x) => !busy.has(x.player) && Date.parse(x.seen) > Date.parse(c.starts_at) - HERE_MS)
-    return here.length < 2 ? step(here, [], 'off', null) : step(here, pairs(here), 'live', null)
-  }
-  if (c.status !== 'live') return c
-  const { data } = await db.from('games').select().eq('cup', c.id).eq('round', c.round), games = data as Game[]
-  for (const g of games) if (g.status === 'active') {
-    const { end } = clock(g, now)
-    if (!end) return c
-    await store(g, end).catch(() => {})
-    Object.assign(g, end)
-  }
-  const all = await entrants(c.id)
-  // Partie nulle : le joueur avec les Noirs passe.
-  for (const g of games) { const lost = all.find((x) => x.player === (g.winner === 'w' ? g.black : g.white)); if (lost) lost.losses++ }
-  const alive = all.filter((x) => x.losses < 2)
-  for (const x of all) if (x.losses >= 2 && !x.place) x.place = alive.length + 1
-  if (alive.length < 2) { if (alive[0]) alive[0].place = 1; return step(all, [], 'over', alive[0]?.player ?? null) }
-  return step(all, pairs(all), 'live', null)
-}
-/** Heure de Paris, en temps universel. */
-function paris(day: Date, hour: number) {
-  const guess = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour)
-  const shown = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(guess)
-  return guess - ((shown - hour + 24) % 24) * 3_600_000
-}
-const EVENING = [['Blitz du soir', 180, 2, 19], ['Rapide du soir', 600, 0, 20]] as const
-async function evenings() {
-  const now = Date.now(), rows = [0, 1].flatMap((d) => EVENING.map(([name, base, inc, hour]) => {
-    const at = paris(new Date(now + d * 86_400_000), hour)
-    return { key: `${new Date(at).toISOString().slice(0, 10)} ${name}`, name, base, inc, starts_at: new Date(at).toISOString() }
-  })).filter((x) => Date.parse(x.starts_at) > now)
-  const { error } = await db.from('cups').upsert(rows, { onConflict: 'key', ignoreDuplicates: true })
-  if (error) throw error
-}
-const playingCup = async (me: string) => {
-  const { data } = await db.from('cup_players').select('losses, c:cups!inner(status)').eq('player', me).lt('losses', 2).eq('c.status', 'live')
-  return !!data?.length
-}
-
 async function friendly(me: string, friend: string) {
   if (!/^[0-9a-f-]{36}$/.test(friend)) no('Ami introuvable.')
   const { data: f } = await db.from('friends').select('a').eq('accepted', true).or(`and(a.eq.${me},b.eq.${friend}),and(a.eq.${friend},b.eq.${me})`)
@@ -219,45 +137,6 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
     return {}
   }
 
-  if (b.action === 'cups') {
-    await evenings()
-    const { data: late } = await db.from('cups').select('id').in('status', ['open', 'live']).lte('starts_at', new Date(now).toISOString()).limit(5)
-    for (const x of late ?? []) await tick(x.id).catch(() => {})
-    const cols = '*, n:cup_players(count), w:profiles!cups_winner_fkey(pseudo)'
-    const [next, past, mine] = await Promise.all([db.from('cups').select(cols).in('status', ['open', 'live']).order('starts_at').limit(20), db.from('cups').select(cols).eq('status', 'over').order('starts_at', { ascending: false }).limit(5),
-      db.from('cup_players').select('cup').eq('player', me)])
-    if (next.error || past.error) throw next.error ?? past.error
-    const joined = new Set(mine.data?.map((x) => x.cup))
-    return { list: [...next.data, ...past.data].map(({ n, w, ...c }) => ({ ...c, players: n[0].count, champion: w?.pseudo, joined: joined.has(c.id) })) }
-  }
-  if (b.action === 'cup-new') {
-    const p = pace(b), wait = Number(b.wait)
-    if (![5, 10, 30, 60].includes(wait)) no('Choisis dans combien de temps il commence.')
-    const { count } = await db.from('cups').select('id', { count: 'exact', head: true }).eq('creator', me).in('status', ['open', 'live'])
-    if (count) no('Tu as déjà créé un tournoi. Attends qu’il soit fini.')
-    const { data: who } = await db.from('profiles').select('pseudo').eq('id', me).single()
-    const { data, error } = await db.from('cups').insert({ name: `Tournoi de ${who!.pseudo}`, base: p.p_base, inc: p.p_inc, starts_at: new Date(now + wait * 60_000).toISOString(), creator: me }).select('id').single()
-    if (error) throw error
-    await rpc('cup_join', { c: data.id, me })
-    return { id: data.id }
-  }
-  if (b.action === 'cup-join' || b.action === 'cup-leave') {
-    await tick(b.id)
-    if (b.action === 'cup-join') { const no_ = await rpc('cup_join', { c: b.id, me }); if (no_) no(no_) }
-    else {
-      const { data: c } = await db.from('cups').select('status').eq('id', String(b.id)).single()
-      if (c?.status !== 'open') no('Le tournoi a commencé.')
-      await db.from('cup_players').delete().eq('cup', String(b.id)).eq('player', me)
-    }
-    return {}
-  }
-  if (b.action === 'cup') {
-    const id = String(b.id)
-    if (/^[0-9a-f-]{36}$/.test(id)) await db.from('cup_players').update({ seen: new Date(now).toISOString() }).eq('cup', id).eq('player', me)
-    const c = await tick(id)
-    const [players, games] = await Promise.all([entrants(id), db.from('games').select('id, white, black, round, status, winner, reason').eq('cup', id).order('created_at')])
-    return { cup: c, players: players.map(({ seen: _, p, ...x }) => ({ ...x, ...p })), games: games.data }
-  }
   if (b.action === 'current') return { id: await current(me) }
   if (b.action === 'unseek') { await db.from('queue').delete().eq('id', me).is('game', null); return {} }
 
@@ -280,7 +159,6 @@ async function act(me: string, b: Record<string, unknown>): Promise<unknown> {
   if (b.action === 'seek' || b.action === 'invite') {
     const id = await current(me)
     if (id) return { id }
-    if (await playingCup(me)) no('Tu joues un tournoi. Reviens-y, ton prochain duel arrive.')
     const p = rules()
     if (b.action === 'seek') return { id: await rpc('seek', { me, ...p }) }
     await db.from('games').delete().eq('status', 'waiting').is('days', null).or(`white.eq.${me},black.eq.${me}`)
