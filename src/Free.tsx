@@ -2,6 +2,7 @@ import { player } from './player'
 import { Chess, validateFen, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Board, Marks } from './Board'
+import { shown } from './cases'
 import { Says, Talk, moodOf } from './Reflet'
 import { CATS, ended, explain, isError, judge } from './coach'
 import { Badge } from './Panneau'
@@ -89,6 +90,7 @@ export function Free({ s, set, start, first: opened, flipped, book: opening, bac
   // Partie de légende : tant qu'on suit ses coups, le site raconte. Un autre coup ouvre une variante, analysée comme d'habitude.
   const told = !!story && sans.slice(0, ply).every((m, i) => m === story.sans[i]), astray = !!story && sans !== story.sans
   const said = !story || !told ? '' : ply ? comment(story.id, ply, last!, moves[ply - 2]) + (ply === story.sans.length ? ` ${story.end}` : '') : `${story.intro} ${TALES[story.id].why}`
+  const named = said ? shown(said, 'w', ply ? 4 : 2).filter((z) => z.key !== last?.to) : undefined
   const [run, setRun] = useState(false)
   useEffect(() => {
     if (!run || !story) return
@@ -114,12 +116,12 @@ export function Free({ s, set, start, first: opened, flipped, book: opening, bac
   return (
     <main className={'play desk' + (bar ? '' : ' nobar') + (story ? ' seated' : '')}>
       {bar && <EvalBar ev={ev} ended={g.isCheckmate()} flipped={flip} s={s} set={set} plain me={s.barSide} />}
-      <Around on={!!story} top={seat(flip ? 0 : 1)} bottom={seat(flip ? 1 : 0)}><Board fen={fen} last={last} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} peek="all" badge={told ? (ply === story!.peak && last ? { sq: last.to, cat: 'brilliant' } : undefined) : verdict && last ? { sq: last.to, cat: verdict.cat } : undefined}
+      <Around on={!!story} top={seat(flip ? 0 : 1)} bottom={seat(flip ? 1 : 0)}><Board fen={fen} last={last} zones={named} flipped={flip} s={s} onMove={g.isGameOver() ? undefined : add} peek="all" badge={told ? (ply === story!.peak && last ? { sq: last.to, cat: 'brilliant' } : undefined) : verdict && last ? { sq: last.to, cat: verdict.cat } : undefined}
         arrow={best ? { from: best.slice(0, 2) as Square, to: best.slice(2, 4) as Square, bad: false } : undefined} /></Around>
       <aside>
         {story && <>
           <p className="status">{story.title} <span className="soft">{story.year}</span></p>
-          {told && <Says mood={ply === story.peak ? 'wow' : ply === story.sans.length ? 'happy' : 'calm'}><div aria-live="polite"><Talk key={ply} keep={ply ? 4 : 2} small={ply ? `Coup ${Math.ceil(ply / 2)}, ${ply % 2 ? 'Blancs' : 'Noirs'}${ply === story.peak ? ' : le moment de légende' : ''}` : undefined}>{said}</Talk></div></Says>}
+          {told && <Says mood={ply === story.peak ? 'wow' : ply === story.sans.length ? 'happy' : 'calm'}><div aria-live="polite"><Talk key={ply} on={named} keep={ply ? 4 : 2} small={ply ? `Coup ${Math.ceil(ply / 2)}, ${ply % 2 ? 'Blancs' : 'Noirs'}${ply === story.peak ? ' : le moment de légende' : ''}` : undefined}>{said}</Talk></div></Says>}
           {told && ply === story.sans.length && <div className="care"><Talk keep={4}>{`Pourquoi c’est une légende. ${TALES[story.id].why}`}</Talk></div>}
           <div className="row">
             {astray ? <button className="main" onClick={home}>Revenir à la partie</button> : <button className="main" onClick={() => { if (ply === sans.length) setPly(0); setRun(!run) }}>{run ? 'Pause' : ply === sans.length ? 'Revoir' : 'Lecture'}</button>}

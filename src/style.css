@@ -1768,3 +1768,7 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .creer { display: grid; gap: 8px; width: 100% } .creer p { margin: 8px 0 0 } .creer .main { margin-top: 14px }
 .cases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px } .cases button { padding-inline: 4px }
 .cases button[aria-pressed=true] { background: #0b7d78; color: #fff }
+/* ── Conseils de fin d'ouverture : on en touche un, ses cases s'allument ─────── */
+.conseils button { display: block; width: 100%; height: auto; min-height: 48px; margin-top: 8px; padding: 10px 12px; text-align: left; font-weight: 500; line-height: 1.4; white-space: normal; background: var(--fill); color: var(--text) }
+.conseils button[aria-pressed=true] { background: var(--fill); box-shadow: 0 0 0 2px light-dark(#0b7d78, #35cdc3) }
+.play > aside > .story { flex: none }

@@ -1,4 +1,4 @@
-import { shown } from './cases'
+import { shown, zones } from './cases'
 import { pause } from './motif'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -12,7 +12,7 @@ import { Glyph } from './Glyph'
 import { Mini } from './Mini'
 import { player } from './player'
 import { fetchAll, mark, results, seen, THEMES, unseen } from './puzzles'
-import { Face, line, Says, Talk } from './Reflet'
+import { Face, line, Says, Talk, Tinted } from './Reflet'
 import { hasServer } from './lock'
 import { following, units } from './parcours'
 import { again, due, memory, OPENINGS, portrait, remember, TIERS, tierOf, today, type Opening } from './openings'
@@ -199,6 +199,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
     const t = setTimeout(() => go(at + 1), pause(last, 450))
     return () => clearTimeout(t)
   }, [test, at, end]) // eslint-disable-line
+  const [tipAt, setTipAt] = useState(0) // le conseil dont les cases s'allument
   const start = () => { setTest(true); setAt(0); setSlips(0); setNote(undefined); setEnd(undefined) }
   const onMove = (m: Try) => {
     const san = new Chess(fen).move(m).san
@@ -207,7 +208,8 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
     if (o.lines.some((l) => path.every((x, i) => l.moves[i] === x))) return setNote({ text: `Bon coup, mais il appartient à une autre variante. Ici, on révise « ${line.name} ».` })
     setSlips(slips + 1); setNote({ text: `Pas celui-là. Le coup à jouer est ${french(want.san)}.`, show: true })
   }
-  const said = o.notes.get(line.moves.slice(0, at).join(' ')), told = last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea, named = test ? [] : shown(told, o.side)
+  const said = o.notes.get(line.moves.slice(0, at).join(' ')), told = last ? `${french(last.san)}. ${said ?? ''}`.trim() : o.idea, plan = !test && at === moves.length ? PLANS[o.id] : undefined
+  const named = test ? [] : plan ? zones(plan.keys[tipAt], o.side) : shown(told, o.side)
   return (
     <main className="play nobar">
       <Board fen={fen} last={last} teach={{ move: last }} zones={named} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
@@ -217,7 +219,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
         {!test ? <>
           <div className="story"><Says><Talk keep={3} on={named}>{told}</Talk></Says></div>
           <Steps at={at} end={moves.length} go={go} />
-          {at === moves.length && PLANS[o.id] && <div className="lesson"><strong>Et maintenant ?</strong> {PLANS[o.id].goal}<ul>{PLANS[o.id].keys.map((k) => <li key={k}>{k}</li>)}</ul></div>}
+          {plan && <div className="lesson conseils"><strong>Et maintenant ?</strong> {plan.goal}{plan.keys.map((k, i) => <button key={k} aria-pressed={i === tipAt} onClick={() => setTipAt(i)}>{i === tipAt ? <Tinted on={named}>{k}</Tinted> : k}</button>)}</div>}
           <button className="main big" onClick={start}>{at === moves.length ? 'À toi de la réciter' : 'Réciter de mémoire'}</button>
         </> : end === undefined ? <>
           <div className="story" role="status"><Says mood={note ? 'worry' : 'calm'}><p>{note?.text ?? (mineToPlay ? 'Quel est ton coup ?' : 'L’adversaire joue…')}</p></Says></div>
@@ -319,13 +321,13 @@ function Endgame({ s, d }: { s: Settings; d: Drill }) {
   const add = (m: string | Try) => { const x = new Chess(g.fen()).move(m); noise(s, x.san); setTip(undefined); setSans([...sans, x.san]) }
   useEffect(() => { if (!turn && !over) return ask((m) => add(m)) }, [sans]) // eslint-disable-line
   useEffect(() => { if (won) finish('finale-' + d.id) }, [won]) // eslint-disable-line
-  const at = DRILLS.indexOf(d), next = DRILLS[at + 1]
+  const at = DRILLS.indexOf(d), next = DRILLS[at + 1], named = over ? undefined : zones(d.tip, me as 'w' | 'b')
   return (
     <main className="play nobar">
-      <Board fen={g.fen()} last={last} teach={{ move: last }} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
+      <Board fen={g.fen()} last={last} teach={{ move: last }} zones={named} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
       <aside>
         <div><p className="status">{d.name}</p><p className="soft">{d.goal === 'mat' ? 'Va jusqu’au mat.' : 'Ne perds pas.'} Coup {Math.ceil((sans.length + 1) / 2)}</p></div>
-        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : d.tip}</p></Says>
+        <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : <Tinted on={named}>{d.tip}</Tinted>}</p></Says>
         <div className="row">
           {over && <button className="main" onClick={() => setSans([])}>Recommencer</button>}
           {won && next && <a className="button main" href={`#apprendre=finale/${next.id}`}>Finale suivante</a>}
