@@ -1,3 +1,4 @@
+import { pause } from './motif'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
@@ -67,7 +68,7 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
   // Coups de l'adversaire, et solution montrée à la demande.
   useEffect(() => {
     if (!cur || solved || wrong || demo !== undefined || mine) return
-    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, step ? 250 : 500)
+    const id = setTimeout(() => { noise(all[step]); setStep(step + 1); setHint(0) }, step ? pause(all[step - 1], 250) : 500)
     return () => clearTimeout(id)
   }, [cur, step, solved, mine, wrong, demo]) // eslint-disable-line
   // Exemple animé d'un thème.
@@ -140,7 +141,8 @@ export function Puzzles({ s, set, day }: { s: Settings; set: (p: Partial<Setting
 
   return (
     <main className="play nobar puzzle">
-      <Board {...board} s={s} onMove={demo !== undefined ? undefined : solved || wrong || look !== undefined ? (m) => { cancel.current?.(); setFree({ fen: board.fen, first: m }) } : mine ? tryMove : undefined} peek="all"
+      {/* Ni avant d'avoir trouvé, ni sur un coup raté : ce serait donner la réponse. */}
+      <Board {...board} teach={{ move: demo === undefined && (wrong ? !wrong.step : (seen ?? step) <= (cur?.start ?? 0)) ? undefined : board.last }} s={s} onMove={demo !== undefined ? undefined : solved || wrong || look !== undefined ? (m) => { cancel.current?.(); setFree({ fen: board.fen, first: m }) } : mine ? tryMove : undefined} peek="all"
         badge={solved && look === undefined && first === 'clean' ? { sq: path.at(-1)!.to, cat: 'great' } : undefined}
         hint={hint > 1 ? target?.from : undefined}
         arrow={shownMove ? { from: shownMove.from, to: shownMove.to, bad: true } : target && hint > 2 ? { from: target.from, to: target.to, bad: false } : undefined} />

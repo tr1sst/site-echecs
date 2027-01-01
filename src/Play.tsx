@@ -412,10 +412,10 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
       <div className="table">
         {seat(flipped ? 'w' : 'b')}
         {inq.board ? <Board {...inq.board} flipped={flipped} s={s} /> : show && scene ? (
-          <Board fen={show.fen} last={show.last} flipped={flipped} s={s} alive={show.alive} onMove={show.open ? guess : undefined}
+          <Board fen={show.fen} last={show.last} teach={{ move: show.last }} flipped={flipped} s={s} alive={show.alive} onMove={show.open ? guess : undefined}
             arrow={scene.quiz === 'told' && show.last ? { from: show.last.from, to: show.last.to, bad: false } : undefined} />
         ) : track ? (
-          <Board peek="all" onMove={shown!.track === 'mech' || (facing && game.rated) ? undefined
+          <Board peek="all" teach={st.over && shown!.step ? { move: track.moves[shown!.step - 1] } : undefined} onMove={shown!.track === 'mech' || (facing && game.rated) ? undefined
             : free ? (new Chess(shownFen).turn() === game.me ? (m) => branch(m, [...sans.slice(0, shown!.track === 'best' ? mineAt - 1 : mineAt), ...track.moves.slice(0, shown!.step).map((x) => x.san)]) : undefined) : (m) => attempt(shown!.step ? track.moves[shown!.step - 1].after : track.fen, m)} fen={shown!.step ? track.moves[shown!.step - 1].after : track.fen} flipped={flipped} s={s}
             last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
             arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' && shown!.step % 2 === 0 }} />

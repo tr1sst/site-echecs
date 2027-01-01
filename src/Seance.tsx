@@ -1,3 +1,4 @@
+import { pause } from './motif'
 import { Chess, type Move } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Board } from './Board'
@@ -71,7 +72,7 @@ function Drill({ s, puzzle, part, n, of, cause, onNext }: { s: Settings; puzzle?
   useEffect(() => { if (!puzzle) onNext(true); else mark(puzzle.id) }, []) // eslint-disable-line
   const start = puzzle?.start ?? 0, me = all[start]?.color ?? 'w', done = !!mate || (!!all.length && step === all.length), mine = !done && step % 2 === start, clean = !fails && !hint
   const noise = (m: Move) => s.sound && play(/[+#]/.test(m.san) ? 'check' : m.captured ? 'capture' : 'move')
-  useEffect(() => { if (!puzzle || done || mine) return; const t = setTimeout(() => { noise(all[step]); setStep(step + 1) }, 450); return () => clearTimeout(t) }, [step, done]) // eslint-disable-line
+  useEffect(() => { if (!puzzle || done || mine) return; const t = setTimeout(() => { noise(all[step]); setStep(step + 1) }, step > start ? pause(all[step - 1], 450) : 450); return () => clearTimeout(t) }, [step, done]) // eslint-disable-line
   useEffect(() => {
     if (!done || !puzzle) return
     if (colds()[puzzle.fen]) { recall(puzzle.fen, clean); if (clean) forget(puzzle.fen) }
@@ -88,7 +89,7 @@ function Drill({ s, puzzle, part, n, of, cause, onNext }: { s: Settings; puzzle?
   const key = all[start], theme = part === 'point' ? THEMES[MECH[cause].theme!] : undefined
   return (
     <main className="play nobar puzzle">
-      <Board fen={fen} last={mate ?? all[step - 1]} flipped={me === 'b'} s={s} onMove={mine ? move : undefined} hint={mine && hint > 1 ? want.from : undefined} badge={done && clean ? { sq: (mate ?? all.at(-1)!).to, cat: 'great' } : undefined}
+      <Board fen={fen} last={mate ?? all[step - 1]} teach={{ move: mate ?? (step > start ? all[step - 1] : undefined) }} flipped={me === 'b'} s={s} onMove={mine ? move : undefined} hint={mine && hint > 1 ? want.from : undefined} badge={done && clean ? { sq: (mate ?? all.at(-1)!).to, cat: 'great' } : undefined}
         arrow={show ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div className="etapes" role="img" aria-label={`Exercice ${n} sur ${of}`}>{Array.from({ length: of }, (_, i) => <i key={i} className={i < n - 1 ? 'fait' : i === n - 1 ? 'ici' : ''} />)}</div>

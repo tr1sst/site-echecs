@@ -1652,3 +1652,11 @@ nav .fly a.less { min-height: 52px; font-size: 17px; color: var(--soft) } nav .f
 .clues { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .clues button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--fill); color: var(--text); font-weight: 500 }
 .clues button[aria-pressed=true] { border-color: #0b7d78 } .clues span { font-size: 15px; color: var(--soft) } .clues b { font-size: 20px } .clues em { font-style: normal; font-size: 15px; color: var(--soft) } .clues em.yes { color: var(--text); font-weight: 700 } .clues em.yes::before { content: '✓ ' }
 .found { margin: 0; font-size: 18px }
+.spot, .spot svg { position: absolute; inset: 0; pointer-events: none; z-index: 4 } .spot { animation: spot 3.2s var(--dur) both }
+.spot path, .spot circle { fill: none; stroke: #6a3fd1; stroke-width: .065; opacity: .9; stroke-linecap: round } .spot path { stroke-dasharray: 1; animation: draw 420ms var(--dur) ease-out both } .spot path.on { animation-delay: calc(var(--dur) + 380ms) }
+.spot circle { transform-box: fill-box; transform-origin: center; animation: ring 460ms calc(var(--dur) + 320ms) ease-out both } .spot circle.second { animation-delay: calc(var(--dur) + 700ms) }
+.spot span { position: absolute; transform: translate(-50%, -100%); padding: 2px 10px; border-radius: 99px; background: #6a3fd1; color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap } .spot span.low { transform: translate(-50%, 0) }
+.pc.tied img { animation: tug 620ms calc(var(--dur) + 420ms) ease-in-out 2 }
+@keyframes spot { 0%, 78% { opacity: 1 } 100% { opacity: 0 } } @keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } } @keyframes ring { from { opacity: 0; transform: scale(1.5) } }
+@keyframes tug { 25% { transform: translateX(-4%) rotate(-3deg) } 75% { transform: translateX(4%) rotate(3deg) } }
+@media (prefers-reduced-motion: reduce) { .spot path, .spot circle, .pc.tied img { animation: none } }

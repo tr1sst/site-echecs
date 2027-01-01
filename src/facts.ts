@@ -31,32 +31,33 @@ export function loose(g: Chess) {
   })
 }
 
-function fork(g: Chess, m: Move) {
+export function forked(g: Chess, m: Move) {
   if (exchange(g, m.to) > 0) return []
   const type = g.get(m.to)!.type
   const hit = g.board().flat().flatMap((p) => {
     if (!p || p.color === m.color || p.type === 'p' || !g.attackers(p.square, m.color).includes(m.to)) return []
-    return p.type === 'k' || VALUE[p.type] > VALUE[type] || !g.attackers(p.square, p.color).length ? [p.type] : []
+    return p.type === 'k' || VALUE[p.type] > VALUE[type] || !g.attackers(p.square, p.color).length ? [{ type: p.type, sq: p.square }] : []
   })
-  return hit.length > 1 ? hit.sort((a, b) => VALUE[b] - VALUE[a]) : []
+  return hit.length > 1 ? hit.sort((a, b) => VALUE[b.type] - VALUE[a.type]) : []
 }
+const fork = (g: Chess, m: Move) => forked(g, m).map((x) => x.type)
 /** Deux pièces adverses alignées devant une pièce à longue portée. */
-function ray(g: Chess, m: Move): { front: PieceSymbol; back: PieceSymbol } | undefined {
+export function ray(g: Chess, m: Move): { front: PieceSymbol; back: PieceSymbol; at: [Square, Square] } | undefined {
   const type = g.get(m.to)!.type
   if (exchange(g, m.to) > 0) return
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].filter(([a, b]) =>
     type === 'q' || (type === 'r' && !(a && b)) || (type === 'b' && a && b))
   for (const [a, b] of dirs) {
-    const seen: PieceSymbol[] = []
+    const seen: PieceSymbol[] = [], at: Square[] = []
     for (let x = m.to.charCodeAt(0) + a, y = +m.to[1] + b; x > 96 && x < 105 && y > 0 && y < 9; x += a, y += b) {
       const p = g.get((String.fromCharCode(x) + y) as Square)
       if (!p) continue
       if (p.color === m.color || p.type === 'p') break
-      seen.push(p.type)
+      seen.push(p.type); at.push((String.fromCharCode(x) + y) as Square)
       if (seen.length === 2) break
     }
     const [front, back] = seen
-    if (back && VALUE[front] !== VALUE[back] && Math.max(VALUE[front], VALUE[back]) > VALUE[type]) return { front, back }
+    if (back && VALUE[front] !== VALUE[back] && Math.max(VALUE[front], VALUE[back]) > VALUE[type]) return { front, back, at: [at[0], at[1]] }
   }
 }
 
@@ -68,11 +69,11 @@ export function between(a: Square, b: Square): Square[] {
   return dx && dy && Math.abs(dx) !== Math.abs(dy) ? [] : Array.from({ length: Math.max(0, n - 1) }, (_, i) => (String.fromCharCode(x + Math.sign(dx) * (i + 1)) + (y + Math.sign(dy) * (i + 1))) as Square)
 }
 /** À la découverte : en partant, la pièce jouée ouvre la ligne d'une autre, qui attaque le roi ou gagne quelque chose. */
-export function unveil(m: Move): { by: PieceSymbol; on: PieceSymbol } | undefined {
+export function unveil(m: Move): { by: PieceSymbol; on: PieceSymbol; from: Square; to: Square } | undefined {
   const g = new Chess(m.after), men = g.board().flat().filter((p) => p !== null), free = pass(m.after)
   if (m.isKingsideCastle() || m.isQueensideCastle()) return
   const found = men.filter((p) => p.color === m.color && p.square !== m.to && 'brq'.includes(p.type)).flatMap((p) => men.filter((t) => t.color !== m.color && between(p.square, t.square).includes(m.from) && g.attackers(t.square, m.color).includes(p.square)
-    && (t.type === 'k' || (!!free && t.type !== 'p' && exchange(free, t.square) >= 1))).map((t) => ({ by: p.type, on: t.type })))
+    && (t.type === 'k' || (!!free && t.type !== 'p' && exchange(free, t.square) >= 1))).map((t) => ({ by: p.type, on: t.type, from: p.square, to: t.square })))
   return found.sort((a, b) => (b.on === 'k' ? 99 : VALUE[b.on]) - (a.on === 'k' ? 99 : VALUE[a.on]))[0]
 }
 const twice = (g: Chess) => g.isCheck() && g.attackers(g.findPiece({ type: 'k', color: g.turn() })[0], other(g.turn())).length > 1

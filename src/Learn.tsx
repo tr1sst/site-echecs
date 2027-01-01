@@ -1,3 +1,4 @@
+import { pause } from './motif'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board'
@@ -194,7 +195,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
     if (!test || end !== undefined) return
     if (!want) { setEnd(remember(`${o.id}/${n}`, slips === 0).due - today()); return }
     if (mineToPlay) return
-    const t = setTimeout(() => go(at + 1), 450)
+    const t = setTimeout(() => go(at + 1), pause(last, 450))
     return () => clearTimeout(t)
   }, [test, at, end]) // eslint-disable-line
   const start = () => { setTest(true); setAt(0); setSlips(0); setNote(undefined); setEnd(undefined) }
@@ -208,7 +209,7 @@ function Line({ s, o, n, recite = false, left, next }: { s: Settings; o: Opening
   const said = o.notes.get(line.moves.slice(0, at).join(' '))
   return (
     <main className="play nobar">
-      <Board fen={fen} last={last} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
+      <Board fen={fen} last={last} teach={{ move: last }} flipped={o.side === 'b'} s={s} onMove={test && mineToPlay ? onMove : undefined}
         arrow={note?.show && want ? { from: want.from, to: want.to, bad: false } : !test && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{line.name}</p><p className="soft">{o.name}{left ? `, encore ${left} à revoir` : ''}</p></div>
@@ -248,7 +249,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
   const advance = () => { noise(s, want!.san); setAt(at + 1); setWrong(0); setShow(false) }
   useEffect(() => {
     if (!want || want.color === turn) return
-    const t = setTimeout(advance, 450)
+    const t = setTimeout(advance, pause(last, 450))
     return () => clearTimeout(t)
   }, [at, i]) // eslint-disable-line
   useEffect(() => { if (!end || want || quit) return; if (onEnd) onEnd(misses.size); else finish(lesson.id) }, [end, want]) // eslint-disable-line
@@ -260,7 +261,7 @@ export function Player({ s, lesson, by, extra, quit, home = '#apprendre', after,
   }
   return (
     <main className="play nobar">
-      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
+      <Board fen={last?.after ?? step.fen} last={last} flipped={turn === 'b'} s={s} onMove={want?.color === turn ? onMove : undefined} peek="all" teach={{ move: last, all: !onEnd }} arrow={show && want ? { from: want.from, to: want.to, bad: false } : undefined} />
       <aside>
         <div><p className="status">{lesson.title}</p><p className="soft">Étape {i + 1} / {lesson.steps.length}{by && `, par ${by}`}</p></div>
         <div className="story"><Says key={i} mood={!want && step.moves.length ? 'happy' : wrong ? 'worry' : 'calm'}><Talk keep={3}>{step.text}</Talk></Says></div>
@@ -319,7 +320,7 @@ function Endgame({ s, d }: { s: Settings; d: Drill }) {
   const at = DRILLS.indexOf(d), next = DRILLS[at + 1]
   return (
     <main className="play nobar">
-      <Board fen={g.fen()} last={last} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
+      <Board fen={g.fen()} last={last} teach={{ move: last }} flipped={me === 'b'} s={s} peek="all" own={me as 'w' | 'b'} onMove={turn && !over ? add : undefined} arrow={tip ? { from: tip.slice(0, 2) as Square, to: tip.slice(2, 4) as Square, bad: false } : undefined} />
       <aside>
         <div><p className="status">{d.name}</p><p className="soft">{d.goal === 'mat' ? 'Va jusqu’au mat.' : 'Ne perds pas.'} Coup {Math.ceil((sans.length + 1) / 2)}</p></div>
         <Says mood={won ? 'wow' : lost ? 'worry' : 'calm'}><p role="status">{won ? line('wow', at) + ' Tu sais le faire, en vraie partie aussi.' : lost ? (g.isStalemate() ? 'Pat : le roi n’avait plus de coup. Laisse-lui une case jusqu’au bout.' : line('worry', at) + ' Ça s’est échappé. Reprends la méthode et recommence.') : d.tip}</p></Says>

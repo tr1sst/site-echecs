@@ -1,4 +1,5 @@
 import { buzz } from './sound'
+import { motif, pins, tied, type Spot } from './motif'
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Badge } from './Panneau'
@@ -55,7 +56,9 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive }: {
+export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, alive, teach }: {
+  /** À l'entraînement seulement, jamais en partie : montre le motif que crée ce coup, et ce qui retient une pièce clouée qu'on touche. `all` : aussi les clouages déjà là. */
+  teach?: { move?: Move; all?: boolean }
   /** Pièces dont on peut regarder les coups sans pouvoir les jouer : un camp, ou toutes. */
   peek?: 'w' | 'b' | 'all'; warn?: Square[]
   /** L'échiquier vivant : `prey` montre après coup ce qui était en prise, ce qui s'allume est un bon coup. `feel` : les cases risquées chauffent quand on tient une pièce. */
@@ -129,6 +132,8 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
   const ready = (q: Square) => early && men.get(q)?.color === own
   const soon = useMemo(() => (sel && ready(sel) ? reach(men, sel, g) : new Set<Square>()), [sel, men, early]) // eslint-disable-line
   const plan = (to: Square) => { setAhead([...ahead, { from: sel!, to }]); setSel(undefined); setDrag(undefined) }
+  const spots = useMemo(() => (!teach ? [] : sel ? [tied(g, sel)].filter((x) => !!x) : teach.move ? [motif(teach.move)].filter((x) => !!x) : teach.all ? pins(g) : []), [g, sel, teach?.move, !teach, teach?.all])
+  const stuck = spots.find((x) => x.name === 'Clouage')?.to
   const king = g.isCheck() ? g.findPiece({ type: 'k', color: g.turn() })[0] : undefined
   const mated = g.isCheckmate()
 
@@ -260,13 +265,14 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
         const held = drag && sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(sq)
         return (
           <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
-            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (alive?.prey?.includes(p.sq) ? ' prey' : '') + (p.sq !== king ? '' : mated ? ' mated' : sq === sel ? '' : ' tremble')}>
+            className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (alive?.prey?.includes(p.sq) ? ' prey' : '') + (p.sq === stuck && !held ? ' tied' : '') + (p.sq !== king ? '' : mated ? ' mated' : sq === sel ? '' : ' tremble')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )
       })}
       {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
       {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}
+      {spots.map((x) => <Spotlight key={fen + x.from + x.to + (sel ?? '')} x={x} xy={xy} />)}
       {badge?.cat === 'brilliant' && <div key={'eclat' + badge.sq} className="pc glow" style={place(xy(badge.sq).x, xy(badge.sq).y)} aria-hidden><i /><svg viewBox="-50 -50 100 100">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M0-24V-46" transform={`rotate(${i * 30})`} />)}</svg></div>}
       {badge && <div key={badge.sq + badge.cat} className="pc mark" style={place(xy(badge.sq).x, xy(badge.sq).y)}><Badge cat={badge.cat} /></div>}
       {promo && pp && (
@@ -285,6 +291,20 @@ export function Board({ facing, fen, last, flipped, s, onMove: move, badge, arro
 }
 
 type XY = { x: number; y: number }
+/** Un motif qui se dessine, puis s'efface : le rayon part de l'attaquant, les pièces visées sont cerclées. */
+function Spotlight({ x, xy }: { x: Spot; xy: (q: Square) => XY }) {
+  const a = xy(x.from), b = xy(x.to), c = x.then && xy(x.then), mid = (p: XY) => `${p.x + .5} ${p.y + .5}`, low = b.y < 1
+  return (
+    <div className="spot" aria-hidden>
+      <svg viewBox="0 0 8 8">
+        <path pathLength="1" d={`M${mid(a)}L${mid(b)}`} />
+        {c && <path className="on" pathLength="1" d={`M${mid(x.line ? b : a)}L${mid(c)}`} />}
+        {[b, ...(c ? [c] : [])].map((p, i) => <circle key={i} className={i ? 'second' : ''} cx={p.x + .5} cy={p.y + .5} r=".44" />)}
+      </svg>
+      <span className={low ? 'low' : ''} style={{ left: `${Math.min(84, Math.max(16, (b.x + .5) * 12.5))}%`, top: `${(low ? b.y + 1.04 : b.y - .04) * 12.5}%` }}>{x.name}</span>
+    </div>
+  )
+}
 /** Flèches et cases au clic droit pour les échiquiers à part (éditeur, casse-têtes). `reset` : tout ce qui les efface en changeant. */
 export function Marks({ reset }: { reset: unknown }) {
   const box = useRef<HTMLDivElement>(null), from = useRef<XY>(undefined), [list, setList] = useState<{ a: XY; b: XY }[]>([])
