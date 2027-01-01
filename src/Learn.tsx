@@ -325,7 +325,7 @@ function Endgame({ s, d }: { s: Settings; d: Drill }) {
   const add = (m: string | Try) => { const x = new Chess(g.fen()).move(m); noise(s, x.san); setTip(undefined); setSans([...sans, x.san]) }
   useEffect(() => { if (!turn && !over) return ask((m) => add(m)) }, [sans]) // eslint-disable-line
   useEffect(() => { if (won) finish('finale-' + d.id) }, [won]) // eslint-disable-line
-  const at = DRILLS.indexOf(d), next = DRILLS[at + 1], prof = useProf({ id: 'finale-' + d.id, title: `Finale : ${d.name}. ${d.goal === 'mat' ? 'Il faut mater.' : 'Il faut tenir la nulle.'}`, text: d.tip, fen: g.fen(), played: sans.slice(-8).join(' ') })
+  const at = DRILLS.indexOf(d), next = DRILLS[at + 1], prof = useProf({ id: 'finale-' + d.id, title: `Finale : ${d.name}. ${d.goal === 'mat' ? 'Il faut mater.' : 'Il faut tenir la nulle.'}`, text: `${d.tip} ${d.why}`, fen: g.fen(), played: sans.slice(-8).join(' ') })
   const named = prof.zones ?? (over ? undefined : zones(d.tip, me as 'w' | 'b'))
   return (
     <main className="play nobar">

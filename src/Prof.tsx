@@ -6,6 +6,7 @@ import { Engine } from './engine'
 import { player, today } from './player'
 import { hasServer } from './lock'
 import { Talk, Tinted } from './Reflet'
+import { french } from './rules'
 import { load, save } from './settings'
 
 type State = { on: boolean; member?: boolean; left?: number | null }
@@ -72,6 +73,15 @@ export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
 }
 
 type Turn = { q: string; a: string }
+const bare = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim()
+/** Si la question cite une ouverture du site, sa vraie fiche part avec : l'IA se trompe souvent sur les premiers coups. */
+async function sheet(q: string) {
+  const { OPENINGS } = await import('./openings'), words = ` ${bare(q)} `
+  return OPENINGS.filter((o) => { const n = bare(o.name).replace(/^(partie|defense|systeme|ouverture) (de )?/, ''); return words.includes(` ${n} `) }).slice(0, 2).map((o) => {
+    const moves = o.lines[0].moves.slice(0, 6).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}.`) + french(m)).join(' ')
+    return `${o.name}, pour les ${o.side === 'w' ? 'Blancs' : 'Noirs'} : ${moves}. ${o.idea}`
+  }).join(' ')
+}
 /** La page où l'on demande ce qu'on veut sur les échecs, hors de toute leçon. */
 export function Ia() {
   const [state, setState] = useState<State | 'failed'>()
@@ -87,7 +97,7 @@ export function Ia() {
   const send = (q: string) => {
     if (wait) return
     setWait(q); setError('')
-    call<{ answer: string; left: number | null }>({ action: 'ask', question: q, before: talk.slice(-2) }).then((x) => {
+    sheet(q).then((doc) => call<{ answer: string; left: number | null }>({ action: 'ask', question: q, doc, before: talk.slice(-2) })).then((x) => {
       const all = [...talk, { q, a: x.answer }].slice(-20)
       save('ia', all); setTalk(all); setState({ ...state, left: x.left })
     }, (e: Error) => setError(e.message)).finally(() => setWait(''))

@@ -47,7 +47,25 @@ export function wrong(answer: string, at: { fen: string; line?: string[]; text?:
 export function tells(answer: string, fen: string, hidden: string, text = '') {
   let m
   try { m = new Chess(fen).move(hidden) } catch { return false }
-  if (m.piece === 'p') { const r = RegExp(`(?<![A-Za-z0-9])${m.san.replace(/[+#]/g, '').replace('=', '=?').replace(/[QRBN]$/, '')}(?![0-9])`); return r.test(answer) && !r.test(text) }
+  // Un pion : nommer la case ne suffit pas (« e4 est au centre »), il faut dire de le jouer.
+  if (m.piece === 'p') { const r = RegExp(`(?:joue[rz]?|pousse[rz]?|avance[rz]?|coup|1\\.) ?(?:est |le |ton |en |à |« )*(?:pion )?(?:[a-h]2 )?(?:en |à |jusqu’?'?en )?${m.san.replace(/[+#]/g, '').replace(/=.*/, '')}(?![0-9])`, 'i'); return r.test(answer) && !r.test(text) }
   const says = (t: string) => claims(t).some((c) => c.type === m.piece && c.to === m.to) || (m.san.startsWith('O-O') && /O-O|roque/i.test(t))
   return says(answer) && !says(text)
+}
+
+/** Les coups numérotés (« 1.e4 e5 2.Cf3 », « 3…g6 ») sont rejoués depuis le début : un coup impossible est signalé. */
+export function illegal(answer: string): string[] {
+  const EN: Record<string, string> = { R: 'K', D: 'Q', T: 'R', F: 'B', C: 'N' }, out: string[] = [], M = '(?:[RDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFC])?|O-O(?:-O)?)[+#]?'
+  let line: string[] = []
+  for (const m of answer.matchAll(RegExp(`(?<![A-Za-z0-9])([1-9][0-9]?)\\.( ?\\.\\.|…)? ?(${M})(?: (${M}))?|(?<![A-Za-z0-9.])([1-9][0-9]?)… ?(${M})`, 'g'))) {
+    const black = !!m[2] || !!m[5], at = (+(m[1] ?? m[5]) - 1) * 2 + (black ? 1 : 0)
+    if (at > line.length) continue // le début manque : rien à vérifier
+    line = line.slice(0, at)
+    for (const raw of [m[3] ?? m[6], black ? undefined : m[4]]) {
+      if (!raw) continue
+      const san = raw.replace(/^[RDTFC]/, (c) => EN[c]).replace(/=([DTFC])/, (_, c) => '=' + EN[c]), g = new Chess()
+      try { line.forEach((x) => g.move(x)); g.move(san); line.push(san) } catch { out.push(`« ${raw} » est impossible après ${line.length ? 'ces premiers coups' : 'la position de départ'}`); break }
+    }
+  }
+  return out
 }
