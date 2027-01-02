@@ -13,6 +13,7 @@ import { player, visit } from './player'
 import { Toast } from './Medal'
 import { boot } from './app'
 import { useSettings } from './settings'
+import { Visite } from './Visite'
 import './style.css'
 
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
@@ -91,6 +92,7 @@ function App() {
       : at === '#tempete' ? <TempeteSolo s={s} />
       : at === '#seance' ? <Session s={s} />
       : ['#mentions', '#confidentialite', '#reglement', '#plus'].includes(at) ? <Legal key={at} page={at.slice(1) as 'mentions'} />
+      : at === '#visite' ? <Visite s={s} onDone={() => { location.hash = '#accueil' }} />
       : at === '#ia' ? <Ia />
       : at === '#bilan' ? <Bilan />
       : at === '#profil' && player() ? <Profile s={s} />

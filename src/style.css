@@ -1783,3 +1783,22 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .fil > div { scroll-margin-bottom: 160px } .fil .reponse { max-width: 620px }
 .moi { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 12px; background: light-dark(#0b5f63, #22c1b7); color: light-dark(#fff, #06201f); overflow-wrap: anywhere }
 .ask { background: light-dark(#fff, #1c2428); color: var(--text) }
+
+/* La présentation du site */
+.visite { max-width: 980px; min-height: min(760px, 100dvh); margin: 0 auto; padding: 24px; display: grid; grid-template-rows: auto 1fr auto; gap: 20px }
+.visite .passer { justify-self: end; min-height: 44px }
+.visite .scene { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 48px; align-items: center; animation: visite 320ms ease-out both }
+.visite h1 { margin: 0 0 12px; font-size: clamp(28px, 4vw, 40px); outline: none } .visite p { margin: 0; font-size: 20px; line-height: 1.45; color: var(--soft) }
+.film-visite { width: 100%; pointer-events: none }
+.duo-visite { display: flex; justify-content: center; gap: 24px; padding: 60px 0 } .duo-visite > * { width: 150px !important; height: 150px !important; border-radius: 28px !important; font-size: 64px !important } .duo-visite > :last-child { animation: double 700ms 350ms cubic-bezier(.2, .9, .3, 1.1) both }
+.plus-visite { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px } .plus-visite li { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; background: var(--fill) } .plus-visite .icon { flex: none; width: 32px; height: 32px } .plus-visite span { display: grid } .plus-visite strong { font-size: 18px } .plus-visite small { font-size: 16px; color: var(--soft) }
+.visite footer { display: flex; align-items: center; gap: 12px; padding: 0 } .visite footer ol { display: flex; gap: 8px; margin: 0 auto 0 0; padding: 0; list-style: none } .visite footer li { width: 8px; height: 8px; border-radius: 4px; background: var(--soft); opacity: .4; transition: width 200ms } .visite footer li.on { width: 24px; background: var(--accent); opacity: 1 } .visite footer button { min-width: 120px; min-height: 52px }
+@keyframes visite { from { opacity: 0; transform: translateX(24px) } }
+@keyframes double { from { opacity: 0; transform: translateX(-174px) } }
+@media (max-width: 760px) {
+  .visite { min-height: calc(100dvh - 84px); padding: 8px 20px 16px; gap: 8px }
+  .visite .scene { grid-template-columns: 1fr; gap: 20px; align-content: center } .visite p { font-size: 18px }
+  .film-visite { width: min(100%, 44dvh); margin: 0 auto } .duo-visite { padding: 32px 0 } .duo-visite > * { width: 120px !important; height: 120px !important } .visite footer button { min-width: 104px }
+}
+@media (prefers-reduced-motion: reduce) { .visite .scene, .duo-visite > :last-child { animation: none } }
+.duo-visite .avatar img[src^='/pieces'] { object-fit: contain; padding: 16% }

@@ -79,7 +79,7 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           {hasServer && <Plan until={until} />}
           {hasServer && <Account />}
           <Keep />
-          <p className="row small"><a className="soft" href="#mentions">Mentions légales</a><a className="soft" href="#confidentialite">Confidentialité</a></p>
+          <p className="row small"><a className="soft" href="#visite">Revoir la présentation</a><a className="soft" href="#mentions">Mentions légales</a><a className="soft" href="#confidentialite">Confidentialité</a></p>
         </>}
         {part === 'rappels' && <Reminders />}
         {part === 'echiquier' && <>

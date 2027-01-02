@@ -19,6 +19,7 @@ import { played, rates, recents } from './rythme'
 import { Icon, type IconName } from './Icon'
 import { load, save, type Settings } from './settings'
 import { plan } from './Seance'
+import { Visite } from './Visite'
 
 export const Way = ({ href, k, dark, title, sub, onClick }: { href: string; k: string; dark?: boolean; title: string; sub: ReactNode; onClick?: () => void }) => (
   <a className="way" href={href} onClick={onClick}><Cell k={k} dark={dark} /><span><strong>{title}</strong><small>{sub}</small></span></a>
@@ -84,9 +85,12 @@ function Start({ s }: { s: Settings }) {
 }
 
 export function Home({ s }: { s: Settings }) {
-  const [first, setFirst] = useState(!player()), [hello, setHello] = useState(!signedIn()), who = useMe()
+  const [first, setFirst] = useState(!player()), [hello, setHello] = useState(!signedIn()), who = useMe(), [tour, setTour] = useState(() => load('visite', false))
+  // Vue une fois : quitter la présentation en route, c'est la passer.
+  useEffect(() => { if (tour && !first) save('visite', false) }, [tour, first])
   if (first && hello) return <Landing s={s} onStart={() => { setHello(false); scrollTo(0, 0) }} />
-  if (first) return <First onDone={() => setFirst(false)} />
+  if (first) return <First onDone={() => { setFirst(false); setTour(true) }} />
+  if (tour) return <Visite s={s} onDone={() => { setTour(false); scrollTo(0, 0) }} />
   const later = due().length
   return (
     <main className="home">
@@ -125,7 +129,7 @@ function First({ onDone }: { onDone: () => void }) {
       <p>C’est un point de départ. Tes premières parties en ligne le corrigent très vite.</p>
       {hasServer && !signedIn() && <p><a href="#en-ligne">J’ai déjà un compte</a></p>}
       <div className="ways">{STARTS.map((x, i) => (
-        <button key={x.elo} className="way" onClick={() => { enter(x.elo); if (x.novice) setNovice(true); else onDone() }}><Cell k={'w' + x.piece} dark={i % 2 > 0} /><span><strong>{x.name.replace(/^\d+ : j/, 'J')}</strong><small>{/^\d/.test(x.name) ? `${x.elo} Elo` : `On part de ${x.elo} Elo`}</small></span></button>
+        <button key={x.elo} className="way" onClick={() => { enter(x.elo); save('visite', true); if (x.novice) setNovice(true); else onDone() }}><Cell k={'w' + x.piece} dark={i % 2 > 0} /><span><strong>{x.name.replace(/^\d+ : j/, 'J')}</strong><small>{/^\d/.test(x.name) ? `${x.elo} Elo` : `On part de ${x.elo} Elo`}</small></span></button>
       ))}</div>
     </main>
   )
