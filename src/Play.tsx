@@ -31,7 +31,7 @@ import { Icon } from './Icon'
 import { OPENINGS } from './openings'
 import { Free } from './Free'
 import { answer, type Taste } from './rival'
-import { clue, reason } from './facts'
+import { clue, reason, safer } from './facts'
 import { eloOf, level, LOW, MAX, MIN, negate, options, win, type Line } from './levels'
 import { named, openings, print, type Book } from './names'
 import { mirror, note, playedToday, player, settleGame, settleMirror, stumble } from './player'
@@ -312,7 +312,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
     return engine('judge').ask({ fen: shownFen, moves: [], go: 'depth 14 movetime 400', options: ['setoption name MultiPV value 2'], info: (l) => l.depth >= 8 && setStream({ fen: shownFen, pv: l.pv, score: at.turn() === 'b' ? negate(l.score) : l.score }), done: () => {} })
   }, [shownFen, target]) // eslint-disable-line
   const free = !!game && !review && !game.rated, asking = vs && free && turn === game.me && !(live && (st.over || thinking))
-  const tip = asking && hints ? notes[keys[ply]]?.[0].move : undefined
+  const tip = asking && hints ? safer(notes[keys[ply]], fen)?.move : undefined
   const why = useMemo(() => (seen?.verdict && isError(seen.verdict.cat) && notes[keys[mineAt - 1]] && notes[keys[mineAt]] ? explain(seen.move, notes[keys[mineAt - 1]], notes[keys[mineAt]], seen.verdict) : undefined), [seen?.verdict]) // eslint-disable-line
   const facing = vs && !review && !st.over
   /** L'échiquier vivant, seulement contre ton double : jamais contre l'ordinateur, en partie classée ni en ligne. */
@@ -372,7 +372,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
       if (ia.busy) return
       if (g.turn() !== game.me) return tell('Une seconde, je joue. Repose-moi ta question juste après.')
       setTold(undefined); setShown(undefined); up({ helped: true })
-      return ia.ask(text, { game: game.id ?? 0, n: sans.length, fen: g.fen(), played: sans.slice(-12).join(' '), me: game.me, best: notes[keys[sans.length]]?.[0] })
+      return ia.ask(text, { game: game.id ?? 0, n: sans.length, fen: g.fen(), played: sans.slice(-12).join(' '), me: game.me, best: safer(notes[keys[sans.length]], g.fen()) })
     }
     ia.clear()
     if (!w) return tell(ia.spent ? `Ta question du jour à l’IA est déjà posée. ${LOST.replace('Là, je ne te suis pas. ', '')}` : LOST)
@@ -396,7 +396,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
     if (w.ask === 'draw') { if (!thinking) setOffer({ n: sans.length }); return }
     if (w.ask === 'undo') return undo()
     if (w.ask === 'hint') { if (asking || !thinking) { setHint({ key: fen, n: Math.max(1, hints) }); setTold(undefined); up({ helped: true }) } return }
-    const here = notes[keys[sans.length]]?.[0], mine = here && (g.turn() === game.me ? here.score : negate(here.score))
+    const here = safer(notes[keys[sans.length]], g.fen()), mine = here && (g.turn() === game.me ? here.score : negate(here.score))
     if (!mine) return tell('Laisse-moi une seconde pour regarder, et redemande-moi.')
     up({ helped: true })
     if (w.ask === 'edge') { const cp = 'mate' in mine ? mine.mate * 9999 : mine.cp, a = Math.abs(cp); return tell(a < 50 ? 'C’est équilibré. Tout reste à jouer.' : `${cp > 0 ? 'Tu es' : 'Je suis'} ${a < 150 ? 'un peu mieux' : a < 400 ? 'nettement mieux' : 'en position de gagner'}.`) }

@@ -1,5 +1,6 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { french } from './rules'
+import type { Line } from './levels'
 
 export const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
 const NAME: Record<PieceSymbol, [string, boolean]> = { p: ['pion', false], n: ['cavalier', false], b: ['fou', false], r: ['tour', true], q: ['dame', true], k: ['roi', false] }
@@ -287,6 +288,20 @@ export function reason(m: Move, next: Move | undefined, me: Color): string {
   if (m.san.endsWith('#')) return `${d} Le roi ne peut ni fuir, ni bloquer, ni prendre la pièce qui l’attaque.`
   const n = forced.moves().length
   const why = n === 1 ? ' L’adversaire n’a qu’une seule réponse possible.' : forced.isCheck() && n < 4 ? ` L’adversaire n’a que ${n} réponses.` : ''
+  if (opens(m) && m.captured === undefined) return `${d} Attention, il ouvre un peu ton roi : ici ça tient, mais surveille les attaques de ce côté.`
   const idea = !/Ce coup/.test(d) && purpose(m) ? ` L’idée : ${purpose(m)}.` : ''
   return d + idea + why + (next && !why && m.captured === undefined && !idea && !/Ce coup/.test(d) ? ' C’est un coup de préparation : regarde ce qu’il menace au coup suivant.' : '')
+}
+/** Ce coup avance loin un pion qui protège le roi roqué, alors que la dame adverse est encore là. */
+export function opens(m: Move): boolean {
+  if (m.piece !== 'p' || (m.color === 'w' ? +m.to[1] : 9 - +m.to[1]) < 4) return false
+  const all = new Chess(m.before).board().flat(), king = all.find((p) => p?.type === 'k' && p.color === m.color)!.square
+  const file = (s: string) => s.charCodeAt(0) - 97, side = file(king)
+  return king[1] === (m.color === 'w' ? '1' : '8') && side !== 3 && side !== 4 && Math.abs(file(m.from) - side) < 2 && all.some((p) => p?.type === 'q' && p.color !== m.color)
+}
+/** Le coup à conseiller : à force presque égale, celui qui garde le roi à l'abri plutôt que celui qui l'ouvre. */
+export function safer(lines: Line[] | undefined, fen: string): Line | undefined {
+  const [a, b] = lines ?? []
+  if (!a || !b || !a.move || !b.move || !('cp' in a.score) || !('cp' in b.score) || a.score.cp - b.score.cp > 30) return a
+  return opens(new Chess(fen).move(a.move)) && !opens(new Chess(fen).move(b.move)) ? b : a
 }

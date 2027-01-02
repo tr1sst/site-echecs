@@ -126,7 +126,10 @@ function advice(fen: string, b: Record<string, unknown>) {
   const me = fen.split(' ')[1] === 'w' ? 'les Blancs' : 'les Noirs', foe = me === 'les Blancs' ? 'les Noirs' : 'les Blancs'
   const mate = Number(b.mate), best = (mate || n) > 0 ? me : foe
   const say = mate ? `${best} ont un mat forcé en ${Math.abs(mate)}` : Math.abs(n) < 60 ? 'position à peu près égale' : `${best} sont ${Math.abs(n) < 200 ? 'un peu mieux' : 'gagnants'}`
-  return { line, say: `\nStockfish : ${say}. Meilleure suite, coup par coup : ${effects(fen, line)}` }
+  // Un pion du roque poussé loin : le joueur doit le savoir, sinon le conseil paraît absurde.
+  const x = new Chess(fen).move(line[0]), king = new Chess(fen).board().flat().find((p) => p?.type === 'k' && p.color === x.color)!.square, file = (s: string) => s.charCodeAt(0) - 97
+  const bare = x.piece === 'p' && (x.color === 'w' ? +x.to[1] : 9 - +x.to[1]) > 3 && king[1] === (x.color === 'w' ? '1' : '8') && !'de'.includes(king[0]) && Math.abs(file(x.from) - file(king)) < 2
+  return { line, say: `\nStockfish : ${say}. Meilleure suite, coup par coup : ${effects(fen, line)}${bare ? `. Attention : ${french(line[0])} ouvre un peu le roi du joueur, dis-le honnêtement si tu en parles` : ''}` }
 }
 
 async function answer(me: string, b: Record<string, unknown>) {
