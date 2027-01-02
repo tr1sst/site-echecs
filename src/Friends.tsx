@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Avatar } from './Avatar'
-import { played } from './rythme'
-import { ask, friendAdd, friendRemove, friends, server, watch, type Friend } from './server'
+import { friendAdd, friendRemove, friends, server, watch, type Friend } from './server'
 
 const STATE = { online: 'En ligne', playing: 'En partie', offline: 'Hors ligne', sent: '', received: '' }
 const GROUPS: [Friend['state'], string][] = [['received', 'Demandes reçues'], ['online', 'En ligne'], ['playing', 'En partie'], ['offline', 'Hors ligne'], ['sent', 'Demandes envoyées']]
 const bare = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-/** Tous les amis, rangés par état. `settings` : la partie proposée quand on défie quelqu'un. */
-export function Friends({ pace, onGame, settings }: { pace: { base: number; inc: number; rated: boolean; color: string; mode: string }; onGame: (id: string) => void; settings: ReactNode }) {
+/** Tous les amis, rangés par état. Le défi se règle sur sa propre page. */
+export function Friends() {
   const [list, setList] = useState<Friend[]>(), [failed, setFailed] = useState(false), [faces, setFaces] = useState<Record<string, string | null>>({}), [live, setLive] = useState<Record<string, string>>({})
   const [pseudo, setPseudo] = useState(''), [find, setFind] = useState(''), [note, setNote] = useState(''), [sure, setSure] = useState('')
   const read = useCallback(() => friends().then((l) => { setList(l); setFailed(false) }, () => setFailed(true)), [])
@@ -25,7 +24,7 @@ export function Friends({ pace, onGame, settings }: { pace: { base: number; inc:
       <form onSubmit={add}><label className="field">Ajouter un ami par son pseudo<span className="row"><input value={pseudo} maxLength={16} required autoCapitalize="none" autoComplete="off" onChange={(e) => setPseudo(e.target.value)} /><button className="main">Ajouter</button></span></label></form>
       {note && <p role="status">{note}</p>}
       {failed && <p role="alert">Pas de réponse du serveur. Nouvel essai dans quelques secondes…</p>}
-      {!list ? !failed && <p className="soft">Chargement…</p> : !list.length ? <p className="soft">Tu n’as pas encore d’ami ici. Ajoute quelqu’un par son pseudo, ou envoie-lui un lien d’invitation.</p> : <>
+      {!list ? !failed && <p className="soft">Chargement…</p> : !list.length ? <p className="soft">Tu n’as pas encore d’ami ici. Ajoute quelqu’un par son pseudo, ou <a href="#defier=lien">envoie-lui un lien</a> pour jouer tout de suite.</p> : <>
         {pals > 7 && <label className="field">Chercher parmi tes {pals} amis<input type="search" value={find} onChange={(e) => setFind(e.target.value)} /></label>}
         {!seen.length && <p className="soft">Aucun ami ne porte ce nom.</p>}
         {GROUPS.map(([state, name]) => { const l = seen.filter((f) => f.state === state); return l.length > 0 && (
@@ -36,7 +35,7 @@ export function Friends({ pace, onGame, settings }: { pace: { base: number; inc:
                 <span><strong>{f.pseudo}</strong> <img className="flag" src={`/flags/${f.country}.svg`} alt="" /><small className={f.state}>{f.elo} Elo{f.state !== 'received' && f.state !== 'sent' && `, ${STATE[f.state].toLowerCase()}`}</small></span>
                 {f.state === 'received' ? <><button className="main" onClick={() => act(friendAdd(f.pseudo), `${f.pseudo} est maintenant ton ami.`)}>Accepter</button><button onClick={() => act(friendRemove(f.id))}>Refuser</button></>
                   : f.state === 'sent' ? <button onClick={() => act(friendRemove(f.id))}>Annuler</button> : <>
-                    {f.state === 'online' && <button className="main" onClick={() => ask('challenge', { friend: f.id, ...pace }).then((r) => { played(pace); onGame(r.id!) }, (e) => setNote(e.message))}>Défier</button>}
+                    {f.state !== 'playing' && <a className={'button' + (f.state === 'online' ? ' main' : '')} href={`#defier=${f.id}`}>Défier</a>}
                     {f.state === 'playing' && live[f.pseudo] && <a className="button" href={`#regarder=${live[f.pseudo]}`}>Regarder</a>}
                     <button className="quiet" aria-label={`Retirer ${f.pseudo}`} title="Retirer" onBlur={() => setSure('')} onClick={() => (sure === f.id ? act(friendRemove(f.id)) : setSure(f.id))}>{sure === f.id ? 'Retirer ?' : '×'}</button>
                   </>}
@@ -44,7 +43,6 @@ export function Friends({ pace, onGame, settings }: { pace: { base: number; inc:
             ))}</ul>
           </section>) })}
       </>}
-      {settings}
     </>
   )
 }

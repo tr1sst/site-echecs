@@ -375,7 +375,8 @@ begin
       lateral (select case when p_mode = 'tele' then p.tele_elo else p.elo end as elo) e
     where q.id <> me and q.game is null and q.base = p_base and q.inc = p_inc and q.rated = p_rated and q.mode = p_mode
       and not public.apart(me, q.id)
-      and abs(e.elo - my_elo) <= 100 + 20 * extract(epoch from now() - least(q.since, mine.since))
+      -- Le plus proche d'abord. Peu de monde : on accepte vite un grand écart, plutôt que de laisser deux joueurs attendre chacun de leur côté.
+      and abs(e.elo - my_elo) <= 400 + 300 * extract(epoch from now() - least(q.since, mine.since))
     order by abs(e.elo - my_elo), q.since limit 1;
   if other is null then return null; end if;
   g := public.new_game(me, other, p_base, p_inc, true, p_rated, p_mode);
@@ -685,7 +686,7 @@ declare host uuid := coalesce(old.white, old.black); who text; turn uuid;
 begin
   if new.status = 'waiting' and new.invited is not null and old.invited is null then
     select pseudo into who from public.profiles where id = host;
-    perform public.remind(jsonb_build_object('player', new.invited, 'title', who || ' te défie', 'body', case when new.days is null then 'Le défi reste ouvert deux minutes.' else 'Une partie lente : tu as le temps de répondre.' end, 'url', case when new.days is null then '/#invitation=' || new.id else '/#lentes' end, 'tag', case when new.days is null then 'defi' else 'lente' end));
+    perform public.remind(jsonb_build_object('player', new.invited, 'title', who || ' te défie', 'body', case when new.days is null then 'Le défi reste ouvert cinq minutes.' else 'Une partie lente : tu as le temps de répondre.' end, 'url', case when new.days is null then '/#invitation=' || new.id else '/#lentes' end, 'tag', case when new.days is null then 'defi' else 'lente' end));
   elsif old.status = 'waiting' and new.status = 'active' and host is not null then
     select pseudo into who from public.profiles where id = case when new.white = host then new.black else new.white end;
     perform public.remind(jsonb_build_object('player', host, 'title', who || ' a rejoint ta partie', 'body', case when new.white = host then 'À toi de jouer !' else 'La partie commence.' end, 'url', case when new.days is null then '/#en-ligne' else '/#lentes=' || new.id end, 'tag', case when new.days is null then 'defi' else 'lente' end));

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Duel } from './Duel'
 import { cadence } from './games'
 import { AllPowers, GAMES, How, type Kind } from './Jeux'
 import { AllStorms } from './Orage'
@@ -14,10 +13,11 @@ export function Salon({ kind, quick, onQuick, onGame }: { kind: Kind; quick?: bo
   useEffect(() => {
     if (!seeking) return
     let on = true, t = 0
+    const from = Date.now()
     played(time)
     const poll = async () => {
       try { const { id } = await ask('seek', { mode: kind, ...time }); if (id) return on ? go.current(id) : undefined; if (on) setNote('') } catch (e) { if (on) setNote((e as Error).message) }
-      if (on) t = window.setTimeout(poll, 2500)
+      if (on) t = window.setTimeout(poll, Date.now() - from < 20_000 ? 1200 : 2500)
     }
     void poll()
     return () => { on = false; clearTimeout(t); void ask('unseek').catch(() => {}) }
@@ -37,8 +37,7 @@ export function Salon({ kind, quick, onQuick, onGame }: { kind: Kind; quick?: bo
       <p className="soft">{G.lead} Rien n’est classé, ton Elo ne bouge pas.</p>
       <TimePick value={time} onPick={(p) => setTime(p!)} />
       <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>
-      <div className="row">{alone}</div>
-      <Duel kind={kind} time={time} onGame={onGame} />
+      <div className="row"><a className="button" href={`#defier=${kind}`} onClick={() => played(time)}>Affronter un ami</a>{alone}</div>
       <details className="rules"><summary>Comment on joue</summary><How kind={kind} /></details>
       {kind === 'pouvoirs' && <AllPowers />}{kind === 'tempete' && <AllStorms />}
     </section>

@@ -41,12 +41,13 @@ import { record, type Judged } from './progress'
 import { favourites } from './preferees'
 import { french, replay, status } from './rules'
 import { aims, fates, offers, pickSnare, ready, scores, settle, snares, type Snare, type Trap } from './pieges'
-import { load, save, type Settings } from './settings'
+import { hasPlus, load, save, type Settings } from './settings'
 import { play } from './sound'
 
 const near = (n: number) => Math.max(MIN, Math.min(MAX, Math.round(n / 50) * 50))
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 /** `level` : Elo de l'ordinateur. Absent : partie à deux sur le même écran. */
+type Veil = 'jetons' | 'vide'
 type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id?: number; time?: Pace; lost?: 'w' | 'b'; quit?: boolean; drawn?: boolean
   /** Classée : l'Elo change, et rien n'aide. */
   rated?: boolean
@@ -58,6 +59,8 @@ type Game = { level?: number; me: 'w' | 'b'; flip: boolean; helped?: boolean; id
   when?: When
   /** Contre l'ordinateur, à un Elo choisi. Absent : contre ton double. */
   bot?: boolean
+  /** À l'aveugle, pour s'entraîner à voir l'échiquier de tête (InCheck Plus). */
+  veil?: Veil
   /** Le téléphone est posé à plat entre les deux joueurs. */
   table?: boolean }
 type Notes = Record<string, Line[]>
@@ -91,7 +94,8 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
   const st = review ? { over: true, text: review.result } : game?.drawn ? { over: true, text: 'Nulle par accord.' } : game?.quit && game.lost ? { over: true, text: game.level !== undefined ? 'Tu as abandonné.' : `Les ${game.lost === 'w' ? 'Blancs' : 'Noirs'} ont abandonné.` } : game?.lost ? { over: true, text: bare ? 'Temps écoulé, mais il ne reste qu’un roi : partie nulle.' : `Temps écoulé. Les ${game.lost === 'w' ? 'Noirs' : 'Blancs'} ont gagné.` } : status(g)
   /** Suite essayée par le joueur, à côté de la partie. */
   const [trial, setTrial] = useState<{ fen: string; first?: { from: Square; to: Square; promotion?: string } }>()
-  const who = game?.bot ? BOT : DOUBLE, they = game?.bot ? 'L’ordinateur' : DOUBLE, self = useMe(), [more, setMore] = useState(false)
+  const who = game?.bot ? BOT : DOUBLE, they = game?.bot ? 'L’ordinateur' : DOUBLE, self = useMe(), [more, setMore] = useState(false), [peep, setPeep] = useState(false)
+  useEffect(() => { if (peep) { const t = setTimeout(() => setPeep(false), 2000); return () => clearTimeout(t) } }, [peep])
   /** Nulle proposée à ton double : à quel coup, puis ce qu'il en dit. */
   const [offer, setOffer] = useState<{ n: number; no?: string }>()
   const time = useClocks(game?.id ?? 0, review ? undefined : game?.time, sans.length, !st.over, (lost) => game && setGame({ ...game, lost }))
@@ -418,7 +422,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
           why={game.quit ? 'Par abandon' : game.lost ? 'Au temps' : g.isCheckmate() ? 'Par échec et mat' : st.text} won={bare || g.isDraw() ? undefined : (game.lost ?? g.turn()) !== game.me}
           elo={vs && game.rated ? player()?.elo : undefined} delta={vs && player()?.last === game.id ? player()?.delta : undefined}
           all={s.coach ? judged : []} total={s.coach ? sans.length : 0} me={vs ? game.me : undefined} s={s} flipped={flipped} share={{ sans, foe: vs ? `${game.bot ? 'l’ordinateur' : 'mon double'}, ${eloOf(game.level!)} Elo` : undefined }} onReview={s.coach ? () => setClosed(game.id) : undefined} onClose={() => setClosed(game.id)}>
-          <button onClick={() => { const when = game.when && !left('double') ? undefined : game.when; if (when) spend('double', String(Date.now())); cut(0); setNotes({}); setGame({ ...game, when, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, traps: undefined, aim: vs && !game.bot && !(game.time && game.time.base < 300) ? aims(twin(when), s.living) : undefined, id: Date.now(), level: vs && !game.bot ? near(twin(when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
+          <button onClick={() => { const when = game.when && !left('double') ? undefined : game.when; if (when) spend('double', String(Date.now())); cut(0); setNotes({}); setGame({ ...game, when, helped: false, lost: undefined, quit: undefined, drawn: undefined, want: undefined, traps: undefined, time: vs ? undefined : game.time, aim: vs && !game.bot ? aims(twin(when), s.living) : undefined, id: Date.now(), level: vs && !game.bot ? near(twin(when).elo) : game.level, me: vs ? (game.me === 'w' ? 'b' : 'w') : game.me }) }}>Revanche</button>
           <button onClick={() => { cut(0); setGame(null) }}>Nouvelle partie</button>
         </End>
       )
@@ -441,7 +445,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
             last={shown!.step ? track.moves[shown!.step - 1] : shown!.track === 'punish' ? moves[mineAt - 1] : undefined}
             arrow={next && { from: next.from, to: next.to, bad: shown!.track === 'punish' && shown!.step % 2 === 0 }} />
         ) : (
-          <Board fen={fen} last={last} flipped={flipped} s={s} own={facing && live ? game.me : undefined}
+          <Board veil={st.over || peep || !live ? undefined : game.veil} fen={fen} last={last} flipped={flipped} s={s} own={facing && live ? game.me : undefined}
             onMove={review ? undefined : live ? (!st.over && !thinking ? add : undefined) : free && (!vs || turn === game.me) ? branch : undefined} peek="all"
             alive={living ? { glow: shine, feel: true } : undefined} zones={lit}
             hint={tip && hints > 1 ? (tip.slice(0, 2) as Square) : undefined}
@@ -521,6 +525,7 @@ export function Play({ s, set, review, onClose, extra, two, pick, bot }: { bot?:
             onDraw={vs ? (live && !thinking && !asked ? () => { setTold(undefined); setShown(undefined); setOffer({ n: sans.length }) } : undefined) : () => { setPly(sans.length); setGame({ ...game, drawn: true }) }}
             onHint={vs && free ? () => { setTold(undefined); if (!ia.busy) ia.clear(); setShown(undefined); setHint({ key: fen, n: hints + 1 }); setOffer(undefined); setGame({ ...game, helped: true }) } : undefined} hints={hints} busy={!asking}
             onBack={free && ply > (vs && game.me === 'b' ? 1 : 0) ? undo : undefined}>
+            {game.veil && <button aria-pressed={peep} onClick={() => setPeep(true)}><Icon name="eye" />Jeter un œil</button>}
             {ply < sans.length && <button className="phone" onClick={() => setPly(ply + 1)}><Icon name="redo" />Avancer</button>}
             <button className="phone" aria-expanded={more} onClick={() => setMore(true)}><Icon name="more" />Plus</button>
           </Tools>}
@@ -559,21 +564,21 @@ function Setup({ bot, coach, set, two, resume, onStart }: { bot?: boolean; coach
       <a href="#double">Plutôt contre ton double</a>
     </div>
   )
-  if (bot) return <Machine resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} onStart={(elo) => {
-    save('couleur', me); save('cadence', time ?? null); noted(time); save('ordinateur', elo)
-    onStart({ time, rated: false, level: elo, bot: true, me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
+  if (bot) return <Machine resume={resume} me={me} setMe={setMe} onStart={(elo, veil) => {
+    save('couleur', me); save('ordinateur', elo)
+    onStart({ veil, rated: false, level: elo, bot: true, me: me === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : me, flip: false, id: Date.now() })
   }} />
-  return <Mirror living={load<Partial<Settings>>('reglages', {}).living ?? true} resume={resume} me={me} setMe={setMe} time={time} setTime={setTime} goal={coach} onStart={(elo, when, aim) => {
+  return <Mirror living={load<Partial<Settings>>('reglages', {}).living ?? true} resume={resume} me={me} setMe={setMe} goal={coach} onStart={(elo, when, aim) => {
     // Une ouverture demandée pendant la partie d'avant est gardée pour celle-ci.
     const wish = understand(load('souhait', '')), c = wish?.color ?? me
-    save('souhait', ''); save('couleur', me); save('cadence', time ?? null); noted(time)
+    save('souhait', ''); save('couleur', me)
     if (when) spend('double', String(Date.now()))
-    onStart({ time, rated: false, level: elo, when, aim: time && time.base < 300 ? undefined : aim, want: wish?.open, me: c === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c, flip: false, id: Date.now() })
+    onStart({ rated: false, level: elo, when, aim, want: wish?.open, me: c === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : c, flip: false, id: Date.now() })
   }} />
 }
 
 /** Avant une partie contre ton double : ce qu'il sait déjà de toi, et à quel point il te ressemble. */
-function Mirror({ living, resume, me, setMe, time, setTime, goal, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; time?: Pace; setTime: (p?: Pace) => void; goal: boolean; onStart: (elo: number, when?: When, aim?: Cause[]) => void; living: boolean }) {
+function Mirror({ living, resume, me, setMe, goal, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; goal: boolean; onStart: (elo: number, when?: When, aim?: Cause[]) => void; living: boolean }) {
   const ago = useMemo(monthAgo, []), [when, setWhen] = useState<When>(), t = useMemo(() => twin(when), [when]), [book, setBook] = useState<Book>()
   useEffect(() => { let on = true; void openings().then((b) => on && setBook(b)); return () => { on = false } }, [])
   const list = book ? (['w', 'b'] as const).flatMap((c) => favourites(book, t.games.map((g) => ({ review: g })), c).slice(0, 1).map(([name]) => ({ c, name }))) : []
@@ -604,7 +609,6 @@ function Mirror({ living, resume, me, setMe, time, setTime, goal, onStart }: { r
           <legend>Ta couleur</legend>
           <div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}</div>
         </fieldset>
-        <TimePick free value={time} onPick={setTime} />
         <button className="main big" onClick={() => onStart(near(t.elo), when, aim)}>{resume ? 'Nouvelle partie' : 'Jouer contre ton double'}</button>
         {goal && <Goal />}
       </section>
@@ -615,8 +619,8 @@ function Mirror({ living, resume, me, setMe, time, setTime, goal, onStart }: { r
 /** À quoi s'attendre selon l'Elo choisi. */
 const FORCE: [number, string][] = [[300, 'Il découvre le jeu et joue souvent au hasard.'], [700, 'Un débutant : il laisse régulièrement des pièces en prise.'], [1100, 'Un joueur occasionnel : il prend ce que tu lui laisses.'], [1500, 'Un joueur régulier : il fait peu de cadeaux.'], [2000, 'Un bon joueur de club : chaque erreur se paie.'], [2500, 'Un niveau de maître : il ne te laissera presque rien.'], [3000, 'Plus fort que presque tous les humains.'], [3001, 'Sa pleine puissance. Aucun humain ne joue à ce niveau.']]
 /** Avant une partie contre l'ordinateur : sa force, de 100 à 3000 Elo. */
-function Machine({ resume, me, setMe, time, setTime, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; time?: Pace; setTime: (p?: Pace) => void; onStart: (elo: number) => void }) {
-  const own = near(mirror()), [elo, setElo] = useState(() => Math.max(LOW, Math.min(MAX, load('ordinateur', own))))
+function Machine({ resume, me, setMe, onStart }: { resume?: () => void; me: 'w' | 'b' | '?'; setMe: (c: 'w' | 'b' | '?') => void; onStart: (elo: number, veil?: Veil) => void }) {
+  const [veil, setVeil] = useState<Veil>(), plus = hasPlus(), own = near(mirror()), [elo, setElo] = useState(() => Math.max(LOW, Math.min(MAX, load('ordinateur', own))))
   return (
     <div className="setup wide">
       <section className="stage twin">
@@ -638,8 +642,12 @@ function Machine({ resume, me, setMe, time, setTime, onStart }: { resume?: () =>
           <legend>Ta couleur</legend>
           <div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={me === v} onClick={() => setMe(v)}>{n}</button>)}</div>
         </fieldset>
-        <TimePick free value={time} onPick={setTime} />
-        <button className="main big" onClick={() => onStart(elo)}>{resume ? 'Nouvelle partie' : 'Jouer contre l’ordinateur'}</button>
+        <fieldset>
+          <legend>À l’aveugle <small className="dore">Plus</small></legend>
+          <div className="row three">{([[undefined, 'Non'], ['jetons', 'Jetons'], ['vide', 'Invisible']] as const).map(([v, n]) => <button key={n} disabled={!plus && !!v} aria-pressed={veil === v} onClick={() => setVeil(v)}>{n}</button>)}</div>
+          <p className="soft small">{veil === 'jetons' ? 'Toutes les pièces se ressemblent : à toi de te souvenir de qui est qui.' : veil ? 'L’échiquier paraît vide. Tu gardes un bouton pour jeter un œil.' : plus ? 'L’exercice des grands joueurs pour mieux calculer de tête.' : <>L’exercice des grands joueurs pour mieux calculer de tête, avec <a href="#plus">InCheck Plus</a>.</>}</p>
+        </fieldset>
+        <button className="main big" onClick={() => onStart(elo, veil)}>{resume ? 'Nouvelle partie' : 'Jouer contre l’ordinateur'}</button>
         <p className="soft small">L’Elo est une estimation. Ces parties ne changent pas le niveau de ton double.</p>
       </section>
     </div>

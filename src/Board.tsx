@@ -57,9 +57,11 @@ export function reach(men: Map<Square, { type: PieceSymbol; color: Color }>, fro
 
 const PROMO: [PieceSymbol, string][] = [['q', 'Dame'], ['n', 'Cavalier'], ['r', 'Tour'], ['b', 'Fou']]
 
-export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove: move, badge, arrow, hint, peek, warn, own, hold = 0, alive, teach, zones }: {
+export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove: move, veil, badge, arrow, hint, peek, warn, own, hold = 0, alive, teach, zones }: {
   /** Le jeu des pouvoirs : les seuls coups permis, les cases à toucher pour un pouvoir, et les pièces gelées ou protégées. */
   only?: Move[]; aim?: { at: Square[]; done: Square[]; onPick: (q: Square) => void }; wards?: { sq: Square; kind: 'gel' | 'garde' }[]
+  /** À l'aveugle : toutes les pièces deviennent des jetons, ou disparaissent. */
+  veil?: 'jetons' | 'vide'
   /** Les cases dont parle le texte d'à côté, chacune avec sa couleur. */
   zones?: Zone[]
   /** À l'entraînement seulement, jamais en partie : montre le motif que crée ce coup, et ce qui retient une pièce clouée qu'on touche. `all` : aussi les clouages déjà là. */
@@ -241,7 +243,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
   const hover = drag?.over
 
   return (
-    <div className={'board ' + s.mat + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (aim ? ' live aiming' : onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove || aim ? 0 : undefined} role="group"
+    <div className={'board ' + s.mat + (veil ? ' voile ' + veil : '') + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (aim ? ' live aiming' : onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove || aim ? 0 : undefined} role="group"
       aria-label={onMove || aim ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
       style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
       onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}
@@ -286,12 +288,13 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
         if (!sq) return null
         const held = drag && sq === sel, { x, y } = held ? { x: pos.current.x - 0.5, y: pos.current.y - 0.5 } : xy(sq)
         return (
-          <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)}
+          <div key={p.id} ref={held ? heldEl : undefined} style={place(x, y)} data-c={veil && p.k[0]}
             className={'pc' + (held ? ' held' : p.sq === snap || sq !== p.sq ? ' snap' : '') + (p.sq === last?.to ? ' top' : '') + (sq === sel ? ' lift' : '') + (alive?.prey?.includes(p.sq) ? ' prey' : '') + (p.sq === stuck && !held ? ' tied' : '') + (p.sq !== king ? '' : mated ? ' mated' : sq === sel ? '' : ' tremble')}>
             <img src={src(p.k)} alt="" draggable={false} />
           </div>
         )
       })}
+      {s.effect !== 'aucun' && s.speed > 0 && !veil && last && seen.ghosts.length > 0 && <div key={'fx' + fen} className={'pc fx ' + s.effect} style={place(xy(last.to).x, xy(last.to).y)} aria-hidden>{s.effect === 'onde' ? <><i /><i /></> : <svg viewBox="-50 -50 100 100">{Array.from({ length: 14 }, (_, i) => <circle key={i} r={i % 3 ? 4 : 6} style={{ '--a': `${i * 25.7}deg`, '--r': `${46 + (i % 4) * 12}px` } as CSSProperties} />)}</svg>}</div>}
       {wards?.map((w) => <div key={w.kind} className={'pc ward ' + w.kind} style={place(xy(w.sq).x, xy(w.sq).y)} aria-hidden />)}
       {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
       {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}

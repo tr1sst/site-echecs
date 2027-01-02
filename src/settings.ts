@@ -19,7 +19,7 @@ export const PIECES = [
 const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
   light: BOARDS.InCheck[0], dark: BOARDS.InCheck[1],
-  mat: 'uni', skin: 'InCheck',
+  mat: 'uni', skin: 'InCheck', effect: 'aucun',
   pieces: 'lisse', coords: true, sound: true, buzz: true, speed: 170,
   bar: 'five' as 'five' | 'classic' | 'off', barSide: 'w' as 'w' | 'b',
   coach: true, living: true,
@@ -29,7 +29,11 @@ export type Settings = typeof DEFAULTS
 /** Matières du plateau. Les noms servent aussi de classes dans le style. */
 export const MATS: [string, string][] = [['uni', 'Uni'], ['bois', 'Bois'], ['marbre', 'Marbre'], ['papier', 'Papier'], ['relief', 'Relief'], ['trait', 'Quadrillé']]
 /** Matières offertes avec InCheck Plus. Sans lui, le plateau redevient uni. */
-export const FINE: [string, string][] = [['feuille', 'Feuille d’or'], ['nacre', 'Nacre']]
+export const FINE: [string, string][] = [['feuille', 'Feuille d’or'], ['nacre', 'Nacre'], ['etoiles', 'Nuit étoilée'], ['velours', 'Velours']]
+/** Pièces et effets de prise d'InCheck Plus. Rien que du visuel. */
+export const FINE_PIECES: [string, string][] = [['or', 'Or et nuit'], ['rubis', 'Rubis']]
+export const EFFECTS: [string, string][] = [['aucun', 'Aucun'], ['etincelles', 'Étincelles'], ['onde', 'Onde']]
+export const hasPlus = () => load('plus', 0) > Date.now()
 /** Fonds de tout le site : teinte, intensité et clarté. Le premier garde les couleurs d'origine. */
 export const SKINS: Record<string, [number, number]> = { InCheck: [190, 0], Bleu: [275, 1], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
 function dress(root: CSSStyleDeclaration, name: string) {
@@ -80,7 +84,11 @@ export function useSettings() {
     }
     // Une seule fois : les coachs ont laissé la place à ton double.
     if (load('version', 0) < 6) { delete (old as { guide?: string }).guide; localStorage.removeItem('voix'); save('version', 6) }
-    if (FINE.some(([k]) => k === old.mat) && load('plus', 0) < Date.now()) delete old.mat
+    if (!hasPlus()) {
+      if (FINE.some(([k]) => k === old.mat)) delete old.mat
+      if (FINE_PIECES.some(([k]) => k === old.pieces)) delete old.pieces
+      delete old.effect
+    }
     return { ...DEFAULTS, ...old }
   })
   // Les réglages reçus d'un autre appareil.
@@ -93,5 +101,7 @@ export function useSettings() {
     root.setProperty('--sl', s.light)
     root.setProperty('--sd', s.dark)
   }, [s])
+  // Le cadre doré autour de ma photo, tant que Plus est actif.
+  useEffect(() => { const f = () => document.documentElement.classList.toggle('plus', hasPlus()); f(); addEventListener('plus', f); return () => removeEventListener('plus', f) }, [])
   return [s, (p: Partial<Settings>) => set((o) => ({ ...o, ...p }))] as const
 }

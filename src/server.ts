@@ -65,7 +65,7 @@ const refuse = (e: { code?: string; message: string } | null) => {
 /** Retient sur cet appareil si j'ai InCheck Plus, sans passer par une page en ligne. */
 export async function readPlus() {
   const id = await account(), { data } = id ? await server!.from('profiles').select('plus_until').eq('id', id).maybeSingle() : { data: null }
-  if (data) save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0)
+  if (data) { save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0); dispatchEvent(new Event('plus')) }
 }
 /** Mon pseudo et mon pays. */
 export async function myself() {
@@ -111,8 +111,8 @@ export const friendAdd = async (pseudo: string) => {
   return r
 }
 export const friendRemove = (other: string) => call('friend_remove', { other })
-/** Un défi reste valable deux minutes. */
-export const CHALLENGE_MS = 120_000
+/** Un défi reste valable cinq minutes : le temps, pour un ami hors ligne, d'ouvrir le site. */
+export const CHALLENGE_MS = 300_000
 export type Challenge = { id: string; base: number; inc: number; rated?: boolean; mode?: string; pseudo: string }
 export async function challenge(): Promise<Challenge | undefined> {
   const me = await account()

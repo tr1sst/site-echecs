@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { BOARDS, FINE, load, MATS, PIECES, save, SKINS, type Settings } from './settings'
+import { BOARDS, EFFECTS, FINE, FINE_PIECES, load, MATS, PIECES, save, SKINS, type Settings } from './settings'
 import { signedIn } from './games'
 import { Keep, Reminders } from './Keep'
 import { hasServer } from './lock'
@@ -99,9 +99,13 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
           ))}
         </Group>
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
+        <div className="luxe"><p><strong className="dore">InCheck Plus</strong>{!plus && <a href="#plus">Comment l’obtenir ?</a>}</p>
+          <Group label="Pièces">{FINE_PIECES.map(([k, n]) => <button key={k} className="set" disabled={!plus} aria-pressed={s.pieces === k} onClick={() => set({ pieces: k })}><img src={`/pieces/${k}/wN.svg`} alt="" />{n}</button>)}</Group>
+          <Group label="Plateaux">{FINE.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: s.mat === k ? 'uni' : k })}>{n}</button>)}</Group>
+          <Group label="Effet quand une pièce est prise">{EFFECTS.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.effect === k} onClick={() => set({ effect: k })}>{n}</button>)}</Group>
+        </div>
         {more ? <>
         <Pick label="Matière du plateau" value={s.mat} options={MATS as [string, string][]} onPick={(mat) => set({ mat })} />
-        <Group label="Matières InCheck Plus">{FINE.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: k })}>{n}</button>)}{!plus && <a className="soft small" href="#plus">Comment les obtenir ?</a>}</Group>
         <Group label="Couleurs libres">
           <label><input type="color" value={s.light} onChange={(e) => set({ light: e.target.value })} /> Cases claires</label>
           <label><input type="color" value={s.dark} onChange={(e) => set({ dark: e.target.value })} /> Cases foncées</label>

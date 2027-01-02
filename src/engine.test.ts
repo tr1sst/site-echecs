@@ -60,7 +60,13 @@ describe('elo, flamme et ouvertures', () => {
   it('nomme les ouvertures, même par un autre ordre de coups', () => {
     const b = read(readFileSync('public/openings.txt', 'utf8'))
     const fens = (s: string) => { const g = new Chess(); return s.split(' ').map((m) => { g.move(m); return g.fen() }) }
-    expect(named(b, fens('e4 c5'))).toEqual({ w: 'Ouverture du pion roi', b: 'Défense sicilienne' })
+    expect(named(b, fens('e4 c5'))).toEqual({ w: 'Défense sicilienne', b: 'Défense sicilienne' })
+    // L'est-indienne est reconnue dès le fianchetto, quel que soit l'ordre des coups et le système blanc.
+    for (const l of ['d4 Nf6 c4 g6', 'd4 Nf6 Nf3 g6', 'd4 Nf6 c4 g6 Nc3 Bg7', 'd4 Nf6 Bf4 g6 e3 Bg7 Nf3 d6', 'd4 Nf6 e3 g6 Nf3 Bg7 Bd3 d6 O-O O-O', 'Nf3 Nf6 c4 g6 Nc3 Bg7 e4 d6 d4 O-O', 'c4 Nf6 Nc3 g6 e4 d6 d4 Bg7', 'd4 Nf6 Nf3 g6 g3 Bg7 Bg2 O-O O-O d6']) expect(named(b, fens(l)).b, l).toMatch(/^Défense est-indienne/)
+    expect(named(b, fens('d4 Nf6 Nf3 g6 Bf4 Bg7 e3 d6'))).toEqual({ w: 'Système de Londres', b: 'Défense est-indienne, contre le système de Londres' })
+    expect(named(b, fens('d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5')).b).toMatch(/^Défense Grünfeld/)
+    expect(named(b, fens('d4 Nf6 Nc3 g6 e4 d6 Nf3 Bg7')).b).toMatch(/^Défense Pirc/)
+    expect(named(b, fens('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3')).b).toBe('Défense sicilienne : variante Najdorf, attaque anglaise')
     expect(b.get(print(fens('Nf3 d5 d4 Nf6 c4 e6').at(-1)!))).toBe(b.get(print(fens('d4 d5 c4 e6 Nf3 Nf6').at(-1)!)))
   })
 })

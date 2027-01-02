@@ -58,12 +58,12 @@ function Today({ later }: { later: number }) {
 const USUAL = [{ base: 600, inc: 0 }, { base: 180, inc: 0 }, { base: 60, inc: 0 }]
 const minutes = (base: number, inc: number) => (inc ? cadence(base, inc) : `${base === 30 ? '½' : String(base / 60).replace('.', ',')} min`)
 /** Les façons de jouer. La première dépend du compte : régler sa partie, ou se connecter. */
-const WAYS: [string, string, IconName, string][] = [['#double', 'Contre ton double', 'twin', '#3f74f2'], ['#ordinateur', 'Contre l’ordinateur', 'bot', '#1c97a4'], ['#amis', 'Avec un ami', 'friend', '#e08a1e'], ['#jeux', 'Les autres jeux', 'play', '#7c5be6']]
+const WAYS: [string, string, IconName, string][] = [['#double', 'Contre ton double', 'twin', '#3f74f2'], ['#ordinateur', 'Contre l’ordinateur', 'bot', '#1c97a4'], ['#defier', 'Affronter un ami', 'friend', '#e08a1e'], ['#jeux', 'Les autres jeux', 'play', '#7c5be6']]
 /** L'accueil : ses derniers temps, un bouton pour commencer, puis toutes les façons de jouer. Sur ordinateur, un vrai échiquier à côté. */
 function Start({ s }: { s: Settings }) {
   const rated = rates(), game = running(), level = Math.max(MIN, Math.min(MAX, Math.round(mirror() / 50) * 50)), live = hasServer && signedIn()
   const [times] = useState(() => [...recents(), ...USUAL].filter((p, i, l) => l.findIndex((x) => x.base === p.base && x.inc === p.inc) === i).slice(0, 3)), [pace, setPace] = useState(times[0])
-  const double = () => { played(pace); save('cadence', { base: pace.base, inc: pace.inc }); begin(level, Math.random() < .5 ? 'w' : 'b') }
+  const double = () => { begin(level, Math.random() < .5 ? 'w' : 'b') }
   const board = <Board fen={game?.fen ?? new Chess().fen()} flipped={game?.me === 'b' && game.vs} s={{ ...s, coords: false }} onMove={game ? undefined : (m) => begin(level, 'w', new Chess().move(m).san)} />
   const ways = [live ? ['#en-ligne', 'Régler ma partie', 'gear', '#dd4f86'] as const : ['#en-ligne', 'En ligne', 'globe', '#dd4f86'] as const, ...WAYS]
   return (
@@ -73,7 +73,7 @@ function Start({ s }: { s: Settings }) {
         <div className="lancer">
           <h2>{game ? 'Ta partie t’attend' : live ? 'Jouer en ligne' : 'Jouer'}</h2>
           {game ? <p className="soft">Coup {game.n}, {game.bot ? 'contre l’ordinateur' : game.vs ? 'contre ton double' : 'face à face'}</p>
-            : <div className="durees" role="group" aria-label="Temps par joueur">{times.map((p) => <button key={p.base + '+' + p.inc} aria-pressed={p === pace} onClick={() => setPace(p)}>{minutes(p.base, p.inc)}</button>)}</div>}
+            : !live ? <p className="soft">Une partie tranquille, sans pendule</p> : <div className="durees" role="group" aria-label="Temps par joueur">{times.map((p) => <button key={p.base + '+' + p.inc} aria-pressed={p === pace} onClick={() => setPace(p)}>{minutes(p.base, p.inc)}</button>)}</div>}
           {game ? <a className="button main big" href="#jouer">Reprendre</a>
             : live ? <a className="button main big" href="#en-ligne=vite" onClick={() => { played(pace); save('rythme', { ...load('rythme', {}), rated }) }}>Commencer la partie<small>{rated ? 'Compétitive' : 'Non compétitive'}</small></a>
             : <button className="main big" onClick={double}>Commencer la partie<small>Contre ton double</small></button>}

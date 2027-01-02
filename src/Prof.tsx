@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Ask } from './Ask'
 import { zones, type Zone } from './cases'
 import { Icon } from './Icon'
 import { Engine } from './engine'
 import type { Score } from './levels'
-import { player, today } from './player'
+import { today } from './player'
 import { hasServer } from './lock'
-import { Talk, Tinted } from './Reflet'
-import { french } from './rules'
+import { Tinted } from './Reflet'
 import { load, save } from './settings'
 
 type State = { on: boolean; member?: boolean; left?: number | null }
@@ -34,6 +33,8 @@ const advice = (fen: string) => new Promise<object>((ok) => {
   e.ask({ fen, moves: [], go: 'depth 18 movetime 700', options: ['setoption name MultiPV value 1'], done: (_, l) => end(l[0] ? { line: l[0].pv.slice(0, 6), score: 0, ...('mate' in l[0].score ? { mate: l[0].score.mate } : { score: l[0].score.cp }) } : {}) })
 })
 
+/** L'IA ne répond que pendant une partie contre l'ordinateur ou ton double. Passer à `true` la rouvre aussi dans les leçons. */
+const LESSONS: boolean = false
 /** Une question à l'IA pendant une leçon. Rien ne s'affiche tant que le service n'est pas branché. */
 export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
   const [state, setState] = useState<State>()
@@ -47,7 +48,7 @@ export function useProf(t?: Topic): { zones?: Zone[]; node?: ReactNode } {
     call<State>({ action: 'state' }).then((x) => { save('prof-ouvert', x.on); if (live) setState(x) }, () => {})
     return () => { live = false }
   }, [idle])
-  if (!t || !state?.on) return {}
+  if (!t || !state?.on || !LESSONS) return {}
   const send = (q: string) => {
     if (wait) return
     setWait({ id: t.id, q }); setError(undefined)
@@ -94,51 +95,4 @@ export function useAdvisor(on: boolean) {
         .then((x) => { setTalk({ ...t, a: x.answer }); setState((o) => o && { ...o, left: x.left }) }, (e: Error) => setTalk({ ...t, error: e.message }))
     },
   }
-}
-
-type Turn = { q: string; a: string }
-const bare = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim()
-/** Si la question cite une ouverture du site, sa vraie fiche part avec : l'IA se trompe souvent sur les premiers coups. */
-async function sheet(q: string) {
-  const { OPENINGS } = await import('./openings'), words = ` ${bare(q)} `
-  return OPENINGS.filter((o) => { const n = bare(o.name).replace(/^(partie|defense|systeme|ouverture) (de )?/, ''); return words.includes(` ${n} `) }).slice(0, 2).map((o) => {
-    const moves = o.lines[0].moves.slice(0, 6).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}.`) + french(m)).join(' ')
-    return `${o.name}, pour les ${o.side === 'w' ? 'Blancs' : 'Noirs'} : ${moves}. ${o.idea}`
-  }).join(' ')
-}
-/** La page où l'on demande ce qu'on veut sur les échecs, hors de toute leçon. */
-export function Ia() {
-  const [state, setState] = useState<State | 'failed'>()
-  const [talk, setTalk] = useState(() => load<Turn[]>('ia', []))
-  const [wait, setWait] = useState(''), [error, setError] = useState('')
-  const last = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (hasServer) call<State>({ action: 'state' }).then((x) => { save('prof-ouvert', x.on); setState(x) }, () => setState('failed')); else setState({ on: false }) }, [])
-  useEffect(() => { if (wait || talk.length) last.current?.scrollIntoView({ block: 'nearest' }) }, [wait, talk])
-  const head = <h1>IA InCheck</h1>
-  if (!state) return <main className="page ia">{head}<p className="soft">Chargement…</p></main>
-  if (state === 'failed') return <main className="page ia">{head}<p role="alert">Pas de réponse du serveur. Vérifie ta connexion et recharge la page.</p></main>
-  if (!state.on) return <main className="page ia">{head}<p>L’IA n’est pas encore branchée. En attendant, les <a href="#apprendre=lecons">leçons</a> expliquent tout, pas à pas.</p></main>
-  const send = (q: string) => {
-    if (wait) return
-    setWait(q); setError('')
-    sheet(q).then((doc) => call<{ answer: string; left: number | null }>({ action: 'ask', question: q, doc, before: talk.slice(-2) })).then((x) => {
-      const all = [...talk, { q, a: x.answer }].slice(-20)
-      save('ia', all); setTalk(all); setState({ ...state, left: x.left })
-    }, (e: Error) => setError(e.message)).finally(() => setWait(''))
-  }
-  return (
-    <main className="page ia">
-      <header>{head}{talk.length > 0 && !wait && <button onClick={() => { save('ia', []); setTalk([]) }}>Effacer</button>}</header>
-      <p className="soft">{player() && talk.length ? 'Une autre question ?' : 'Pose une question sur les échecs : une règle, un mot, une ouverture, une idée.'}</p>
-      <div className="fil" aria-live="polite">
-        {talk.map((x, i) => <div key={i} ref={i === talk.length - 1 && !wait ? last : undefined}><p className="moi">{x.q}</p><div className="reponse"><Talk keep={9}>{x.a}</Talk></div></div>)}
-        {wait && <div ref={last}><p className="moi">{wait}</p><p className="soft cherche">L’IA réfléchit…</p></div>}
-        {error && <p role="alert">{error}</p>}
-      </div>
-      {!state.member ? <p><a className="button main" href="#amis">Me connecter pour poser ma question</a></p>
-        : state.left === 0 ? <p className="soft">Ta question du jour est posée, la prochaine arrive demain. <a href="#plus">Sans limite avec Plus</a></p>
-          : <div className="prof"><Ask open={!talk.length} to="l’IA" max={200} onAsk={send} ideas={['C’est quoi une fourchette ?', 'Quelle ouverture pour débuter ?', 'Comment ne plus perdre mes pièces ?']} />
-            <p className="soft avis-ia">{state.left === null ? '' : 'Une question par jour. '}L’IA peut se tromper. N’écris rien de personnel.</p></div>}
-    </main>
-  )
 }

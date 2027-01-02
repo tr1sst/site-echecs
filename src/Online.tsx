@@ -1,6 +1,7 @@
-import { Rated, Switch, TimePick } from './TimePick'
+import { Rated, TimePick } from './TimePick'
 import { habit, played as noted, rates } from './rythme'
-import { GAMES, type Kind } from './Jeux'
+import { GAMES } from './Jeux'
+import { Defier } from './Defier'
 import { Chess, type Move } from 'chess.js'
 import { useId, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, Suspense, lazy } from 'react'
 import { Board } from './Board'
@@ -55,7 +56,7 @@ function Secret({ label, fresh }: { label: string; fresh?: boolean }) {
   )
 }
 
-export function Online({ s, invite, social, cup, admin, quick, view, arg }: { quick?: boolean; view?: View; arg?: string; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
+export function Online({ s, invite, social, duel, cup, admin, quick, view, arg }: { quick?: boolean; duel?: string | true; view?: View; arg?: string; s: Settings; invite?: string; social?: boolean; cup?: string | true; admin?: boolean }) {
   const [user, setUser] = useState<string | null>()
   /** Venu de « En ligne, tout de suite » : la recherche démarre seule, une fois. */
   const [fast, setFast] = useState(quick)
@@ -75,7 +76,7 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
     if (!user) return setMe(undefined)
     const [{ data: face, error }, own] = await Promise.all([db.from('profiles').select(FACE).eq('id', user).maybeSingle(), call<Partial<Profile>>('mine').catch(() => ({}))]), data = face && { ...face, ...own } as Profile | null
     if (error) setError('Pas de réponse du serveur. Recharge la page.')
-    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country); save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0) } }
+    else { setMe(data); if (data) { save('pseudo', data.pseudo); save('pays', data.country); save('plus', isPlus(data) ? Date.parse(data.plus_until!) : 0); dispatchEvent(new Event('plus')) } }
   }, [user])
   useEffect(() => { void refresh() }, [refresh])
   // Reprend la partie en cours, ou rejoint celle du lien d'invitation.
@@ -89,14 +90,14 @@ export function Online({ s, invite, social, cup, admin, quick, view, arg }: { qu
     }, (e) => { setError(message(e)); if (invite) history.replaceState(null, '', '#en-ligne') })
   }, [me?.id, invite]) // eslint-disable-line
 
-  const gated = !!me && !social && !admin && view !== 'slow' && view !== 'clubs', spot = useGate(gated)
+  const gated = !!me && !social && !duel && !admin && view !== 'slow' && view !== 'clubs', spot = useGate(gated)
   if (me && id && !recovery && !admin) return <Match key={id} id={id} me={me} s={s} onNew={(next) => { setError(''); setId(next); void refresh(); if (!next && view === 'slow' && arg) location.hash = 'lentes' }} />
   return (
-    <main className="page">
-      <h1>{view ? TITLE[view] : admin ? 'Administration' : cup ? 'Tournois' : social ? 'Amis' : 'En ligne'}</h1>
+    <main className={duel && me && user ? 'page wide' : 'page'}>
+      <h1>{view ? TITLE[view] : admin ? 'Administration' : cup ? 'Tournois' : duel ? 'Affronter un ami' : social ? 'Amis' : 'En ligne'}</h1>
       {error && <p role="alert">{error}</p>}
       {user === undefined ? null : recovery ? <NewPassword onDone={() => setRecovery(false)} /> : !user ? <SignIn invite={!!invite} /> : me === null ? <NewProfile onDone={refresh} />
-        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' || view === 'pouvoirs' || view === 'tempete' ? <Salon kind={view} quick={fast} onQuick={() => setFast(false)} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
+        : me && (me.banned ? <p role="alert">Ton compte est suspendu : il ne peut plus jouer en ligne.</p> : gated && !spot.in ? <Line place={spot.place ?? 1} onLeave={() => { leaveLine(); location.hash = 'accueil' }} /> : view === 'tele' || view === 'pouvoirs' || view === 'tempete' ? <Salon kind={view} quick={fast} onQuick={() => setFast(false)} onGame={setId} /> : duel ? <Defier key={String(duel)} start={duel === true ? undefined : duel} onGame={setId} /> : view === 'slow' ? <Slows onGame={setId} /> : view ? <Clubs me={me} id={view === 'clubs' ? arg : undefined} war={view === 'clash' ? arg : undefined} onGame={setId} /> : admin ? <Suspense><Review /></Suspense> : cup ? <Cups me={me} id={cup === true ? undefined : cup} onGame={setId} /> : <Lobby me={me} onGame={setId} social={social} fast={fast} onFast={() => setFast(false)} />)}
     </main>
   )
 }
@@ -186,10 +187,8 @@ type Pace = { base: number; inc: number; rated: boolean; color: 'w' | 'b' | '?' 
 
 function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: () => void; me: Profile; onGame: (id: string) => void; social?: boolean }) {
   const [c, setC] = useState<Pace>(() => ({ color: '?', ...load<Partial<Pace>>('rythme', {}), ...habit(), rated: rates() }))
-  const { base, inc, rated, color } = c
+  const { base, inc, rated } = c
   const pick = (p: Partial<Pace>) => { const n = { ...c, ...p }; setC(n); save('rythme', n) }
-  /** Le jeu proposé à un ami. */
-  const [mode, setMode] = useState<'classic' | Kind>('classic'), game = mode === 'classic' ? undefined : GAMES[mode]
   const [seeking, setSeeking] = useState(!!fast)
   useEffect(onFast, []) // eslint-disable-line
   const [note, setNote] = useState('')
@@ -198,13 +197,14 @@ function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: (
     if (!fast) lean(rated)
     noted(c)
     let on = true, timer = 0
+    const from = Date.now()
     const poll = async () => {
       try {
         const { id } = await ask('seek', { base, inc, rated })
         if (id) return on ? onGame(id) : undefined
         if (on) setNote('')
       } catch (e) { if (on) setNote(message(e)) }
-      if (on) timer = window.setTimeout(poll, 2500)
+      if (on) timer = window.setTimeout(poll, Date.now() - from < 20_000 ? 1200 : 2500)
     }
     void poll()
     return () => { on = false; clearTimeout(timer); void ask('unseek').catch(() => {}) }
@@ -213,12 +213,12 @@ function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: (
     <section className="seeking">
       <p className="pace"><b>{cadence(base, inc)}</b> {speed(base, inc)}, {rated ? 'compétitive' : 'non compétitive'}</p>
       <p role="status">Recherche d’un adversaire de ton niveau…</p>
-      {note ? <p role="alert">{note}</p> : <p className="soft">Il faut qu’un autre joueur cherche la même cadence en même temps. Sinon, invite un ami.</p>}
+      {note ? <p role="alert">{note}</p> : <p className="soft">Il faut qu’un autre joueur cherche la même cadence en même temps. Sinon, <a href="#defier">affronte un ami</a>.</p>}
       <button onClick={() => setSeeking(false)}>Annuler</button>
     </section>
   )
   const options = <>
-    {!game && <Rated on={rated} set={(v) => pick({ rated: v })} />}
+    <Rated on={rated} set={(v) => pick({ rated: v })} />
     <TimePick value={{ base, inc }} onPick={(p) => pick(p!)} />
   </>
   return (
@@ -227,16 +227,7 @@ function Lobby({ me, onGame, social, fast, onFast }: { fast?: boolean; onFast: (
       {me.paused_until && <p role="status">Le robot anti-triche vérifie tes parties : jusqu’au {new Date(me.paused_until).toLocaleDateString('fr', { day: 'numeric', month: 'long' })}, tu peux jouer mais rien ne compte pour le classement. Ce n’est pas une sanction : une personne regardera.</p>}
       {!social && options}
       {note && <p role="alert">{note}</p>}
-      {social ? <Friends pace={{ ...c, mode }} onGame={onGame} settings={<>
-        <details className="offer"><summary><span><strong>La partie proposée</strong><small>{game ? `${game.name} ${cadence(base, inc)}` : `${speed(base, inc)} ${cadence(base, inc)}, ${rated ? 'compétitive' : 'non compétitive'}`}</small></span><b>Modifier</b></summary>
-          <Switch label="Le jeu" value={mode} options={[['classic', 'Échecs'], ...(Object.keys(GAMES) as Kind[]).map((k): [string, string] => [k, GAMES[k].name])]} onPick={(v) => setMode(v as typeof mode)} />
-          {options}
-          <fieldset><legend>Ta couleur</legend><div className="row three">{([['w', 'Blancs'], ['?', 'Hasard'], ['b', 'Noirs']] as const).map(([v, n]) => <button key={v} aria-pressed={color === v} onClick={() => pick({ color: v })}>{n}</button>)}</div></fieldset>
-        </details>
-        <a className="button" href="#lentes">Une partie lente, un coup par jour</a>
-        <button onClick={() => ask('invite', { ...c, mode }).then((r) => { noted(c); onGame(r.id!) }, (e) => setNote(message(e)))}>Inviter quelqu’un par un lien</button>
-        <Blocked />
-      </>} /> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
+      {social ? <><a className="button main big" href="#defier">Affronter un ami</a><Friends /><Blocked /></> : <button className="main big" onClick={() => setSeeking(true)}>Trouver un adversaire</button>}
       {!social && <div className="row"><a className="button" href="#tournois">Tournois</a><a className="button" href="#lentes">Parties lentes</a></div>}
       {!social && me.admin && <p><a href="#photos">Administration</a></p>}
     </section>
@@ -364,8 +355,10 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <main className="page">
         <h1>{late ? 'Pas de réponse' : 'Défi envoyé'}</h1>
-        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} voit ton défi (${kind ? GAMES[kind].name + ' ' : ''}${cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
-        <button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button>
+        <p role="status">{late ? `${friend} n’a pas répondu à temps.` : `${friend} verra ton défi (${kind ? GAMES[kind].name + ' ' : ''}${cadence(g.base, g.inc)}). La partie commence dès qu’il est accepté. Garde cette page ouverte.`}</p>
+        {!late && <><p className="soft">Son téléphone est fermé ? Envoie-lui ce lien, il arrivera directement ici.</p><input className="share" readOnly value={`${location.origin}/#invitation=${id}`} aria-label="Lien du défi" onFocus={(e) => e.target.select()} /></>}
+        <div className="row">{!late && <button className="main" onClick={() => navigator.clipboard.writeText(`${location.origin}/#invitation=${id}`).then(() => setCopied(true), () => setNote('Copie impossible : sélectionne le lien à la main.'))}>{copied ? 'Lien copié' : 'Copier le lien'}</button>}<button className={late ? 'main' : ''} onClick={leave}>{late ? 'Retour' : 'Annuler le défi'}</button></div>
+        {note && <p role="alert">{note}</p>}
       </main>
     )
   }

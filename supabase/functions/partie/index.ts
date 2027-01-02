@@ -15,8 +15,8 @@ const seats = (me: string, color: unknown) => ({ a: color === 'b' ? null : me, b
 const STARTS = [300, 400, 500, 1000, 1500, 2000]
 /** Délai pour jouer le premier coup. La pendule ne tourne qu'ensuite. */
 const FIRST_MS = 30_000
-/** Un défi à un ami reste valable deux minutes. */
-const CHALLENGE_MS = 120_000
+/** Un défi à un ami reste valable cinq minutes. */
+const CHALLENGE_MS = 300_000
 const SLOW_MS = 14 * 86_400_000
 /** Télépathie : cinq secondes par coup deviné, une minute gagnée au plus. */
 const TELE = { gain: 5000, max: 12 }

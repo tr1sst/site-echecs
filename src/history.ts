@@ -1,4 +1,3 @@
-import type { Pace } from './Clocks'
 import { replay, status } from './rules'
 import { load, save } from './settings'
 
@@ -18,6 +17,6 @@ export function clearOver() { if (!running()) { save('partie', []); save('advers
 /** Lance tout de suite une partie contre ton double, avec les derniers réglages choisis. */
 export function begin(level: number, me: 'w' | 'b', first?: string) {
   save('partie', first ? [first] : []); save('analyses', {})
-  save('adversaire', { level, me, flip: false, id: Date.now(), time: load<Pace | null>('cadence', null) ?? undefined, rated: false })
+  save('adversaire', { level, me, flip: false, id: Date.now(), rated: false })
   location.hash = 'jouer'
 }

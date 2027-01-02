@@ -19,7 +19,6 @@ import './style.css'
 const Online = lazy(() => import('./Online').then((m) => ({ default: m.Online })))
 const TeleSolo = lazy(() => import('./TeleSolo').then((m) => ({ default: m.TeleSolo })))
 const Legal = lazy(() => import('./Legal').then((m) => ({ default: m.Legal })))
-const Ia = lazy(() => import('./Prof').then((m) => ({ default: m.Ia })))
 const Session = lazy(() => import('./Seance').then((m) => ({ default: m.Session })))
 const Alerts = lazy(() => import('./Alerts'))
 const Learn = lazy(() => import('./Learn').then((m) => ({ default: m.Learn })))
@@ -31,6 +30,7 @@ const Analysis = lazy(() => import('./Analysis').then((m) => ({ default: m.Analy
 
 const Bilan = lazy(() => import('./Bilan').then((m) => ({ default: m.Bilan })))
 const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })))
+const Carte = lazy(() => import('./Carte').then((m) => ({ default: m.Carte })))
 const Trophies = lazy(() => import('./Profile').then((m) => ({ default: m.Trophies })))
 
 /** Les liens reçus par e-mail reviennent avec un jeton dans l'adresse. */
@@ -49,7 +49,7 @@ function App() {
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
-  const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#tournois', '#photos'].includes(at) || (at in VIEWS && id !== 'double') || (fromMail && /[#&](access_token|error)/.test(page))
+  const [at, id] = page.split('='), online = ['#en-ligne', '#invitation', '#amis', '#defier', '#tournois', '#photos'].includes(at) || (at in VIEWS && id !== 'double') || (fromMail && /[#&](access_token|error)/.test(page))
   const start = id && decodeURIComponent(id)
   const here = ['#jouer', '#problemes', '#apprendre', '#regles', '#analyse', '#parametres', '#jeu', '#jeux', '#double', '#ordinateur', '#regarder'].includes(at) ? at : ''
   // Une flamme par jour de visite, même si l'onglet reste ouvert jusqu'au lendemain.
@@ -84,16 +84,16 @@ function App() {
       {closed ? (
         <main className="page"><h1>Partie en ligne en cours</h1><p>Ton double, les problèmes, les ouvertures et l’analyse reviennent dès qu’elle est finie.</p><p><a className="button main" href="#en-ligne">Revenir à ma partie</a></p></main>
       ) : online && !hasServer ? (
-        <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : at === '#clubs' ? 'Clubs' : at === '#telepathie' ? 'Télépathie' : at === '#pouvoirs' ? 'Pouvoirs' : at === '#tempete' ? 'Tempête' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
+        <main className="page"><h1>{at === '#tournois' ? 'Tournois' : at === '#amis' ? 'Amis' : at === '#defier' ? 'Affronter un ami' : at === '#clubs' ? 'Clubs' : at === '#telepathie' ? 'Télépathie' : at === '#pouvoirs' ? 'Pouvoirs' : at === '#tempete' ? 'Tempête' : 'Jouer en ligne'}</h1><p>Le jeu en ligne n’est pas encore activé à cette adresse. Tout le reste du site fonctionne.</p>
           <p className="soft">Pour la personne qui gère le site : il manque les deux réglages VITE_SUPABASE_URL et VITE_SUPABASE_KEY dans Vercel, puis un nouveau déploiement.</p></main>
-      ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} view={VIEWS[at]} arg={at in VIEWS ? id : undefined} invite={at === '#invitation' ? id : undefined} quick={id === 'vite'} />
+      ) : online ? <Online key={at === '#invitation' ? '#en-ligne' : page} s={s} admin={at === '#photos'} cup={at === '#tournois' ? id || true : undefined} social={at === '#amis'} duel={at === '#defier' ? start || true : undefined} view={VIEWS[at]} arg={at in VIEWS ? id : undefined} invite={at === '#invitation' ? id : undefined} quick={id === 'vite'} />
       : at === '#telepathie' ? <TeleSolo s={s} />
       : at === '#pouvoirs' ? <PouvoirsSolo s={s} />
       : at === '#tempete' ? <TempeteSolo s={s} />
       : at === '#seance' ? <Session s={s} />
       : ['#mentions', '#confidentialite', '#reglement', '#plus'].includes(at) ? <Legal key={at} page={at.slice(1) as 'mentions'} />
       : at === '#visite' ? <Visite s={s} onDone={() => { location.hash = '#accueil' }} />
-      : at === '#ia' ? <Ia />
+      : at === '#carte' ? <Carte />
       : at === '#bilan' ? <Bilan />
       : at === '#profil' && player() ? <Profile s={s} />
       : at === '#trophees' ? <Trophies />
