@@ -30,9 +30,8 @@ export type Settings = typeof DEFAULTS
 export const MATS: [string, string][] = [['uni', 'Uni'], ['bois', 'Bois'], ['marbre', 'Marbre'], ['papier', 'Papier'], ['relief', 'Relief'], ['trait', 'Quadrillé']]
 /** Plateaux d'InCheck Plus : chacun est une image entière (public/plateaux), avec ses deux couleurs moyennes. Il remplace le plateau de base, il ne s'y ajoute pas. */
 export const FINE: [string, string, string, string][] = [
-  ['palissandre', 'Palissandre', '#e6c08a', '#7d4327'], ['royal', 'Marbre royal', '#ededec', '#327460'], ['feuille', 'Feuille d’or', '#faeecd', '#bf8c31'],
-  ['etoiles', 'Nuit étoilée', '#aab1dc', '#3e3e7e'], ['glacier', 'Glacier', '#e2f1f8', '#539fc3'], ['braise', 'Braise', '#cabeb4', '#65534e'],
-  ['aurore', 'Aurore', '#e5ebf9', '#5876af'], ['nacre', 'Nacre', '#e9e7e6', '#638a97'], ['velours', 'Velours', '#e8cccb', '#83223e'],
+  ['noyer', 'Bois', '#ead6b8', '#a67c5b'], ['marbre', 'Marbre', '#f1f0ec', '#a9b3b2'], ['lin', 'Lin', '#efe9dc', '#bcae95'],
+  ['brume', 'Brume', '#e6eef0', '#8fb0b6'], ['ardoise', 'Ardoise', '#d5d9dc', '#66727b'], ['nuit', 'Nuit', '#b9c1da', '#46537f'],
 ]
 /** Ce que l'échiquier montre vraiment : le plateau Plus s'il y en a un, sinon les couleurs choisies. */
 export function shades(s: Pick<Settings, 'mat' | 'light' | 'dark'>) {
@@ -40,11 +39,11 @@ export function shades(s: Pick<Settings, 'mat' | 'light' | 'dark'>) {
   return f ? { light: f[2], dark: f[3], cls: 'fine', url: `/plateaux/${f[0]}.webp` } : { light: s.light, dark: s.dark, cls: s.mat, url: undefined }
 }
 export const boardStyle = (s: Pick<Settings, 'mat' | 'light' | 'dark'>) => { const c = shades(s); return { '--sl': c.light, '--sd': c.dark, ...(c.url && { '--plateau': `url(${c.url})` }) } }
-/** L'image d'une pièce : « wN » dans le jeu choisi. Celles de Plus ont du relief, ce sont des images. */
-export const pieceSrc = (set: string, k: string) => `/pieces/${set}/${k}.${FINE_PIECES.some(([p]) => p === set) ? 'webp' : 'svg'}`
+/** L'image d'une pièce : « wN » dans le jeu choisi. */
+export const pieceSrc = (set: string, k: string) => `/pieces/${set}/${k}.svg`
 /** Pièces et effets de prise d'InCheck Plus. Rien que du visuel. */
-export const FINE_PIECES: [string, string][] = [['or', 'Or et nuit'], ['argent', 'Argent et cobalt'], ['ebene', 'Buis et ébène'], ['marbre', 'Marbre'], ['cristal', 'Cristal'], ['rubis', 'Diamant et rubis'], ['neon', 'Néon']]
-export const EFFECTS: [string, string][] = [['aucun', 'Aucun'], ['etincelles', 'Étincelles'], ['onde', 'Onde de choc'], ['bris', 'Bris de verre'], ['flammes', 'Flammes'], ['poussiere', 'Poussière d’étoiles'], ['foudre', 'Foudre']]
+export const FINE_PIECES: [string, string][] = [['dore', 'Or et nuit'], ['ivoire', 'Ivoire et encre'], ['noyer', 'Buis et noyer'], ['sauge', 'Sauge'], ['grenat', 'Grenat']]
+export const EFFECTS: [string, string][] = [['aucun', 'Aucun'], ['onde', 'Onde'], ['etincelles', 'Éclat'], ['eclat', 'Coupure'], ['poussiere', 'Poussière']]
 export const hasPlus = () => load('plus', 0) > Date.now()
 /** Fonds de tout le site : teinte, intensité et clarté. Le premier garde les couleurs d'origine. */
 export const SKINS: Record<string, [number, number]> = { InCheck: [190, 0], Bleu: [275, 1], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
@@ -96,6 +95,12 @@ export function useSettings() {
     }
     // Une seule fois : les coachs ont laissé la place à ton double.
     if (load('version', 0) < 6) { delete (old as { guide?: string }).guide; localStorage.removeItem('voix'); save('version', 6) }
+    // Les premiers styles Plus, trop chargés, ont chacun un remplaçant plus sobre.
+    const now: Record<string, string> = { or: 'dore', argent: 'ivoire', ebene: 'noyer', rubis: 'grenat', palissandre: 'noyer', royal: 'marbre', nacre: 'marbre', feuille: 'lin', etoiles: 'nuit', glacier: 'brume', aurore: 'brume', braise: 'ardoise', velours: 'ardoise', bris: 'eclat', flammes: 'poussiere', foudre: 'onde' }
+    if (old.pieces && old.pieces !== 'noyer') old.pieces = old.pieces === 'marbre' ? 'sauge' : now[old.pieces] ?? old.pieces
+    if (old.pieces && ![...PIECES.map((p) => p.id), ...FINE_PIECES.map(([k]) => k)].includes(old.pieces)) delete old.pieces
+    if (old.mat) old.mat = now[old.mat] ?? old.mat
+    if (old.effect) old.effect = now[old.effect] ?? old.effect
     if (!hasPlus()) {
       if (FINE.some(([k]) => k === old.mat)) delete old.mat
       if (FINE_PIECES.some(([k]) => k === old.pieces)) delete old.pieces

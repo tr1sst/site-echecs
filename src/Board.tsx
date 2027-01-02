@@ -296,7 +296,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
           </div>
         )
       })}
-      {fx && <Fx effect={s.effect} wait={s.speed * .72} hit={last && (seen.ghosts[0] || mated) ? { key: fen, ...xy(seen.ghosts[0]?.sq ?? last.to), from: xy(last.from), img: seen.ghosts[0] && src(seen.ghosts[0].k), king: mated && king ? xy(king) : undefined } : undefined} />}
+      {fx && <Fx effect={s.effect} wait={s.speed * .72} hit={last && (seen.ghosts[0] || mated) ? { key: fen, ...xy(seen.ghosts[0]?.sq ?? last.to), img: seen.ghosts[0] && src(seen.ghosts[0].k), king: mated && king ? xy(king) : undefined } : undefined} />}
       {wards?.map((w) => <div key={w.kind} className={'pc ward ' + w.kind} style={place(xy(w.sq).x, xy(w.sq).y)} aria-hidden />)}
       {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
       {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}

@@ -103,9 +103,9 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         </Group>
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <div className="luxe"><p><strong className="dore">InCheck Plus</strong>{!plus && <a href="#plus">Comment l’obtenir ?</a>}</p>
-          <Group label="Pièces">{FINE_PIECES.map(([k, n]) => <button key={k} className="set" disabled={!plus} aria-pressed={s.pieces === k} onClick={() => set({ pieces: k })}><img src={pieceSrc(k, 'wN')} alt="" /><img src={pieceSrc(k, 'bN')} alt="" />{n}</button>)}</Group>
-          <Group label="Plateaux">{FINE.map(([k, n]) => <button key={k} className="dalle" disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: s.mat === k ? 'uni' : k })}><i style={{ backgroundImage: `url(/plateaux/${k}-320.webp)` }} />{n}</button>)}</Group>
-          <Group label="Effet quand une pièce est prise">{EFFECTS.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.effect === k} onClick={() => demo(k)}>{n}</button>)}</Group>
+          <Group label="Pièces">{FINE_PIECES.map(([k, n]) => <button key={k} className="duo" aria-label={n} title={n} disabled={!plus} aria-pressed={s.pieces === k} onClick={() => set({ pieces: k })}><img src={pieceSrc(k, 'wN')} alt="" /><img src={pieceSrc(k, 'bN')} alt="" /></button>)}</Group>
+          <Group label="Plateau">{FINE.map(([k, n]) => <button key={k} className="dalle" aria-label={n} title={n} disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: s.mat === k ? 'uni' : k })}><i style={{ backgroundImage: `url(/plateaux/${k}.webp)` }} /></button>)}</Group>
+          <Group label="Quand une pièce est prise">{EFFECTS.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.effect === k} onClick={() => demo(k)}>{n}</button>)}</Group>
         </div>
         {more ? <>
         <Pick label="Matière du plateau" value={s.mat} options={MATS as [string, string][]} onPick={(mat) => set({ mat })} />

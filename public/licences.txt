@@ -21,8 +21,7 @@ Pièces
   Chessnut : Alexis Luengas (Apache 2.0)
   Fantasy, Celtique, Spatial : Maurizio Monge (MIT)
   Rondes : RhosGFX (CC0)
-  InCheck Plus, matières dessinées pour ce site à partir de ces formes :
-    Or et nuit, Diamant et rubis (Lisses), Argent et cobalt (Fantasy), Buis et ébène (Celtique), Cristal (Spatial), Marbre (Chessnut), Néon (Classique, GPL)
+  InCheck Plus : couleurs dessinées pour ce site à partir des pièces Lisses
   Plateaux InCheck Plus : dessinés pour ce site
   Contour : Maxime Chupin, mpchess (GPL v3 ou ultérieure)
   Pixel : therealqtpi (AGPL v3 ou ultérieure)
