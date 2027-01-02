@@ -1598,9 +1598,6 @@ body:has(.landing) { padding: 0 } body:has(.landing) > #root > nav { display: no
 .point { padding: 18px 20px; border-radius: 12px; background: var(--fill) } .point > * { margin: 0 }
 .etapes { display: flex; gap: 5px; width: 100% } .etapes i { flex: 1; height: 8px; border-radius: 4px; background: var(--line) } .etapes .fait { background: var(--accent) } .etapes .ici { background: var(--text) }
 .legal { max-width: 680px } .legal h2 { margin: 14px 0 0; font-size: 23px } .legal p, .legal ul { margin: 0; line-height: 1.55 } .legal ul { padding-left: 1.1em; display: grid; gap: 8px } .legal .vide { color: var(--soft) } .nowrap { white-space: nowrap }
-.feuille .grain, .nacre .grain { display: block }
-.feuille .grain { background: linear-gradient(118deg, #ffe9a800 20%, #fff3c9b3 34%, #c9921f59 47%, #ffe9a800 60%, #fff0b880 78%, #a8741a4d 92%), #d9a93833; mix-blend-mode: hard-light }
-.nacre .grain { background: conic-gradient(from 40deg at 30% 35%, #ffd9ec73, #d3e9ff80, #d8ffe973, #fff6d073, #ead9ff80, #ffd9ec73); mix-blend-mode: soft-light; opacity: 1 }
 @media (max-width: 820px) { .play .aide { display: none } }
 
 /* Rangement : cinq onglets sur téléphone, et moins de choses à la fois */
@@ -1659,12 +1656,12 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .plan { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 12px; background: var(--fill) } .plan p { margin: 0; flex: 1; min-width: 200px } .plan strong { display: block; font-size: 20px } .plan span { color: var(--soft) } .plan .button { background: var(--bg) }
 
 /* ── Jeux : Télépathie et Pouvoirs ─────────────────────────────────────── */
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; width: 100% }
-.games > section { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 14px }
-.games .art { width: 100%; aspect-ratio: 16 / 8; border-radius: 10px }
-.games h2, .games p { margin: 0 }
-.games summary, .allpowers summary { cursor: pointer; font-weight: 700; padding: 6px 0; color: var(--accent) }
-.games .how { margin: 8px 0 0 }
+.jeux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; width: 100% }
+.jeux > section { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 14px }
+.jeux .art { width: 100%; aspect-ratio: 16 / 8; border-radius: 10px }
+.jeux h2, .jeux p { margin: 0 }
+.jeux summary, .allpowers summary { cursor: pointer; font-weight: 700; padding: 6px 0; color: var(--accent) }
+.jeux .how { margin: 8px 0 0 }
 .allpowers { width: 100% }
 .allpowers ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 20px }
 .allpowers li, .pick button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left }
@@ -1693,10 +1690,10 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .pc.ward.gel::after { border-radius: 10px; border-color: #7cc7f2; background: #a9dcf873 }
 .lecture.pouvoir { animation-duration: 2800ms } .lecture.pouvoir b { font-size: clamp(34px, 6vw, 62px) } .lecture.pouvoir span { max-width: min(88%, 380px); border-radius: 12px; margin-top: 6px; line-height: 1.25; text-align: center; font-size: 18px }
 .moves .power button { font-weight: 800; color: var(--accent) }
-@media (max-width: 820px) { .games { grid-template-columns: minmax(0, 1fr) } .arene .powers { padding: 0 12px } .arene .powers .look { left: 12px; right: 12px } .powers.mine .slot { font-size: 14px; padding: 0 6px; gap: 5px } }
+@media (max-width: 820px) { .jeux { grid-template-columns: minmax(0, 1fr) } .arene .powers { padding: 0 12px } .arene .powers .look { left: 12px; right: 12px } .powers.mine .slot { font-size: 14px; padding: 0 6px; gap: 5px } }
 @media (prefers-reduced-motion: reduce) { .sq.aim::after, .pick button, .pc.ward::after { animation: none } }
-.games .art { aspect-ratio: 16 / 9 }
-.games .row { display: flex; flex-wrap: wrap; gap: 10px } .games .row .button { width: auto; white-space: nowrap }
+.jeux .art { aspect-ratio: 16 / 9 }
+.jeux .row { display: flex; flex-wrap: wrap; gap: 10px } .jeux .row .button { width: auto; white-space: nowrap }
 .pick small { overflow-wrap: anywhere }
 @media (min-width: 821px) { .play.arene.arene { grid-template-columns: min(calc(100dvh - 246px), calc(100vw - var(--nav) - 430px)) 360px } .play.arene.arene aside { height: calc(100dvh - 40px) } }
 @media (max-width: 820px) {
@@ -1707,7 +1704,7 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
   .play.arene.arene:has(.pick) > .table { width: min(100vw, 100dvh - 420px) }
   .arene > aside > button.main { order: 4; margin: 0 12px; flex: none }
 }
-.games.games .row > .button { flex: none; width: auto; max-width: none; padding-inline: 18px }
+.jeux.jeux .row > .button { flex: none; width: auto; max-width: none; padding-inline: 18px }
 @media (max-width: 820px) { .arene.arene > aside > button.main { width: auto; align-self: stretch } }
 
 /* ── Téléphone : la barre du bas ─────── */
@@ -1738,7 +1735,7 @@ mark[class^=z] { padding: 0 6px; border-radius: 6px; background: var(--z); color
 .lecture.pouvoir.bref { animation-duration: 1400ms } .lecture.pouvoir.orage { animation-duration: 1250ms }
 .eclair { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: #fff; opacity: 0; animation: eclair 620ms ease-out } @keyframes eclair { 0% { opacity: .75 } 25% { opacity: .1 } 40% { opacity: .5 } 100% { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .eclair { display: none } }
-@media (min-width: 821px) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)) } .games .row > .button { flex: 1 1 auto; text-align: center; padding-inline: 10px } }
+@media (min-width: 821px) { .jeux { grid-template-columns: repeat(3, minmax(0, 1fr)) } .jeux .row > .button { flex: 1 1 auto; text-align: center; padding-inline: 10px } }
 @media (max-width: 820px) { .meteo { margin: 0 12px; padding: 7px 10px; gap: 1px 10px; grid-template-columns: 28px minmax(0, 1fr) auto 66px; grid-template-areas: 'i n d b' 'i t t b' } .meteo > div:not(.delay) { display: contents } .meteo .icon { grid-area: i; width: 26px } .meteo strong { grid-area: n; white-space: nowrap } .meteo small { grid-area: t; font-size: 13px; min-height: 2.5em } .meteo .delay { grid-area: d } .meteo .delay span { display: none } .meteo button { grid-area: b; align-self: center; width: 100%; padding: 0 } }
 
 .rated { width: 100% } .rated .switch { width: 100%; justify-content: space-between; font-size: 21px; font-weight: 800 } .rated .switch i { flex: none; width: 60px; height: 32px; border-radius: 16px } .rated .switch i::after { width: 26px } .rated .switch[aria-checked=true] i::after { translate: 28px } .rated p { margin: 4px 0 0; text-align: left }
@@ -1820,18 +1817,10 @@ nav .fly hr { width: auto; margin: 8px 12px; border: 0; border-top: 1px solid va
 @media (max-width: 820px) { .defi { grid-template-columns: minmax(0, 1fr); gap: 22px } .defi .reglage { padding: 16px 14px } .rivaux { max-height: 300px } .reglage .either > div:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr 1fr } }
 
 /* InCheck Plus : pièces, plateaux, effets, cadre */
-.etoiles .grain, .velours .grain { display: block }
-.etoiles .grain { mix-blend-mode: normal; opacity: 1; background: radial-gradient(circle at 12% 18%, #fff 0 1px, #0000 1.5px), radial-gradient(circle at 71% 9%, #fff 0 1.2px, #0000 1.7px), radial-gradient(circle at 38% 42%, #fffc 0 1px, #0000 1.5px), radial-gradient(circle at 88% 55%, #fff 0 1.4px, #0000 2px), radial-gradient(circle at 22% 78%, #fffc 0 1.2px, #0000 1.7px), radial-gradient(circle at 60% 88%, #fff 0 1px, #0000 1.5px), radial-gradient(ellipse at 75% 25%, #7a5cff59, #0000 55%), radial-gradient(ellipse at 20% 75%, #1fa4c94d, #0000 55%), linear-gradient(#0d153a59, #0d153a59) }
-.velours .grain { mix-blend-mode: multiply; opacity: 1; background: repeating-linear-gradient(63deg, #7a102826 0 2px, #0000 2px 5px), repeating-linear-gradient(-27deg, #7a102822 0 1px, #0000 1px 4px), radial-gradient(circle at 50% 35%, #d98a9a66, #8c1d3a8c) }
 .luxe { display: grid; gap: 14px; padding: 18px; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px light-dark(#c9921f66, #f0c65a55) } .luxe p { margin: 0; display: flex; justify-content: space-between; gap: 12px } .luxe button:not([aria-pressed=true]) { background-color: var(--bg) }
-.fx { pointer-events: none; z-index: 5 } .fx svg { width: 100%; height: 100%; overflow: visible } .fx circle { fill: #ffc233; transform: rotate(var(--a)) translateX(0); animation: etincelle .6s ease-out both } .fx circle:nth-child(3n) { fill: #ff7a3c }
-.fx.onde i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #22c1b7; animation: onde .65s ease-out both } .fx.onde i + i { animation-delay: .12s; border-color: #fff }
-@keyframes etincelle { from { opacity: 1; transform: rotate(var(--a)) translateX(8px) } to { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) scale(.3) } }
-@keyframes onde { from { opacity: .9; scale: .3 } to { opacity: 0; scale: 2.1 } }
 .plus .whoami .avatar, .plus .mug .avatar, .plus .me > header .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #d9a32e }
 .voile .pc:not(.mark) img { opacity: 0 } .voile .trail, .voile .ghost { display: none }
 .jetons .pc[data-c]::after { content: ''; position: absolute; inset: 21%; border-radius: 50%; background: #fafafa; border: 3px solid #363b50; box-shadow: 0 2px 5px #0005 } .jetons .pc[data-c=b]::after { background: #363b50; border-color: #171923 }
-.vitrine { list-style: none; padding: 0 !important; grid-template-columns: 1fr 1fr } .vitrine li { display: grid; justify-items: center; gap: 8px; padding: 16px 8px; border-radius: 12px; background: var(--fill) } .vitrine span { display: flex } .vitrine img { width: clamp(44px, 12vw, 62px) }
 
 /* La carte des erreurs */
 .chaleur { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 520px); aspect-ratio: 1; border-radius: 10px; overflow: hidden }
@@ -1839,3 +1828,16 @@ nav .fly hr { width: auto; margin: 8px 12px; border: 0; border-top: 1px solid va
 .chaleur.should button { background: color-mix(in oklab, #22a06b calc(var(--n) * 88%), var(--sl)) } .chaleur.should button.d { background: color-mix(in oklab, #22a06b calc(var(--n) * 88%), var(--sd)) } .chaleur button[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--text) }
 .fautes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px } .fautes a { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 12px; background: var(--fill); color: var(--text); text-decoration: none } .fautes .mini { width: 92px; flex: none } .fautes small { display: block; color: var(--soft); font-size: 16px }
 .lit { margin: 0; padding-left: 1.1em; display: grid; gap: 8px } .barres { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px } .barres li { display: flex; align-items: center; gap: 12px } .barres span { width: 90px } .barres i { height: 14px; border-radius: 0 4px 4px 0; background: #e2553a }
+
+/* Plateaux Plus : l'image est le plateau. Les cases ne gardent que leurs marques. */
+.board.fine { background: var(--sd) var(--plateau) 0 0 / 100% 100% } .fine .sq { --bgc: transparent } .fine .sq.hl { background: #f5c93a8c }
+.fine .sq span { color: #1b2023; text-shadow: 0 0 3px #fff, 0 0 2px #fffc } .fine .sq.d span { color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000a }
+:root.fin .mini { background: var(--plateau) 0 0 / 100% 100% }
+canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5 }
+.pc.ghost.hit { animation: fade 30ms calc(var(--dur) * .72) linear forwards }
+.dalle { display: inline-flex; align-items: center; gap: 10px; padding-left: 8px } .dalle i { width: 38px; height: 38px; border-radius: 6px; background-size: 400% 400%; box-shadow: inset 0 0 0 1px #0002 }
+.salon-plus { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: center; width: 100% } .salon-plus .board { border-radius: 10px } .salon-plus p { margin: 0 0 14px } .salon-plus strong { font-size: 23px } .salon-plus small { display: block; color: var(--soft); font-size: 16px; margin-top: 4px }
+.ensembles { display: grid; grid-template-columns: repeat(3, minmax(0, 76px)); gap: 10px } .ensembles button { padding: 0; min-height: 0; aspect-ratio: 1; border-radius: 10px; background-size: 400% 400% } .ensembles img { width: 74%; display: block; margin: auto } .ensembles button[aria-pressed=true] { outline: 3px solid #d9a32e; outline-offset: 2px }
+@media (max-width: 820px) { .salon-plus { grid-template-columns: minmax(0, 1fr); gap: 16px } .ensembles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px } .salon-plus p { margin-bottom: 12px } }
+.luxe .set img { background: var(--sd); border-radius: 6px } .luxe .set img + img { background: var(--sl); margin-left: -6px }
+@media (max-width: 820px) { .luxe .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px } .luxe .row button { width: 100%; max-width: none; justify-content: flex-start; padding-inline: 8px; font-size: 15px; gap: 8px } .luxe fieldset { padding: 0 } }

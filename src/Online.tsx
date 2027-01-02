@@ -10,7 +10,7 @@ import { VALUE } from './facts'
 import { Icon } from './Icon'
 import { Bar, Tools } from './Tools'
 import { french, replay } from './rules'
-import { load, save, type Settings } from './settings'
+import { load, pieceSrc, save, type Settings } from './settings'
 import { lock } from './lock'
 import { Friends } from './Friends'
 import { Cups, nextDuel } from './Cups'
@@ -387,7 +387,7 @@ function Match({ id, me, s, onNew }: { id: string; me: Profile; s: Settings; onN
     return (
       <div className="player">
         <Avatar src={p?.avatar} name={p?.pseudo ?? '?'} />{p && <Flag key={String(offline)} c={p.country} />}{uid && p ? <Name p={p} /> : <strong>{uid ? '' : 'Compte supprimé'}</strong>}<span className="soft">{elo}{delta != null && ` ${delta < 0 ? '−' : '+'}${Math.abs(delta)}`}</span>{tele && <span className="lus">{readBy(c)} lu{readBy(c) > 1 && 's'}</span>}
-        <span className="taken" aria-label={taken.length ? `${taken.length} pièces prises` : undefined}>{taken.map((t, i) => <img key={i} src={`/pieces/${s.pieces}/${c === 'w' ? 'b' : 'w'}${t.toUpperCase()}.svg`} alt="" />)}</span>
+        <span className="taken" aria-label={taken.length ? `${taken.length} pièces prises` : undefined}>{taken.map((t, i) => <img key={i} src={pieceSrc(s.pieces, (c === 'w' ? 'b' : 'w') + t.toUpperCase())} alt="" />)}</span>
         {word?.c === c && <span className="bulle" role="status">{word.t}</span>}
         <time className={(active && turn === c ? 'on' : '') + (ms < 20_000 && active ? ' low' : '')}>{g.days ? (turn === c && active ? span(ms) : `${g.days} j`) : `${Math.floor(ms / 60000)}:${ms < 20_000 ? (Math.floor(ms / 100) % 600 / 10).toFixed(1).padStart(4, '0').replace('.', ',') : String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`}</time>
       </div>

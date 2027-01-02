@@ -4,7 +4,7 @@ import { Avatar } from './Avatar'
 import { Champion } from './Champion'
 import { showTime } from './Clocks'
 import { VALUE } from './facts'
-import { load, save, type Settings } from './settings'
+import { load, pieceSrc, save, type Settings } from './settings'
 
 const names = new Intl.DisplayNames('fr', { type: 'region' })
 export const Flag = ({ c }: { c: string }) => <img className="flag" src={`/flags/${c}.svg`} alt={names.of(c.toUpperCase())} title={names.of(c.toUpperCase())} />
@@ -30,7 +30,7 @@ export function Seat({ name, face, flag, sub, side, moves = [], s, time, childre
   return (
     <div className="player">
       {face ?? <Avatar name={name} />}<strong>{name}</strong>{land && <Flag c={land} />}{sub && <span className="soft">{sub}</span>}
-      <span className="taken" aria-label={taken.length ? `${taken.length} pièces prises` : undefined}>{taken.map((t, i) => <img key={i} src={`/pieces/${s.pieces}/${side === 'w' ? 'b' : 'w'}${t.toUpperCase()}.svg`} alt="" />)}</span>
+      <span className="taken" aria-label={taken.length ? `${taken.length} pièces prises` : undefined}>{taken.map((t, i) => <img key={i} src={pieceSrc(s.pieces, (side === 'w' ? 'b' : 'w') + t.toUpperCase())} alt="" />)}</span>
       {time && <time className={(time.on ? 'on' : '') + (time.ms < 20_000 ? ' low' : '')}>{showTime(time.ms)}</time>}{children}
     </div>
   )

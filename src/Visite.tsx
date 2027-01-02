@@ -8,7 +8,7 @@ import { Icon, type IconName } from './Icon'
 import { Face } from './Reflet'
 import { ALL } from './openings'
 import { useMe } from './Seat'
-import { load, type Settings } from './settings'
+import { load, pieceSrc, type Settings } from './settings'
 
 type Shot = { fen: string; last?: { from: Square; to: Square }; badge?: { sq: Square; cat: Cat }; arrow?: { from: Square; to: Square; bad: boolean }; told?: string }
 const play = (fen: string, sans: string[]) => { const g = new Chess(fen); return [{ fen } as Shot, ...sans.map((m) => { const x = g.move(m); return { fen: x.after, last: { from: x.from, to: x.to } } })] }
@@ -33,7 +33,7 @@ export function Visite({ s, onDone }: { s: Settings; onDone: () => void }) {
   const [at, setAt] = useState(0), me = useMe(), title = useRef<HTMLHeadingElement>(null), touch = useRef(0)
   const steps: { tabs: string[]; title: string; text: ReactNode; view: ReactNode }[] = [
     { tabs: ['jouer'], title: 'Joue quand tu veux', text: 'En ligne contre quelqu’un de ton niveau : choisis ton temps, et c’est parti. Ou tranquillement contre l’ordinateur, sans pendule.', view: <Film key="a" shots={OPEN} s={s} pace={800} /> },
-    { tabs: ['jouer'], title: 'Affronte ton double', text: 'Il joue comme toi et vise tes points faibles. Plus tu joues, plus il te ressemble. Bats-le, et tu progresses.', view: <div className="duo-visite" aria-hidden>{me.photo || me.name !== 'Toi' ? <Avatar src={me.photo} name={me.name} /> : <span className="avatar"><img src={`/pieces/${s.pieces}/wP.svg`} alt="" /></span>}<Face live /></div> },
+    { tabs: ['jouer'], title: 'Affronte ton double', text: 'Il joue comme toi et vise tes points faibles. Plus tu joues, plus il te ressemble. Bats-le, et tu progresses.', view: <div className="duo-visite" aria-hidden>{me.photo || me.name !== 'Toi' ? <Avatar src={me.photo} name={me.name} /> : <span className="avatar"><img src={pieceSrc(s.pieces, 'wP')} alt="" /></span>}<Face live /></div> },
     { tabs: ['amis', 'jouer'], title: 'Affronte un ami', text: 'Dans « Affronter un ami », choisis qui, le jeu et le temps. Il reçoit ton défi, ou un lien s’il n’a pas encore de compte.', view: <ul className="plus-visite">{GAMES4.map(([icon, color, name, sub]) => <li key={name}><Icon name={icon} color={color} /><span><strong>{name}</strong><small>{sub}</small></span></li>)}</ul> },
     { tabs: ['analyse'], title: 'Comprends tes erreurs', text: 'Après ta partie, le bilan rejoue les moments importants : ce qui n’allait pas, et le coup à trouver. Dans Analyse, tu étudies la partie ou la position que tu veux.', view: <Film key="b" shots={REVIEW} s={s} flipped pace={1500} /> },
     { tabs: ['exercices', 'apprendre'], title: 'Progresse en 10 minutes', text: `Ta séance du jour, des problèmes, des leçons, des finales, et ${ALL.length} variantes d’ouvertures.${load('prof-ouvert', false) ? ' Et pendant une partie contre l’ordinateur ou ton double, l’IA te conseille si tu lui demandes.' : ''}`, view: <Film key="c" shots={LESSON} s={s} pace={1700} /> },

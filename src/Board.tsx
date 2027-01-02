@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { Badge } from './Panneau'
 import type { Cat } from './coach'
 import { exchange, pass, VALUE } from './facts'
-import type { Settings } from './settings'
+import { Fx } from './Fx'
+import { boardStyle, pieceSrc, shades, type Settings } from './settings'
 
 type Piece = { id: number; k: string; sq: Square }
 export type Alive = { prey?: Square[]; glow?: Square; feel?: boolean }
@@ -112,7 +113,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
     return flipped ? { x: 7 - f, y: r - 1 } : { x: f, y: 8 - r }
   }
   const place = (x: number, y: number): CSSProperties => ({ transform: `translate(${x * 100}%,${y * 100}%)` })
-  const src = (k: string) => `/pieces/${s.pieces}/${k}.svg`
+  const src = (k: string) => pieceSrc(s.pieces, k)
   const mine = (q: Square) => !!onMove && g.get(q)?.color === g.turn()
   const visible = (q: Square) => { const c = g.get(q)?.color; return !!c && (mine(q) || peek === 'all' || peek === c) }
   const targets = useMemo(() => new Map((!sel || !mine(sel) ? [] : only ? only.filter((m) => m.from === sel) : g.moves({ square: sel, verbose: true })).map((m: Move) => [m.to, m])), [g, sel, !onMove, only]) // eslint-disable-line
@@ -241,11 +242,12 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
   }
   const pp = promo && xy(promo.to)
   const hover = drag?.over
+  const fx = s.effect !== 'aucun' && s.speed > 0 && !veil
 
   return (
-    <div className={'board ' + s.mat + (veil ? ' voile ' + veil : '') + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (aim ? ' live aiming' : onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove || aim ? 0 : undefined} role="group"
+    <div className={'board ' + shades(s).cls + (veil ? ' voile ' + veil : '') + (facing ? ' facing' + (g.turn() === 'b' ? ' far-turn' : '') : '') + (aim ? ' live aiming' : onMove ? ' live' : early ? ' live early' : peek ? ' look' : '')} tabIndex={onMove || aim ? 0 : undefined} role="group"
       aria-label={onMove || aim ? `Échiquier. Flèches pour se déplacer, Entrée pour choisir. Case ${at(cur.x, cur.y)}.` : 'Aperçu de l’échiquier'}
-      style={{ '--sl': s.light, '--sd': s.dark, '--dur': s.speed + 'ms' } as CSSProperties}
+      style={{ ...boardStyle(s), '--dur': s.speed + 'ms' } as CSSProperties}
       onPointerDown={down} onContextMenu={(e) => e.preventDefault()} onBlur={() => { mouse.current = false }} onPointerMove={slide} onPointerUp={up}
       onPointerCancel={() => { setDrag(undefined); setDraw(undefined) }} onKeyDown={key}>
       {Array.from({ length: 64 }, (_, i) => {
@@ -281,7 +283,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
       })}
       {seen.ghosts.map((p) => {
         const { x, y } = xy(p.sq)
-        return <div key={'g' + p.id} className="pc ghost" style={place(x, y)}><img src={src(p.k)} alt="" /></div>
+        return <div key={'g' + p.id} className={'pc ghost' + (fx ? ' hit' : '')} style={place(x, y)}><img src={src(p.k)} alt="" /></div>
       })}
       {seen.pieces.map((p) => {
         const sq = moved.has(p.sq) ? moved.get(p.sq) : p.sq
@@ -294,7 +296,7 @@ export function Board({ only, aim, wards, facing, fen, last, flipped, s, onMove:
           </div>
         )
       })}
-      {s.effect !== 'aucun' && s.speed > 0 && !veil && last && seen.ghosts.length > 0 && <div key={'fx' + fen} className={'pc fx ' + s.effect} style={place(xy(last.to).x, xy(last.to).y)} aria-hidden>{s.effect === 'onde' ? <><i /><i /></> : <svg viewBox="-50 -50 100 100">{Array.from({ length: 14 }, (_, i) => <circle key={i} r={i % 3 ? 4 : 6} style={{ '--a': `${i * 25.7}deg`, '--r': `${46 + (i % 4) * 12}px` } as CSSProperties} />)}</svg>}</div>}
+      {fx && <Fx effect={s.effect} wait={s.speed * .72} hit={last && (seen.ghosts[0] || mated) ? { key: fen, ...xy(seen.ghosts[0]?.sq ?? last.to), from: xy(last.from), img: seen.ghosts[0] && src(seen.ghosts[0].k), king: mated && king ? xy(king) : undefined } : undefined} />}
       {wards?.map((w) => <div key={w.kind} className={'pc ward ' + w.kind} style={place(xy(w.sq).x, xy(w.sq).y)} aria-hidden />)}
       {arrow && <Arrow a={xy(arrow.from)} b={xy(arrow.to)} kind={arrow.bad ? 'bad' : ''} />}
       {[...arrows, ...(draw?.to && draw.to !== draw.from ? [{ from: draw.from, to: draw.to }] : [])].map((a, i) => <Arrow key={i} a={xy(a.from)} b={xy(a.to)} kind="mine" />)}

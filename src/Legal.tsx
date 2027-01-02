@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { ON } from './limites'
-import { load } from './settings'
+import { DEFAULTS, EFFECTS, FINE, FINE_PIECES, load, type Settings } from './settings'
+
+const Vitrine = lazy(() => import('./Vitrine').then((m) => ({ default: m.Vitrine })))
 
 type Page = 'mentions' | 'confidentialite' | 'reglement' | 'plus'
 /** À remplir avant l'ouverture au public : la loi demande qui publie le site et comment le joindre. Rien n'est inventé ici. */
@@ -48,8 +50,8 @@ const PAGES: Record<Page, () => ReactNode> = {
       <h2>Pour mieux apprendre</h2>
       <ul><li><strong>La partie à l’aveugle</strong> contre l’ordinateur : les pièces deviennent des jetons, ou disparaissent. L’exercice des grands joueurs pour calculer de tête.</li><li><strong><a href="#carte">La carte de tes erreurs</a></strong> : les cases et les pièces qui te coûtent le plus.</li>{load('prof-ouvert', false) && <li><strong>L’IA sans limite</strong> pendant tes parties contre l’ordinateur ou ton double, au lieu d’une question par jour.</li>}{ON && <><li><strong>Toutes tes parties expliquées</strong>, au lieu de 3 par jour.</li><li><strong>Les problèmes sans limite</strong>, au lieu de 5 par jour.</li><li><strong>L’enquête après chaque partie</strong>, au lieu d’une par jour.</li><li><strong>Ton double d’il y a un mois ou en mieux</strong> quand tu veux, au lieu d’une partie par semaine.</li></>}</ul>
       <h2>Pour le plaisir des yeux</h2>
-      <ul className="vitrine">{[['or', 'Or et nuit'], ['rubis', 'Rubis']].map(([k, n]) => <li key={k}><span>{['wK', 'bQ', 'wN'].map((p) => <img key={p} src={`/pieces/${k}/${p}.svg`} alt="" />)}</span><strong>Pièces {n}</strong></li>)}</ul>
-      <ul><li><strong>Quatre plateaux</strong> : <span className="nowrap">Feuille d’or</span>, Nacre, <span className="nowrap">Nuit étoilée</span> et Velours.</li><li><strong>Des effets de prise</strong> : étincelles ou onde.</li><li><strong>Ton nom en doré</strong>, partout où les autres joueurs le voient, et un cadre doré autour de ta photo sur ton écran.</li></ul>
+      <Suspense fallback={null}><Vitrine s={{ ...DEFAULTS, ...load<Partial<Settings>>('reglages', {}) }} /></Suspense>
+      <ul><li><strong>{FINE_PIECES.length} jeux de pièces</strong> : or, argent, bois, marbre, cristal, rubis et néon.</li><li><strong>{FINE.length} plateaux</strong> : {FINE.map(([, n]) => n).join(', ')}.</li><li><strong>{EFFECTS.length - 1} effets quand une pièce est prise</strong>, et un final quand il y a mat.</li><li><strong>Ton nom en doré</strong>, partout où les autres joueurs le voient, et un cadre doré autour de ta photo sur ton écran.</li></ul>
       <p>{ON ? 'Plus ne donne aucun avantage en ligne. Le jeu en ligne, ton double d’aujourd’hui, l’ordinateur, l’analyse de Stockfish, les leçons, tes erreurs et les tournois restent gratuits et sans limite.' : 'Plus ne donne aucun avantage en ligne : tout le monde y joue à armes égales. Tout le jeu, les leçons, les analyses et les tournois restent gratuits pour tout le monde.'}</p>
       <a className="button main" href={until > Date.now() ? '#parametres' : '#clubs'}>{until > Date.now() ? 'Choisir mon plateau' : 'Voir les clubs'}</a>
     </>

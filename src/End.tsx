@@ -1,3 +1,4 @@
+import { show } from './Fx'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Board } from './Board'
 import { CATS } from './coach'
@@ -43,6 +44,14 @@ export function End({ title, why, share, elo, delta, all, total, me, s, flipped,
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, []) // eslint-disable-line
+  // Avec un effet InCheck Plus, on laisse d'abord voir le final sur l'échiquier.
+  const [up, setUp] = useState(s.effect === 'aucun')
+  useEffect(() => {
+    if (up) return
+    let t = window.setTimeout(() => { const w = show.until - performance.now(); if (w > 0) t = window.setTimeout(() => setUp(true), w); else setUp(true) }, 40)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line
+  if (!up) return null
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <section className="end" role="dialog" aria-modal="true" aria-label="Fin de partie">

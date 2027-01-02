@@ -22,7 +22,7 @@ export function Jeux() {
     <main className="page wide">
       <h1>Jeux</h1>
       <p className="soft">Ici, rien n’est classé : ton Elo ne bouge pas.</p>
-      <div className="games">{(Object.keys(GAMES) as Kind[]).map((k) => (
+      <div className="jeux">{(Object.keys(GAMES) as Kind[]).map((k) => (
         <section key={k}>
           <Art name={k} /><h2>{GAMES[k].name}</h2><p>{GAMES[k].lead}</p>
           <div className="row"><a className="button main" href={`#${GAMES[k].page}`}>En ligne</a><a className="button" href={`#${GAMES[k].page}=double`}>Contre ton double</a></div>

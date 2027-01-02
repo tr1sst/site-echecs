@@ -16,7 +16,7 @@ export const PIECES = [
   { id: 'celtic', name: 'Celtique' }, { id: 'spatial', name: 'Spatial' }, { id: 'mpchess', name: 'Contour' },
   { id: 'papercut', name: 'Papier' }, { id: 'totoy', name: 'Trait' }, { id: 'pixel', name: 'Pixel' },
 ]
-const DEFAULTS = {
+export const DEFAULTS = {
   mode: 'auto' as 'auto' | 'light' | 'dark',
   light: BOARDS.InCheck[0], dark: BOARDS.InCheck[1],
   mat: 'uni', skin: 'InCheck', effect: 'aucun',
@@ -28,11 +28,23 @@ const DEFAULTS = {
 export type Settings = typeof DEFAULTS
 /** Matières du plateau. Les noms servent aussi de classes dans le style. */
 export const MATS: [string, string][] = [['uni', 'Uni'], ['bois', 'Bois'], ['marbre', 'Marbre'], ['papier', 'Papier'], ['relief', 'Relief'], ['trait', 'Quadrillé']]
-/** Matières offertes avec InCheck Plus. Sans lui, le plateau redevient uni. */
-export const FINE: [string, string][] = [['feuille', 'Feuille d’or'], ['nacre', 'Nacre'], ['etoiles', 'Nuit étoilée'], ['velours', 'Velours']]
+/** Plateaux d'InCheck Plus : chacun est une image entière (public/plateaux), avec ses deux couleurs moyennes. Il remplace le plateau de base, il ne s'y ajoute pas. */
+export const FINE: [string, string, string, string][] = [
+  ['palissandre', 'Palissandre', '#e6c08a', '#7d4327'], ['royal', 'Marbre royal', '#ededec', '#327460'], ['feuille', 'Feuille d’or', '#faeecd', '#bf8c31'],
+  ['etoiles', 'Nuit étoilée', '#aab1dc', '#3e3e7e'], ['glacier', 'Glacier', '#e2f1f8', '#539fc3'], ['braise', 'Braise', '#cabeb4', '#65534e'],
+  ['aurore', 'Aurore', '#e5ebf9', '#5876af'], ['nacre', 'Nacre', '#e9e7e6', '#638a97'], ['velours', 'Velours', '#e8cccb', '#83223e'],
+]
+/** Ce que l'échiquier montre vraiment : le plateau Plus s'il y en a un, sinon les couleurs choisies. */
+export function shades(s: Pick<Settings, 'mat' | 'light' | 'dark'>) {
+  const f = FINE.find(([k]) => k === s.mat)
+  return f ? { light: f[2], dark: f[3], cls: 'fine', url: `/plateaux/${f[0]}.webp` } : { light: s.light, dark: s.dark, cls: s.mat, url: undefined }
+}
+export const boardStyle = (s: Pick<Settings, 'mat' | 'light' | 'dark'>) => { const c = shades(s); return { '--sl': c.light, '--sd': c.dark, ...(c.url && { '--plateau': `url(${c.url})` }) } }
+/** L'image d'une pièce : « wN » dans le jeu choisi. Celles de Plus ont du relief, ce sont des images. */
+export const pieceSrc = (set: string, k: string) => `/pieces/${set}/${k}.${FINE_PIECES.some(([p]) => p === set) ? 'webp' : 'svg'}`
 /** Pièces et effets de prise d'InCheck Plus. Rien que du visuel. */
-export const FINE_PIECES: [string, string][] = [['or', 'Or et nuit'], ['rubis', 'Rubis']]
-export const EFFECTS: [string, string][] = [['aucun', 'Aucun'], ['etincelles', 'Étincelles'], ['onde', 'Onde']]
+export const FINE_PIECES: [string, string][] = [['or', 'Or et nuit'], ['argent', 'Argent et cobalt'], ['ebene', 'Buis et ébène'], ['marbre', 'Marbre'], ['cristal', 'Cristal'], ['rubis', 'Diamant et rubis'], ['neon', 'Néon']]
+export const EFFECTS: [string, string][] = [['aucun', 'Aucun'], ['etincelles', 'Étincelles'], ['onde', 'Onde de choc'], ['bris', 'Bris de verre'], ['flammes', 'Flammes'], ['poussiere', 'Poussière d’étoiles'], ['foudre', 'Foudre']]
 export const hasPlus = () => load('plus', 0) > Date.now()
 /** Fonds de tout le site : teinte, intensité et clarté. Le premier garde les couleurs d'origine. */
 export const SKINS: Record<string, [number, number]> = { InCheck: [190, 0], Bleu: [275, 1], Neutre: [275, .001], Sable: [75, 1], Forêt: [150, 1], Océan: [215, 1], Prune: [325, 1], Terre: [40, 1.2], Menthe: [180, .9] }
@@ -98,8 +110,11 @@ export function useSettings() {
     const root = document.documentElement.style
     root.colorScheme = s.mode === 'auto' ? 'light dark' : s.mode
     dress(root, s.skin)
-    root.setProperty('--sl', s.light)
-    root.setProperty('--sd', s.dark)
+    const c = shades(s)
+    root.setProperty('--sl', c.light)
+    root.setProperty('--sd', c.dark)
+    if (c.url) root.setProperty('--plateau', `url(${c.url})`); else root.removeProperty('--plateau')
+    document.documentElement.classList.toggle('fin', !!c.url)
   }, [s])
   // Le cadre doré autour de ma photo, tant que Plus est actif.
   useEffect(() => { const f = () => document.documentElement.classList.toggle('plus', hasPlus()); f(); addEventListener('plus', f); return () => removeEventListener('plus', f) }, [])

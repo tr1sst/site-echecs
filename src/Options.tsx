@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Board } from './Board'
-import { BOARDS, EFFECTS, FINE, FINE_PIECES, load, MATS, PIECES, save, SKINS, type Settings } from './settings'
+import { BOARDS, EFFECTS, FINE, FINE_PIECES, load, pieceSrc, MATS, PIECES, save, SKINS, type Settings } from './settings'
 import { signedIn } from './games'
 import { Keep, Reminders } from './Keep'
 import { hasServer } from './lock'
@@ -64,6 +64,9 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
     if (hasServer && signedIn()) void import('./server').then((m) => m.readPlus()).then(f, () => {})
     return () => { on = false; removeEventListener('plus', f) }
   }, [])
+  // Un plateau Plus remplace le plateau de base : choisir l'un quitte l'autre.
+  const fine = FINE.some(([k]) => k === s.mat), leave = fine ? { mat: 'uni' } : {}
+  const demo = (effect: string) => { set({ effect }); setMoved(false); if (effect !== 'aucun') setTimeout(() => { setMoved(true); if (s.sound) play('capture') }, 450) }
   const show = part === 'echiquier' || part === 'jeu'
   return (
     <main className={'options' + (show ? '' : ' alone')}>
@@ -85,8 +88,8 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         {part === 'echiquier' && <>
         <Pick label="Apparence" value={s.mode} options={[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']]} onPick={(mode) => set({ mode })} />
         <Group label="Plateau">
-          {Object.entries(BOARDS).filter(([, [l, d]], i) => more || i < 6 || (s.light === l && s.dark === d)).map(([n, [l, d]]) => (
-            <button key={n} className="swatch" aria-label={n} title={n} aria-pressed={s.light === l && s.dark === d} onClick={() => set({ light: l, dark: d })}>
+          {Object.entries(BOARDS).filter(([, [l, d]], i) => more || i < 6 || (!fine && s.light === l && s.dark === d)).map(([n, [l, d]]) => (
+            <button key={n} className="swatch" aria-label={n} title={n} aria-pressed={!fine && s.light === l && s.dark === d} onClick={() => set({ light: l, dark: d, ...leave })}>
               <i style={{ background: l }} /><i style={{ background: d }} />
             </button>
           ))}
@@ -100,15 +103,15 @@ export function Options({ s, set }: { s: Settings; set: (p: Partial<Settings>) =
         </Group>
         <Pick label="Coordonnées" value={s.coords} options={onOff} onPick={(coords) => set({ coords })} />
         <div className="luxe"><p><strong className="dore">InCheck Plus</strong>{!plus && <a href="#plus">Comment l’obtenir ?</a>}</p>
-          <Group label="Pièces">{FINE_PIECES.map(([k, n]) => <button key={k} className="set" disabled={!plus} aria-pressed={s.pieces === k} onClick={() => set({ pieces: k })}><img src={`/pieces/${k}/wN.svg`} alt="" />{n}</button>)}</Group>
-          <Group label="Plateaux">{FINE.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: s.mat === k ? 'uni' : k })}>{n}</button>)}</Group>
-          <Group label="Effet quand une pièce est prise">{EFFECTS.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.effect === k} onClick={() => set({ effect: k })}>{n}</button>)}</Group>
+          <Group label="Pièces">{FINE_PIECES.map(([k, n]) => <button key={k} className="set" disabled={!plus} aria-pressed={s.pieces === k} onClick={() => set({ pieces: k })}><img src={pieceSrc(k, 'wN')} alt="" /><img src={pieceSrc(k, 'bN')} alt="" />{n}</button>)}</Group>
+          <Group label="Plateaux">{FINE.map(([k, n]) => <button key={k} className="dalle" disabled={!plus} aria-pressed={s.mat === k} onClick={() => set({ mat: s.mat === k ? 'uni' : k })}><i style={{ backgroundImage: `url(/plateaux/${k}-320.webp)` }} />{n}</button>)}</Group>
+          <Group label="Effet quand une pièce est prise">{EFFECTS.map(([k, n]) => <button key={k} disabled={!plus} aria-pressed={s.effect === k} onClick={() => demo(k)}>{n}</button>)}</Group>
         </div>
         {more ? <>
         <Pick label="Matière du plateau" value={s.mat} options={MATS as [string, string][]} onPick={(mat) => set({ mat })} />
         <Group label="Couleurs libres">
-          <label><input type="color" value={s.light} onChange={(e) => set({ light: e.target.value })} /> Cases claires</label>
-          <label><input type="color" value={s.dark} onChange={(e) => set({ dark: e.target.value })} /> Cases foncées</label>
+          <label><input type="color" value={s.light} onChange={(e) => set({ light: e.target.value, ...leave })} /> Cases claires</label>
+          <label><input type="color" value={s.dark} onChange={(e) => set({ dark: e.target.value, ...leave })} /> Cases foncées</label>
         </Group>
         <Pick label="Fond du site" value={s.skin} options={Object.keys(SKINS).map((k) => [k, k])} onPick={(skin) => set({ skin })} />
         </> : <button onClick={() => setMore(true)}>Voir plus de styles</button>}

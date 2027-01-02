@@ -10,7 +10,7 @@ import { describe } from './facts'
 import { Engine } from './engine'
 import { EvalBar, Factors, type Eval } from './EvalBar'
 import { openings, print, type Book } from './names'
-import { load, save, type Settings } from './settings'
+import { boardStyle, load, pieceSrc, save, shades, type Settings } from './settings'
 import { negate, type Line, type Score } from './levels'
 import { french } from './rules'
 import { play } from './sound'
@@ -208,7 +208,7 @@ export function Editor({ s, start, done }: { s: Settings; start?: string; done?:
   const [flip, setFlip] = useState(false)
   const [held, setHeld] = useState<{ p: string; from?: string; x: number; y: number; moved: boolean }>()
   const fen = write(cells, turn), wrong = problem(fen)
-  const src = (p: string) => `/pieces/${s.pieces}/${p}.svg`
+  const src = (p: string) => pieceSrc(s.pieces, p)
   const put = (q: string, p?: string, clear?: string) => setCells((c) => { const n = { ...c }; if (clear) delete n[clear]; if (p) n[q] = p; else delete n[q]; return n })
   useEffect(() => {
     if (!held) return
@@ -228,7 +228,7 @@ export function Editor({ s, start, done }: { s: Settings; start?: string; done?:
   ))
   return (
     <main className="play nobar">
-      <div className={'board live editor ' + s.mat} style={{ '--sl': s.light, '--sd': s.dark } as CSSProperties} onContextMenu={(e) => e.preventDefault()}>
+      <div className={'board live editor ' + shades(s).cls} style={boardStyle(s) as CSSProperties} onContextMenu={(e) => e.preventDefault()}>
         {Array.from({ length: 64 }, (_, i) => {
           const x = i % 8, y = i >> 3, q = 'abcdefgh'[flip ? 7 - x : x] + (flip ? y + 1 : 8 - y), p = cells[q]
           return (
